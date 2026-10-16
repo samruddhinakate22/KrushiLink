@@ -1,0 +1,339 @@
+import os
+import time
+import uuid
+import base64
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
+from sqlalchemy.orm import Session
+from app.database.database import SessionLocal
+from app.schemas.auth_schema import (
+    RegisterRequest,
+    PasswordLoginRequest,
+    GoogleLoginRequest,
+    SendOTPRequest,
+    VerifyOTPRequest,
+    UpdateProfileRequest,
+    UploadAvatarBase64Request,
+    ForgotPasswordRequest,
+    VerifyResetOtpRequest,
+    ResetPasswordRequest
+)
+from app.services.auth_service import (
+    register_new_user,
+    login_with_password,
+    login_with_google,
+    create_and_send_otp,
+    verify_otp_and_login,
+    request_password_reset,
+    verify_reset_password_otp,
+    reset_password
+)
+from app.models.user import User
+
+router = APIRouter(prefix="/api/auth", tags=["Authentication"])
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+@router.post("/register")
+def register(request: RegisterRequest, db: Session = Depends(get_db)):
+    try:
+        result = register_new_user(
+            db,
+            name=request.name,
+            phone=request.phone or "",
+            email=request.email or "",
+            password=request.password,
+            role=request.role or "farmer",
+            state=request.state or "Maharashtra",
+            district=request.district or "Nashik",
+            village_taluka=request.village_taluka or "",
+            pincode=request.pincode or "",
+            farm_size_acres=request.farm_size_acres,
+            primary_crops=request.primary_crops or "",
+            business_name=request.business_name or "",
+            license_no=request.license_no or "",
+            address=request.address or "",
+            product_categories=request.product_categories or "",
+            language=request.language or "mr"
+        )
+        return result
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Registration failed: {str(e)}")
+
+@router.post("/login-password")
+def login_password(request: PasswordLoginRequest, db: Session = Depends(get_db)):
+    try:
+        result = login_with_password(db, identifier=request.identifier, password=request.password, name=request.name)
+        return result
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Login failed: {str(e)}")
+
+@router.post("/google-login")
+def google_login(request: GoogleLoginRequest, db: Session = Depends(get_db)):
+    try:
+        result = login_with_google(db, email=request.email, name=request.name or "", avatar_url=request.avatar_url or "")
+        return result
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Google login failed: {str(e)}")
+
+@router.post("/send-otp")
+def send_otp(request: SendOTPRequest, db: Session = Depends(get_db)):
+    try:
+        result = create_and_send_otp(db, identifier=request.identifier, auth_type=request.type)
+        return result
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Failed to send OTP: {str(e)}")
+
+@router.post("/verify-otp")
+def verify_otp(request: VerifyOTPRequest, db: Session = Depends(get_db)):
+    try:
+        result = verify_otp_and_login(
+            db, 
+            identifier=request.identifier, 
+            otp_code=request.otp, 
+            name=request.name or "",
+            language=request.language or "mr"
+        )
+        return result
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Verification failed: {str(e)}")
+
+@router.post("/forgot-password")
+def forgot_password_route(request: ForgotPasswordRequest, db: Session = Depends(get_db)):
+    try:
+        result = request_password_reset(db, email=request.email)
+        return result
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Password reset request failed: {str(e)}")
+
+@router.post("/verify-reset-otp")
+def verify_reset_otp_route(request: VerifyResetOtpRequest, db: Session = Depends(get_db)):
+    try:
+        result = verify_reset_password_otp(db, email=request.email, otp=request.otp)
+        return result
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"OTP verification failed: {str(e)}")
+
+@router.post("/reset-password")
+def reset_password_route(request: ResetPasswordRequest, db: Session = Depends(get_db)):
+    try:
+        result = reset_password(db, email=request.email, otp=request.otp, new_password=request.new_password)
+        return result
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Password reset failed: {str(e)}")
+
+@router.put("/profile/{user_id}")
+def update_profile(user_id: int, request: UpdateProfileRequest, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    if request.name is not None:
+        user.name = request.name
+    if request.email is not None:
+        user.email = request.email.strip().lower()
+    if request.phone is not None:
+        user.phone = request.phone.strip()
+    if request.avatar_url is not None:
+        user.avatar_url = request.avatar_url
+    if request.language is not None:
+        user.language = request.language
+    if request.district is not None:
+        user.district = request.district
+    if request.state is not None:
+        user.state = request.state
+    if request.village_taluka is not None:
+        user.village_taluka = request.village_taluka
+    if request.pincode is not None:
+        user.pincode = request.pincode
+    if request.farm_size_acres is not None:
+        user.farm_size_acres = request.farm_size_acres
+    if request.primary_crops is not None:
+        user.primary_crops = request.primary_crops
+    
+    db.commit()
+    db.refresh(user)
+    return {
+        "success": True,
+        "message": "Profile updated successfully in realtime database",
+        "user": {
+            "id": user.id,
+            "name": user.name,
+            "phone": user.phone,
+            "email": user.email,
+            "avatar_url": user.avatar_url,
+            "role": user.role,
+            "language": user.language,
+            "district": user.district,
+            "state": user.state,
+            "village_taluka": user.village_taluka,
+            "pincode": user.pincode,
+            "farm_size_acres": user.farm_size_acres,
+            "primary_crops": user.primary_crops
+        }
+    }
+
+@router.post("/profile/{user_id}/avatar-upload")
+async def upload_avatar_file(user_id: int, file: UploadFile = File(...), db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    ext = os.path.splitext(file.filename)[1].lower() if file.filename else ".jpg"
+    if ext not in [".jpg", ".jpeg", ".png", ".webp", ".gif"]:
+        ext = ".jpg"
+    
+    filename = f"avatar_{user_id}_{int(time.time())}_{uuid.uuid4().hex[:6]}{ext}"
+    backend_root = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+    upload_dir = os.path.join(backend_root, "uploads", "avatars")
+    os.makedirs(upload_dir, exist_ok=True)
+    file_path = os.path.join(upload_dir, filename)
+    
+    content = await file.read()
+    with open(file_path, "wb") as f:
+        f.write(content)
+    
+    avatar_url = f"/uploads/avatars/{filename}"
+    user.avatar_url = avatar_url
+    db.commit()
+    db.refresh(user)
+    
+    return {
+        "success": True,
+        "message": "Avatar uploaded and saved permanently to database",
+        "avatar_url": avatar_url,
+        "user": {
+            "id": user.id,
+            "name": user.name,
+            "phone": user.phone,
+            "email": user.email,
+            "avatar_url": user.avatar_url,
+            "role": user.role,
+            "language": user.language,
+            "district": user.district,
+            "state": user.state,
+            "village_taluka": user.village_taluka,
+            "pincode": user.pincode,
+            "farm_size_acres": user.farm_size_acres,
+            "primary_crops": user.primary_crops
+        }
+    }
+
+@router.post("/profile/{user_id}/avatar-base64")
+def upload_avatar_base64(user_id: int, request: UploadAvatarBase64Request, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    raw_base64 = request.image_base64
+    if "," in raw_base64:
+        raw_base64 = raw_base64.split(",")[1]
+    
+    try:
+        image_data = base64.b64decode(raw_base64)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Invalid base64 image data: {str(e)}")
+    
+    ext = ".jpg"
+    if request.content_type and "png" in request.content_type.lower():
+        ext = ".png"
+    elif request.content_type and "webp" in request.content_type.lower():
+        ext = ".webp"
+    
+    filename = f"avatar_{user_id}_{int(time.time())}_{uuid.uuid4().hex[:6]}{ext}"
+    backend_root = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+    upload_dir = os.path.join(backend_root, "uploads", "avatars")
+    os.makedirs(upload_dir, exist_ok=True)
+    file_path = os.path.join(upload_dir, filename)
+    
+    with open(file_path, "wb") as f:
+        f.write(image_data)
+    
+    avatar_url = f"/uploads/avatars/{filename}"
+    user.avatar_url = avatar_url
+    db.commit()
+    db.refresh(user)
+    
+    return {
+        "success": True,
+        "message": "Avatar uploaded and saved permanently to database",
+        "avatar_url": avatar_url,
+        "user": {
+            "id": user.id,
+            "name": user.name,
+            "phone": user.phone,
+            "email": user.email,
+            "avatar_url": user.avatar_url,
+            "role": user.role,
+            "language": user.language,
+            "district": user.district,
+            "state": user.state,
+            "village_taluka": user.village_taluka,
+            "pincode": user.pincode,
+            "farm_size_acres": user.farm_size_acres,
+            "primary_crops": user.primary_crops
+        }
+    }
+
+@router.post("/upload/image")
+async def upload_generic_image(file: UploadFile = File(...)):
+    ext = os.path.splitext(file.filename)[1].lower() if file.filename else ".jpg"
+    if ext not in [".jpg", ".jpeg", ".png", ".webp", ".gif", ".pdf"]:
+        ext = ".jpg"
+    
+    filename = f"doc_{int(time.time())}_{uuid.uuid4().hex[:6]}{ext}"
+    backend_root = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+    upload_dir = os.path.join(backend_root, "uploads", "images")
+    os.makedirs(upload_dir, exist_ok=True)
+    file_path = os.path.join(upload_dir, filename)
+    
+    content = await file.read()
+    with open(file_path, "wb") as f:
+        f.write(content)
+    
+    return {
+        "success": True,
+        "url": f"/uploads/images/{filename}",
+        "filename": filename
+    }
+
+@router.get("/user/{user_id}")
+def get_user(user_id: int, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return {
+        "id": user.id,
+        "name": user.name,
+        "phone": user.phone,
+        "email": user.email,
+        "avatar_url": user.avatar_url,
+        "role": user.role,
+        "language": user.language,
+        "district": user.district,
+        "state": user.state,
+        "village_taluka": user.village_taluka,
+        "pincode": user.pincode,
+        "farm_size_acres": user.farm_size_acres,
+        "primary_crops": user.primary_crops
+    }

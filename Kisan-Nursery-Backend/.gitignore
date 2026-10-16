@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+venv/
+.venv/
+.env
+.env*
+kisan_nursery.db*
+*.db
+*.db-shm
+*.db-wal
+.pytest_cache/
+node_modules/
