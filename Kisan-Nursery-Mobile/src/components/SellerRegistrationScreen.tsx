@@ -13,26 +13,14 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/context/AuthContext';
 import { OtpModalView } from '@/components/OtpModalView';
+import { STATE_DISTRICTS_MAP, SUPPORTED_STATES } from '@/constants/locationData';
+import { OpenStreetMapPicker, LocationCoordinates } from '@/components/OpenStreetMapPicker';
 
 interface SellerRegistrationScreenProps {
   onBack: () => void;
   onGoToLogin: () => void;
   onSuccessRegister: () => void;
 }
-
-const MAHARASHTRA_DISTRICTS = [
-  'Nashik (नाशिक)',
-  'Pune (पुणे)',
-  'Ahmednagar (अहमदनगर)',
-  'Chhatrapati Sambhajinagar (छत्रपती संभाजीनगर)',
-  'Satara (सातारा)',
-  'Solapur (सोलापूर)',
-  'Kolhapur (कोल्हापूर)',
-  'Jalgaon (जळगाव)',
-  'Sangli (सांगली)',
-  'Amravati (अमरावती)',
-  'Nagpur (नागपूर)'
-];
 
 const PRODUCT_CATEGORIES = [
   { id: 'seeds', label: 'Seeds & Seedlings (बियाणे)' },
@@ -82,11 +70,124 @@ export const SellerRegistrationScreen: React.FC<SellerRegistrationScreenProps> =
 
   // Shop Address & Location - STRICTLY NO DEFAULT VALUES
   const [shopAddress, setShopAddress] = useState('');
-  const [villageCity, setVillageCity] = useState('');
+  const [stateName, setStateName] = useState('');
+  const [showStateModal, setShowStateModal] = useState(false);
   const [district, setDistrict] = useState('');
   const [showDistrictModal, setShowDistrictModal] = useState(false);
+  const [districtSearchQuery, setDistrictSearchQuery] = useState('');
   const [pincode, setPincode] = useState('');
+  const [villageCity, setVillageCity] = useState('');
+  const [showVillageModal, setShowVillageModal] = useState(false);
+  const [villageSearchQuery, setVillageSearchQuery] = useState('');
+  const [villageOptions, setVillageOptions] = useState<string[]>([]);
+  const [isLoadingVillages, setIsLoadingVillages] = useState(false);
+  const [isCustomVillage, setIsCustomVillage] = useState(false);
+  const [showMapPicker, setShowMapPicker] = useState(false);
+  const [gpsCoords, setGpsCoords] = useState<{ latitude: number; longitude: number; address?: string } | null>(null);
   const [gpsLocationCaptured, setGpsLocationCaptured] = useState(false);
+
+  // Handle strictly 6-digit numeric PIN code input and auto-generate villages
+  const handlePincodeChange = (text: string) => {
+    const cleaned = text.replace(/[^0-9]/g, '').slice(0, 6);
+    setPincode(cleaned);
+
+    if (cleaned.length === 6) {
+      fetchVillagesForPin(cleaned);
+    } else {
+      setVillageOptions([]);
+      if (!isCustomVillage && villageCity) {
+        setVillageCity('');
+      }
+    }
+  };
+
+  const fetchVillagesForPin = async (pin: string) => {
+    setIsLoadingVillages(true);
+    try {
+      const response = await fetch(`https://api.postalpincode.in/pincode/${pin}`);
+      const data = await response.json();
+      if (Array.isArray(data) && data[0]?.Status === 'Success' && Array.isArray(data[0]?.PostOffice)) {
+        const offices = data[0].PostOffice;
+        const list: string[] = [];
+        offices.forEach((po: any) => {
+          if (po.Name && !list.includes(po.Name)) {
+            list.push(po.Name);
+          }
+          if (po.Block && po.Block !== 'NA' && !list.includes(po.Block)) {
+            list.push(po.Block);
+          }
+        });
+        setVillageOptions(list);
+        if (list.length === 1 && !villageCity) {
+          setVillageCity(list[0]);
+        }
+
+        // Auto-match state and district if not already selected
+        const apiState = offices[0]?.State;
+        const apiDistrict = offices[0]?.District;
+        if (apiState) {
+          const matchedState = SUPPORTED_STATES.find(s =>
+            s.toLowerCase().split('/')[0].trim() === apiState.toLowerCase().trim()
+          );
+          if (matchedState && !stateName) {
+            setStateName(matchedState);
+            if (apiDistrict) {
+              const distList = STATE_DISTRICTS_MAP[matchedState] || [];
+              const matchedDist = distList.find(d =>
+                d.toLowerCase().split('/')[0].trim() === apiDistrict.toLowerCase().trim()
+              );
+              if (matchedDist) {
+                setDistrict(matchedDist);
+              }
+            }
+          }
+        }
+      } else {
+        setVillageOptions([]);
+      }
+    } catch (err) {
+      console.warn('Failed to fetch postal pincode details:', err);
+      setVillageOptions([]);
+    } finally {
+      setIsLoadingVillages(false);
+    }
+  };
+
+  const handleSelectState = (s: string) => {
+    if (s !== stateName) {
+      setStateName(s);
+      setDistrict('');
+      if (!isCustomVillage) {
+        setVillageCity('');
+      }
+    }
+    setShowStateModal(false);
+  };
+
+  const handleSelectDistrict = (d: string) => {
+    setDistrict(d);
+    setShowDistrictModal(false);
+  };
+
+  const handleSelectVillage = (v: string) => {
+    setVillageCity(v);
+    setIsCustomVillage(false);
+    setShowVillageModal(false);
+  };
+
+  const handleSelectLocationFromMap = (loc: LocationCoordinates) => {
+    setGpsCoords({
+      latitude: loc.latitude,
+      longitude: loc.longitude,
+      address: loc.address
+    });
+    setGpsLocationCaptured(true);
+    if (loc.address) {
+      setShopAddress(loc.address);
+    }
+  };
+
+  const availableDistricts = stateName ? (STATE_DISTRICTS_MAP[stateName] || []) : [];
 
   // Documents Upload Simulation
   const [licenseFileUploaded, setLicenseFileUploaded] = useState(false);
@@ -206,18 +307,23 @@ export const SellerRegistrationScreen: React.FC<SellerRegistrationScreenProps> =
       return;
     }
 
-    if (!villageCity.trim()) {
-      setErrorMessage('Please enter Village or City / गाव किंवा शहर प्रविष्ट करा.');
+    if (!stateName.trim()) {
+      setErrorMessage('Please select State / कृपया राज्य निवडा.');
       return;
     }
 
     if (!district.trim()) {
-      setErrorMessage('Please select District / जिल्हा निवडा.');
+      setErrorMessage('Please select District / कृपया जिल्हा निवडा.');
       return;
     }
 
     if (pincode.trim().length !== 6) {
-      setErrorMessage('Please enter a valid 6-digit PIN code.');
+      setErrorMessage('Please enter a valid 6-digit PIN code / वैध ६-अंकी पिन कोड प्रविष्ट करा.');
+      return;
+    }
+
+    if (!villageCity.trim()) {
+      setErrorMessage('Please select or enter Village or City / गाव किंवा शहर निवडा.');
       return;
     }
 
@@ -234,7 +340,8 @@ export const SellerRegistrationScreen: React.FC<SellerRegistrationScreenProps> =
         .map((c) => c.label.split('(')[0].trim())
         .join(', ');
 
-      const cleanDistrict = district.split('(')[0].trim();
+      const cleanDistrict = district.split('/')[0].split('(')[0].trim();
+      const cleanState = stateName.split('/')[0].trim();
 
       const res = await register({
         name: ownerName.trim(),
@@ -242,13 +349,13 @@ export const SellerRegistrationScreen: React.FC<SellerRegistrationScreenProps> =
         email: cleanEmail,
         password: password,
         role: 'seller',
-        state: 'Maharashtra',
+        state: cleanState,
         district: cleanDistrict,
         village_taluka: villageCity.trim(),
         pincode: pincode.trim(),
         business_name: businessName.trim(),
         license_no: licenseNo.trim(),
-        address: shopAddress.trim(),
+        address: (gpsCoords?.address || shopAddress).trim(),
         product_categories: selectedCategoryNames,
         language: 'mr',
       });
@@ -555,49 +662,48 @@ export const SellerRegistrationScreen: React.FC<SellerRegistrationScreenProps> =
             </View>
           </View>
 
-          {/* Shop Address */}
+          {/* State Dropdown */}
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>
-              Shop Address / दुकानाचा पत्ता <Text style={styles.requiredStar}>*</Text>
+              State / राज्य <Text style={styles.requiredStar}>*</Text>
             </Text>
-            <View style={styles.inputFieldWrapper}>
-              <TextInput
-                style={styles.textInput}
-                placeholder="Shop No. 14, APMC Market Yard, Station Rd"
-                placeholderTextColor="#94a3b8"
-                value={shopAddress}
-                onChangeText={setShopAddress}
-              />
-            </View>
+            <TouchableOpacity
+              style={styles.dropdownPickerBox}
+              activeOpacity={0.8}
+              onPress={() => setShowStateModal(true)}
+            >
+              <Ionicons name="map-outline" size={18} color="#64748b" style={styles.fieldLeftIcon} />
+              <Text style={[styles.pickerValueText, !stateName && styles.placeholderText]}>
+                {stateName || 'Select State / राज्य निवडा'}
+              </Text>
+              <Ionicons name="chevron-down" size={18} color="#64748b" />
+            </TouchableOpacity>
           </View>
 
-          {/* Village or City */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>
-              Village or City / गाव किंवा शहर <Text style={styles.requiredStar}>*</Text>
-            </Text>
-            <View style={styles.inputFieldWrapper}>
-              <TextInput
-                style={styles.textInput}
-                placeholder="Niphad / निफाड"
-                placeholderTextColor="#94a3b8"
-                value={villageCity}
-                onChangeText={setVillageCity}
-              />
-            </View>
-          </View>
-
-          {/* District */}
+          {/* District Dropdown */}
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>
               District / जिल्हा <Text style={styles.requiredStar}>*</Text>
             </Text>
             <TouchableOpacity
-              style={styles.dropdownPickerBox}
+              style={[styles.dropdownPickerBox, !stateName && styles.dropdownDisabled]}
               activeOpacity={0.8}
-              onPress={() => setShowDistrictModal(true)}
+              onPress={() => {
+                if (!stateName) {
+                  Alert.alert(
+                    'Select State First / आधी राज्य निवडा',
+                    'Please select a state first to view its districts. / जिल्ह्यांची यादी पाहण्यासाठी कृपया प्रथम राज्य निवडा.'
+                  );
+                  setShowStateModal(true);
+                  return;
+                }
+                setShowDistrictModal(true);
+              }}
             >
-              <Text style={styles.pickerValueText}>{district}</Text>
+              <Ionicons name="location-outline" size={18} color="#64748b" style={styles.fieldLeftIcon} />
+              <Text style={[styles.pickerValueText, !district && styles.placeholderText]}>
+                {district || (stateName ? 'Select District / जिल्हा निवडा' : 'Select State first / प्रथम राज्य निवडा')}
+              </Text>
               <Ionicons name="chevron-down" size={18} color="#64748b" />
             </TouchableOpacity>
           </View>
@@ -608,54 +714,181 @@ export const SellerRegistrationScreen: React.FC<SellerRegistrationScreenProps> =
               PIN Code / पिन कोड <Text style={styles.requiredStar}>*</Text>
             </Text>
             <View style={styles.inputFieldWrapper}>
+              <Ionicons name="mail-open-outline" size={18} color="#64748b" style={styles.fieldLeftIcon} />
               <TextInput
                 style={styles.textInput}
-                placeholder="422303"
+                placeholder="e.g., 422303"
                 placeholderTextColor="#94a3b8"
-                keyboardType="numeric"
+                keyboardType="number-pad"
                 maxLength={6}
                 value={pincode}
-                onChangeText={setPincode}
+                onChangeText={handlePincodeChange}
+              />
+              {isLoadingVillages ? (
+                <ActivityIndicator size="small" color="#059669" />
+              ) : pincode.length === 6 ? (
+                <Ionicons name="checkmark-circle" size={20} color="#059669" />
+              ) : null}
+            </View>
+            {pincode.length === 6 ? (
+              <View style={styles.pinVerifiedBadge}>
+                <Ionicons name="shield-checkmark" size={13} color="#059669" style={{ marginRight: 4 }} />
+                <Text style={styles.pinVerifiedText}>
+                  {villageOptions.length > 0
+                    ? `Verified Post Office area • ${villageOptions.length} village/city options detected`
+                    : 'Verified Post Office area • Doorstep delivery available'}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
+          {/* Village or City Dropdown */}
+          <View style={styles.inputGroup}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={styles.inputLabel}>
+                Village or City / गाव किंवा शहर <Text style={styles.requiredStar}>*</Text>
+              </Text>
+              {isCustomVillage && (
+                <TouchableOpacity onPress={() => setIsCustomVillage(false)}>
+                  <Text style={styles.linkToggleText}>Choose from PIN list</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {isCustomVillage ? (
+              <View style={styles.inputFieldWrapper}>
+                <Ionicons name="home-outline" size={18} color="#64748b" style={styles.fieldLeftIcon} />
+                <TextInput
+                  style={styles.textInput}
+                  placeholder="Enter village or city name"
+                  placeholderTextColor="#94a3b8"
+                  value={villageCity}
+                  onChangeText={setVillageCity}
+                />
+              </View>
+            ) : (
+              <TouchableOpacity
+                style={styles.dropdownPickerBox}
+                activeOpacity={0.8}
+                onPress={() => {
+                  if (pincode.length !== 6) {
+                    Alert.alert(
+                      'Enter PIN Code First / पिन कोड प्रविष्ट करा',
+                      'Please enter a valid 6-digit PIN code to load villages/cities, or enter manually.',
+                      [
+                        { text: 'OK', style: 'cancel' },
+                        {
+                          text: 'Enter Manually / स्वतः लिहा',
+                          onPress: () => setIsCustomVillage(true),
+                        },
+                      ]
+                    );
+                    return;
+                  }
+                  setShowVillageModal(true);
+                }}
+              >
+                <Ionicons name="home-outline" size={18} color="#64748b" style={styles.fieldLeftIcon} />
+                <Text style={[styles.pickerValueText, !villageCity && styles.placeholderText]}>
+                  {villageCity ||
+                    (pincode.length === 6
+                      ? villageOptions.length > 0
+                        ? 'Select Village or City / गाव किंवा शहर निवडा'
+                        : 'No places found - tap to type'
+                      : 'Enter 6-digit PIN first / आधी पिन कोड टाका')}
+                </Text>
+                <Ionicons name="chevron-down" size={18} color="#64748b" />
+              </TouchableOpacity>
+            )}
+
+            {pincode.length === 6 && villageOptions.length > 0 && !isCustomVillage ? (
+              <TouchableOpacity
+                style={{ marginTop: 4, alignSelf: 'flex-end' }}
+                onPress={() => {
+                  setIsCustomVillage(true);
+                  setVillageCity('');
+                }}
+              >
+                <Text style={styles.subtleActionText}>Not in list? Enter manually / स्वतः नाव लिहा</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+
+          {/* Shop Address */}
+          <View style={styles.inputGroup}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={styles.inputLabel}>
+                Shop Address / दुकानाचा पत्ता <Text style={styles.requiredStar}>*</Text>
+              </Text>
+              {gpsLocationCaptured ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Ionicons name="checkmark-circle" size={13} color="#059669" style={{ marginRight: 3 }} />
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#059669' }}>Realtime Live Location</Text>
+                </View>
+              ) : null}
+            </View>
+            <View style={styles.inputFieldWrapper}>
+              <Ionicons name="business-outline" size={18} color="#64748b" style={styles.fieldLeftIcon} />
+              <TextInput
+                style={styles.textInput}
+                placeholder="Shop No. 14, APMC Market Yard, Station Rd"
+                placeholderTextColor="#94a3b8"
+                value={shopAddress}
+                onChangeText={setShopAddress}
               />
             </View>
           </View>
 
-          {/* GPS Map Location Card */}
+          {/* Realtime OpenStreetMap Location Card */}
           <View style={styles.gpsLocationSection}>
             <View style={styles.gpsActionRow}>
               <View style={styles.verifiedGpsBadge}>
                 <Ionicons name="checkmark-circle" size={14} color="#059669" style={{ marginRight: 4 }} />
-                <Text style={styles.verifiedGpsText}>Verified Coordinates</Text>
+                <Text style={styles.verifiedGpsText}>
+                  {gpsLocationCaptured ? 'Realtime GPS Synchronized' : 'Verified Coordinates'}
+                </Text>
               </View>
 
               <TouchableOpacity
                 style={styles.getGpsBtn}
-                onPress={() => setGpsLocationCaptured(!gpsLocationCaptured)}
+                onPress={() => setShowMapPicker(true)}
                 activeOpacity={0.8}
               >
-                <Ionicons name="navigate-outline" size={14} color="#065f46" style={{ marginRight: 4 }} />
-                <Text style={styles.getGpsBtnText}>Get Location on Map / GPS</Text>
+                <Ionicons name="map" size={15} color="#065f46" style={{ marginRight: 5 }} />
+                <Text style={styles.getGpsBtnText}>OpenStreetMap / GPS Picker</Text>
               </TouchableOpacity>
             </View>
 
             {/* GPS Detail Box */}
-            <View style={styles.gpsCoordinatesCard}>
-              <Text style={styles.gpsLocTitle}>GPS Pin Location:</Text>
-              <Text style={styles.gpsLocName}>APMC Market Yard, Niphad</Text>
-              <Text style={styles.gpsCoordsText}>Latitude: 20.0799° N</Text>
-              <Text style={styles.gpsCoordsText}>Longitude: 74.1106° E (Accuracy: 12m)</Text>
+            <TouchableOpacity
+              style={styles.gpsCoordinatesCard}
+              activeOpacity={0.9}
+              onPress={() => setShowMapPicker(true)}
+            >
+              <Text style={styles.gpsLocTitle}>GPS Pin Location (OpenStreetMap):</Text>
+              <Text style={styles.gpsLocName} numberOfLines={2}>
+                {gpsCoords?.address || 'APMC Market Yard, Niphad'}
+              </Text>
+              <Text style={styles.gpsCoordsText}>
+                Latitude: {gpsCoords ? `${gpsCoords.latitude.toFixed(5)}° N` : '20.0799° N'}
+              </Text>
+              <Text style={styles.gpsCoordsText}>
+                Longitude: {gpsCoords ? `${gpsCoords.longitude.toFixed(5)}° E` : '74.1106° E'} (OpenStreetMap Verified)
+              </Text>
 
-              {/* Visual mini-map mock */}
+              {/* Visual mini-map mock with interactive tap */}
               <View style={styles.miniMapVisual}>
                 <View style={styles.mapGridLine1} />
                 <View style={styles.mapGridLine2} />
                 <View style={styles.mapCenterPill}>
                   <Ionicons name="location" size={14} color="#dc2626" style={{ marginRight: 4 }} />
-                  <Text style={styles.mapPillText}>Krushi Kendra Store</Text>
+                  <Text style={styles.mapPillText}>{businessName || 'Krushi Kendra Store'}</Text>
                 </View>
-                <Text style={styles.mapFooterLocation}>📍 Niphad Sub-District Hub</Text>
+                <Text style={styles.mapFooterLocation}>
+                  📍 Tap to open Realtime OpenStreetMap
+                </Text>
               </View>
-            </View>
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -824,42 +1057,216 @@ export const SellerRegistrationScreen: React.FC<SellerRegistrationScreenProps> =
         </Text>
       </ScrollView>
 
-      {/* District Picker Modal */}
+      {/* State Picker Modal */}
       <Modal
-        visible={showDistrictModal}
+        visible={showStateModal}
         transparent={true}
         animationType="slide"
-        onRequestClose={() => setShowDistrictModal(false)}
+        onRequestClose={() => setShowStateModal(false)}
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Select District / जिल्हा निवडा</Text>
-              <TouchableOpacity onPress={() => setShowDistrictModal(false)}>
+              <View>
+                <Text style={styles.modalTitle}>Select State / राज्य निवडा</Text>
+                <Text style={styles.modalSubtitle}>No default selected • Tap your state</Text>
+              </View>
+              <TouchableOpacity onPress={() => setShowStateModal(false)}>
                 <Ionicons name="close" size={24} color="#64748b" />
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={{ maxHeight: 350 }}>
-              {MAHARASHTRA_DISTRICTS.map((d) => (
+            <ScrollView style={{ maxHeight: 380 }}>
+              {SUPPORTED_STATES.map((s) => (
                 <TouchableOpacity
-                  key={d}
-                  style={[styles.districtItem, district === d && styles.districtItemActive]}
-                  onPress={() => {
-                    setDistrict(d);
-                    setShowDistrictModal(false);
-                  }}
+                  key={s}
+                  style={[styles.districtItem, stateName === s && styles.districtItemActive]}
+                  onPress={() => handleSelectState(s)}
                 >
-                  <Text style={[styles.districtItemText, district === d && styles.districtItemTextActive]}>
-                    {d}
+                  <Text style={[styles.districtItemText, stateName === s && styles.districtItemTextActive]}>
+                    {s}
                   </Text>
-                  {district === d ? <Ionicons name="checkmark" size={18} color="#059669" /> : null}
+                  {stateName === s ? <Ionicons name="checkmark" size={18} color="#059669" /> : null}
                 </TouchableOpacity>
               ))}
             </ScrollView>
           </View>
         </View>
       </Modal>
+
+      {/* District Picker Modal */}
+      <Modal
+        visible={showDistrictModal}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => {
+          setShowDistrictModal(false);
+          setDistrictSearchQuery('');
+        }}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <View style={{ flex: 1, paddingRight: 8 }}>
+                <Text style={styles.modalTitle}>Select District / जिल्हा निवडा</Text>
+                {stateName ? (
+                  <Text style={styles.modalSubtitle}>State: {stateName}</Text>
+                ) : null}
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  setShowDistrictModal(false);
+                  setDistrictSearchQuery('');
+                }}
+              >
+                <Ionicons name="close" size={24} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+
+            {/* Quick Search */}
+            <View style={styles.modalSearchWrapper}>
+              <Ionicons name="search-outline" size={16} color="#94a3b8" style={{ marginRight: 8 }} />
+              <TextInput
+                style={styles.modalSearchInput}
+                placeholder="Search district / जिल्हा शोधा..."
+                placeholderTextColor="#94a3b8"
+                value={districtSearchQuery}
+                onChangeText={setDistrictSearchQuery}
+              />
+              {districtSearchQuery.length > 0 && (
+                <TouchableOpacity onPress={() => setDistrictSearchQuery('')}>
+                  <Ionicons name="close-circle" size={16} color="#94a3b8" />
+                </TouchableOpacity>
+              )}
+            </View>
+
+            <ScrollView style={{ maxHeight: 350 }}>
+              {availableDistricts
+                .filter(d => d.toLowerCase().includes(districtSearchQuery.toLowerCase()))
+                .map((d) => (
+                  <TouchableOpacity
+                    key={d}
+                    style={[styles.districtItem, district === d && styles.districtItemActive]}
+                    onPress={() => {
+                      handleSelectDistrict(d);
+                      setDistrictSearchQuery('');
+                    }}
+                  >
+                    <Text style={[styles.districtItemText, district === d && styles.districtItemTextActive]}>
+                      {d}
+                    </Text>
+                    {district === d ? <Ionicons name="checkmark" size={18} color="#059669" /> : null}
+                  </TouchableOpacity>
+                ))}
+              {availableDistricts.filter(d => d.toLowerCase().includes(districtSearchQuery.toLowerCase())).length === 0 && (
+                <View style={{ paddingVertical: 24, alignItems: 'center' }}>
+                  <Text style={{ color: '#94a3b8', fontSize: 14 }}>No districts match your search</Text>
+                </View>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Village or City Picker Modal (PIN-generated) */}
+      <Modal
+        visible={showVillageModal}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => {
+          setShowVillageModal(false);
+          setVillageSearchQuery('');
+        }}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <View style={{ flex: 1, paddingRight: 8 }}>
+                <Text style={styles.modalTitle}>Select Village / City</Text>
+                <Text style={styles.modalSubtitle}>
+                  {pincode ? `PIN: ${pincode} • ${villageOptions.length} place(s) detected` : 'Detected locations'}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  setShowVillageModal(false);
+                  setVillageSearchQuery('');
+                }}
+              >
+                <Ionicons name="close" size={24} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+
+            {villageOptions.length > 5 && (
+              <View style={styles.modalSearchWrapper}>
+                <Ionicons name="search-outline" size={16} color="#94a3b8" style={{ marginRight: 8 }} />
+                <TextInput
+                  style={styles.modalSearchInput}
+                  placeholder="Search village or city..."
+                  placeholderTextColor="#94a3b8"
+                  value={villageSearchQuery}
+                  onChangeText={setVillageSearchQuery}
+                />
+                {villageSearchQuery.length > 0 && (
+                  <TouchableOpacity onPress={() => setVillageSearchQuery('')}>
+                    <Ionicons name="close-circle" size={16} color="#94a3b8" />
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+
+            <ScrollView style={{ maxHeight: 320 }}>
+              {villageOptions
+                .filter(v => v.toLowerCase().includes(villageSearchQuery.toLowerCase()))
+                .map((v) => (
+                  <TouchableOpacity
+                    key={v}
+                    style={[styles.districtItem, villageCity === v && styles.districtItemActive]}
+                    onPress={() => {
+                      handleSelectVillage(v);
+                      setVillageSearchQuery('');
+                    }}
+                  >
+                    <Text style={[styles.districtItemText, villageCity === v && styles.districtItemTextActive]}>
+                      {v}
+                    </Text>
+                    {villageCity === v ? <Ionicons name="checkmark" size={18} color="#059669" /> : null}
+                  </TouchableOpacity>
+                ))}
+              {villageOptions.length === 0 && (
+                <View style={{ paddingVertical: 20, alignItems: 'center' }}>
+                  <Text style={{ color: '#94a3b8', fontSize: 13, textAlign: 'center' }}>
+                    No automated places found for this PIN code. Please enter manually.
+                  </Text>
+                </View>
+              )}
+            </ScrollView>
+
+            <TouchableOpacity
+              style={styles.customVillageOptionBtn}
+              onPress={() => {
+                setShowVillageModal(false);
+                setIsCustomVillage(true);
+                setVillageCity('');
+              }}
+            >
+              <Ionicons name="create-outline" size={18} color="#059669" style={{ marginRight: 8 }} />
+              <Text style={styles.customVillageOptionText}>
+                Not listed? Enter manually / स्वतः नाव प्रविष्ट करा
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Realtime OpenStreetMap Location Picker Modal */}
+      <OpenStreetMapPicker
+        visible={showMapPicker}
+        onClose={() => setShowMapPicker(false)}
+        onSelectLocation={handleSelectLocationFromMap}
+        initialCoords={gpsCoords ? { latitude: gpsCoords.latitude, longitude: gpsCoords.longitude } : { latitude: 20.0799, longitude: 74.1106 }}
+        title="Krushi Kendra Location (OpenStreetMap)"
+      />
 
       {/* Real-time OTP Modal - strictly sent to Email */}
       <OtpModalView
@@ -1584,5 +1991,75 @@ const styles = StyleSheet.create({
   districtItemTextActive: {
     color: '#059669',
     fontWeight: '800',
+  },
+  placeholderText: {
+    color: '#94a3b8',
+    fontWeight: 'normal',
+  },
+  dropdownDisabled: {
+    opacity: 0.75,
+    backgroundColor: '#f8fafc',
+  },
+  modalSubtitle: {
+    fontSize: 12,
+    color: '#64748b',
+    marginTop: 2,
+    fontWeight: '500',
+  },
+  modalSearchWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f1f5f9',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 12,
+  },
+  modalSearchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    color: '#0f172a',
+    padding: 0,
+  },
+  customVillageOptionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 13,
+    marginTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+  },
+  customVillageOptionText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#059669',
+  },
+  linkToggleText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#059669',
+  },
+  subtleActionText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#059669',
+  },
+  pinVerifiedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ecfdf5',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    marginTop: 6,
+  },
+  pinVerifiedText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#059669',
+  },
+  fieldLeftIcon: {
+    marginRight: 8,
   },
 });

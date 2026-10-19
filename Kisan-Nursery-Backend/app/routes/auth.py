@@ -335,5 +335,26 @@ def get_user(user_id: int, db: Session = Depends(get_db)):
         "village_taluka": user.village_taluka,
         "pincode": user.pincode,
         "farm_size_acres": user.farm_size_acres,
-        "primary_crops": user.primary_crops
+        "primary_crops": user.primary_crops,
+        "business_name": user.business_name,
+        "license_no": user.license_no,
+        "address": user.address,
+        "product_categories": user.product_categories,
+        "is_approved": user.is_approved
     }
+
+@router.patch("/seller/{user_id}/approval")
+def update_seller_approval(user_id: int, is_approved: bool, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    user.is_approved = is_approved
+    db.commit()
+    db.refresh(user)
+    return {
+        "success": True,
+        "user_id": user.id,
+        "is_approved": user.is_approved,
+        "message": f"Seller approval status updated to {'Approved' if is_approved else 'Pending'}"
+    }
+

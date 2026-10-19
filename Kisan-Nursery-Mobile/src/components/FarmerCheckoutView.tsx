@@ -81,7 +81,7 @@ export const FarmerCheckoutView: React.FC<FarmerCheckoutViewProps> = ({ onNaviga
         delivery_address: user?.address || 'Gat No. 142, Near Someshwar Temple, Village Niphad, Taluka Niphad, Nashik, Maharashtra - 422303',
         delivery_district: user?.district || 'Nashik',
         contact_phone: user?.phone || '9822012345',
-        status: 'Dispatched',
+        status: 'New Order',
         expected_delivery: 'Tomorrow, 2:00 PM',
       };
 

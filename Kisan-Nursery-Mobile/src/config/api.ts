@@ -28,16 +28,18 @@ export const getApiBaseUrl = (): string => {
 
   // Check env variable
   if (process.env.EXPO_PUBLIC_API_URL) {
+    const envUrl = process.env.EXPO_PUBLIC_API_URL;
     if (
-      process.env.EXPO_PUBLIC_API_URL.includes('127.0.0.1') ||
-      process.env.EXPO_PUBLIC_API_URL.includes('localhost')
+      !envUrl.includes('127.0.0.1') &&
+      !envUrl.includes('localhost') &&
+      !envUrl.includes('192.168.1.8')
     ) {
-      return 'http://192.168.1.8:8000';
+      return envUrl;
     }
-    return process.env.EXPO_PUBLIC_API_URL;
   }
 
-  return 'http://192.168.1.8:8000';
+  // Fallback to active LAN IP for physical device / emulator
+  return 'http://192.168.1.6:8000';
 };
 
 export const API_BASE_URL = getApiBaseUrl();

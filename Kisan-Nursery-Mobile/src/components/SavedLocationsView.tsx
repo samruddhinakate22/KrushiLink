@@ -15,6 +15,7 @@ import { HeaderBrand } from '@/components/HeaderBrand';
 import { apiService, SavedLocationItem } from '@/services/apiService';
 import { useAuth } from '@/context/AuthContext';
 import { LoadingStateView, EmptyStateView } from '@/components/AppStateScreens';
+import { OpenStreetMapPicker, LocationCoordinates } from '@/components/OpenStreetMapPicker';
 
 interface SavedLocationsViewProps {
   onBack: () => void;
@@ -25,6 +26,7 @@ export const SavedLocationsView: React.FC<SavedLocationsViewProps> = ({ onBack }
   const [locations, setLocations] = useState<SavedLocationItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [modalVisible, setModalVisible] = useState<boolean>(false);
+  const [showMapPicker, setShowMapPicker] = useState<boolean>(false);
 
   // New location form fields
   const [title, setTitle] = useState<string>('');
@@ -211,17 +213,39 @@ export const SavedLocationsView: React.FC<SavedLocationsViewProps> = ({ onBack }
               </View>
 
               <View>
-                <Text style={styles.inputLabel}>Pincode</Text>
+                <Text style={styles.inputLabel}>Pincode (Strictly 6 Digits)</Text>
                 <TextInput
                   style={styles.input}
                   placeholder="e.g. 422209"
                   placeholderTextColor="#94a3b8"
-                  keyboardType="numeric"
+                  keyboardType="number-pad"
                   maxLength={6}
                   value={pincode}
-                  onChangeText={setPincode}
+                  onChangeText={(text) => setPincode(text.replace(/[^0-9]/g, '').slice(0, 6))}
                 />
               </View>
+
+              {/* OpenStreetMap Realtime Location Button */}
+              <TouchableOpacity
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: '#ecfdf5',
+                  paddingVertical: 10,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: '#a7f3d0',
+                  marginTop: 6,
+                }}
+                onPress={() => setShowMapPicker(true)}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="map" size={16} color="#059669" style={{ marginRight: 6 }} />
+                <Text style={{ fontSize: 13, fontWeight: '700', color: '#065f46' }}>
+                  Pick on OpenStreetMap / नकाशावर स्थान निवडा
+                </Text>
+              </TouchableOpacity>
 
               {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
 
@@ -241,6 +265,18 @@ export const SavedLocationsView: React.FC<SavedLocationsViewProps> = ({ onBack }
           </View>
         </View>
       </Modal>
+
+      {/* OpenStreetMap Picker */}
+      <OpenStreetMapPicker
+        visible={showMapPicker}
+        onClose={() => setShowMapPicker(false)}
+        onSelectLocation={(loc: LocationCoordinates) => {
+          if (loc.address) {
+            setAddress(loc.address);
+          }
+        }}
+        title="Pick Farm Location (OpenStreetMap)"
+      />
     </View>
   );
 };

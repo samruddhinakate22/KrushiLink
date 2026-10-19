@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/context/AuthContext';
 import { LanguageKey } from '@/constants/translations';
 import { OtpModalView } from '@/components/OtpModalView';
+import { OpenStreetMapPicker, LocationCoordinates } from '@/components/OpenStreetMapPicker';
 
 interface FarmerRegistrationScreenProps {
   onBack: () => void;
@@ -21,19 +22,305 @@ interface FarmerRegistrationScreenProps {
   onSuccessRegister: () => void;
 }
 
-const MAHARASHTRA_DISTRICTS = [
-  'Nashik / नाशिक',
-  'Pune / पुणे',
-  'Ahmednagar / अहमदनगर',
-  'Chhatrapati Sambhajinagar / छत्रपती संभाजीनगर',
-  'Satara / सातारा',
-  'Solapur / सोलापूर',
-  'Kolhapur / कोल्हापूर',
-  'Jalgaon / जळगाव',
-  'Sangli / सांगली',
-  'Amravati / अमरावती',
-  'Nagpur / नागपूर'
+const MADHYA_PRADESH_DISTRICTS = [
+  'Agar Malwa / आगर मालवा',
+  'Alirajpur / अलीराजपुर',
+  'Anuppur / अनूपपुर',
+  'Ashoknagar / अशोकनगर',
+  'Balaghat / बालाघाट',
+  'Barwani / बड़वानी',
+  'Betul / बैतूल',
+  'Bhind / भिण्ड',
+  'Bhopal / भोपाल',
+  'Burhanpur / बुरहानपुर',
+  'Chhatarpur / छतरपुर',
+  'Chhindwara / छिंदवाड़ा',
+  'Damoh / दमोह',
+  'Datia / दतिया',
+  'Dewas / देवास',
+  'Dhar / धार',
+  'Dindori / डिंडौरी',
+  'Guna / गुना',
+  'Gwalior / ग्वालियर',
+  'Harda / हरदा',
+  'Indore / इंदौर',
+  'Jabalpur / जबलपुर',
+  'Jhabua / झाबुआ',
+  'Katni / कटनी',
+  'Khandwa / खंडवा',
+  'Khargone / खरगोन',
+  'Maihar / मैहर',
+  'Mandla / मंडला',
+  'Mandsaur / मंदसौर',
+  'Mauganj / मऊगंज',
+  'Morena / मुरैना',
+  'Narmadapuram / नर्मदापुरम',
+  'Narsinghpur / नरसिंहपुर',
+  'Neemuch / नीमच',
+  'Niwari / निवाड़ी',
+  'Pandhurna / पांढुर्णा',
+  'Panna / पन्ना',
+  'Raisen / रायसेन',
+  'Rajgarh / राजगढ़',
+  'Ratlam / रतलाम',
+  'Rewa / रीवा',
+  'Sagar / सागर',
+  'Satna / सतना',
+  'Sehore / सीहोर',
+  'Seoni / सिवनी',
+  'Shahdol / शहडोल',
+  'Shajapur / शाजापुर',
+  'Sheopur / श्योपुर',
+  'Shivpuri / शिवपुरी',
+  'Sidhi / सीधी',
+  'Singrauli / सिंगरौली',
+  'Tikamgarh / टीकमगढ़',
+  'Ujjain / उज्जैन',
+  'Umaria / उमरिया',
+  'Vidisha / विदिशा'
 ];
+
+const UTTAR_PRADESH_DISTRICTS = [
+  'Agra / आगरा',
+  'Aligarh / अलीगढ़',
+  'Ambedkar Nagar / अम्बेडकर नगर',
+  'Amethi / अमेठी',
+  'Amroha / अमरोहा',
+  'Auraiya / औरैया',
+  'Ayodhya / अयोध्या',
+  'Azamgarh / आजमगढ़',
+  'Baghpat / बागपत',
+  'Bahraich / बहराइच',
+  'Ballia / बलिया',
+  'Balrampur / बलरामपुर',
+  'Banda / बाँदा',
+  'Barabanki / बाराबंकी',
+  'Bareilly / बरेली',
+  'Basti / बस्ती',
+  'Bhadohi / भदोही',
+  'Bijnor / बिजनौर',
+  'Budaun / बदायूँ',
+  'Bulandshahr / बुलंदशहर',
+  'Chandauli / चंदौली',
+  'Chitrakoot / चित्रकूट',
+  'Deoria / देवरिया',
+  'Etah / एटा',
+  'Etawah / इटावा',
+  'Farrukhabad / फर्रुखाबाद',
+  'Fatehpur / फतेहपुर',
+  'Firozabad / फिरोजाबाद',
+  'Gautam Buddha Nagar / गौतम बुद्ध नगर',
+  'Ghaziabad / गाजियाबाद',
+  'Ghazipur / गाजीपुर',
+  'Gonda / गोंडा',
+  'Gorakhpur / गोरखपुर',
+  'Hamirpur / हमीरपुर',
+  'Hapur / हापुड़',
+  'Hardoi / हरदोई',
+  'Hathras / हाथरस',
+  'Jalaun / जालौन',
+  'Jaunpur / जौनपुर',
+  'Jhansi / झांसी',
+  'Kannauj / कन्नौज',
+  'Kanpur Dehat / कानपुर देहात',
+  'Kanpur Nagar / कानपुर नगर',
+  'Kasganj / कासगंज',
+  'Kaushambi / कौशाम्बी',
+  'Kushinagar / कुशीनगर',
+  'Lakhimpur Kheri / लखीमपुर खीरी',
+  'Lalitpur / ललितपुर',
+  'Lucknow / लखनऊ',
+  'Maharajganj / महाराजगंज',
+  'Mahoba / महोबा',
+  'Mainpuri / मैनपुरी',
+  'Mathura / मथुरा',
+  'Mau / मऊ',
+  'Meerut / मेरठ',
+  'Mirzapur / मिर्जापुर',
+  'Moradabad / मुरादाबाद',
+  'Muzaffarnagar / मुजफ्फरनगर',
+  'Pilibhit / पीलीभीत',
+  'Pratapgarh / प्रतापगढ़',
+  'Prayagraj / प्रयागराज',
+  'Raebareli / रायबरेली',
+  'Rampur / रामपुर',
+  'Saharanpur / सहारनपुर',
+  'Sambhal / संभल',
+  'Sant Kabir Nagar / संत कबीर नगर',
+  'Shahjahanpur / शाहजहांपुर',
+  'Shamli / शामली',
+  'Shravasti / श्रावस्ती',
+  'Siddharthnagar / सिद्धार्थनगर',
+  'Sitapur / सीतापुर',
+  'Sonbhadra / सोनभद्र',
+  'Sultanpur / सुल्तानपुर',
+  'Unnao / उन्नाव',
+  'Varanasi / वाराणसी'
+];
+
+const RAJASTHAN_DISTRICTS = [
+  'Ajmer / अजमेर',
+  'Alwar / अलवर',
+  'Balotra / बालोतरा',
+  'Banswara / बांसवाड़ा',
+  'Baran / बारां',
+  'Barmer / बाड़मेर',
+  'Beawar / ब्यावर',
+  'Bharatpur / भरतपुर',
+  'Bhilwara / भीलवाड़ा',
+  'Bikaner / बीकानेर',
+  'Bundi / बूंदी',
+  'Chittorgarh / चित्तौड़गढ़',
+  'Churu / चूरू',
+  'Dausa / दौसा',
+  'Deeg / डीग',
+  'Dholpur / धौलपुर',
+  'Didwana-Kuchaman / डीडवाना-कुचामन',
+  'Dungarpur / डूंगरपुर',
+  'Hanumangarh / हनुमानगढ़',
+  'Jaipur / जयपुर',
+  'Jaisalmer / जैसलमेर',
+  'Jalore / जालौर',
+  'Jhalawar / झालावाड़',
+  'Jhunjhunu / झुंझुनू',
+  'Jodhpur / जोधपुर',
+  'Karauli / करौली',
+  'Khairthal-Tijara / खैरथल-तिजारा',
+  'Kota / कोटा',
+  'Kotputli-Behror / कोटपूतली-बहरोड़',
+  'Nagaur / नागौर',
+  'Pali / पाली',
+  'Phalodi / फलोदी',
+  'Pratapgarh / प्रतापगढ़',
+  'Rajsamand / राजसमंद',
+  'Salumbar / सलूंबर',
+  'Sawai Madhopur / सवाई माधोपुर',
+  'Sikar / सीकर',
+  'Sirohi / सिरोही',
+  'Sri Ganganagar / श्रीगंगानगर',
+  'Tonk / टोंक',
+  'Udaipur / उदयपुर'
+];
+
+const KARNATAKA_DISTRICTS = [
+  'Bagalkot / ಬಾಗಲಕೋಟೆ',
+  'Ballari / ಬಳ್ಳಾರಿ',
+  'Belagavi / ಬೆಳಗಾವಿ',
+  'Bengaluru Rural / ಬೆಂಗಳೂರು ಗ್ರಾಮಾಂತರ',
+  'Bengaluru Urban / ಬೆಂಗಳೂರು ನಗರ',
+  'Bidar / ಬೀದರ್',
+  'Chamarajanagar / ಚಾಮರಾಜನಗರ',
+  'Chikkaballapur / ಚಿಕ್ಕಬಳ್ಳಾಪುರ',
+  'Chikkamagaluru / ಚಿಕ್ಕಮಗಳೂರು',
+  'Chitradurga / ಚಿತ್ರದುರ್ಗ',
+  'Dakshina Kannada / ದಕ್ಷಿಣ ಕನ್ನಡ',
+  'Davanagere / ದಾವಣಗೆರೆ',
+  'Dharwad / ಧಾರವಾಡ',
+  'Gadag / ಗದಗ',
+  'Hassan / ಹಾಸನ',
+  'Haveri / ಹಾವೇರಿ',
+  'Kalaburagi / ಕಲಬುರಗಿ',
+  'Kodagu / ಕೊಡಗು',
+  'Kolar / ಕೋಲಾರ',
+  'Koppal / ಕೊಪ್ಪಳ',
+  'Mandya / ಮಂಡ್ಯ',
+  'Mysuru / ಮೈಸೂರು',
+  'Raichur / ರಾಯಚೂರು',
+  'Ramanagara / ರಾಮನಗರ',
+  'Shivamogga / ಶಿವಮೊಗ್ಗ',
+  'Tumakuru / ತುಮಕೂರು',
+  'Udupi / ಉಡುಪಿ',
+  'Uttara Kannada / ಉತ್ತರ ಕನ್ನಡ',
+  'Vijayanagara / ವಿಜಯನಗರ',
+  'Vijayapura / ವಿಜಯಪುರ',
+  'Yadgir / ಯಾದಗಿರಿ'
+];
+
+const GUJARAT_DISTRICTS = [
+  'Ahmedabad / અમદાવાદ',
+  'Amreli / અમરેલી',
+  'Anand / આણંદ',
+  'Aravalli / અરવલ્લી',
+  'Banaskantha / બનાસકાંઠા',
+  'Bharuch / ભરૂચ',
+  'Bhavnagar / ભાવનગર',
+  'Botad / બોટાદ',
+  'Chhota Udaipur / છોટા ઉદેપુર',
+  'Dahod / દાહોદ',
+  'Dang / ડાંગ',
+  'Devbhoomi Dwarka / દેવભૂમિ દ્વારકા',
+  'Gandhinagar / ગાંધીનગર',
+  'Gir Somnath / ગીર સોમનાથ',
+  'Jamnagar / જામનગર',
+  'Junagadh / જૂનાગઢ',
+  'Kachchh / કચ્છ',
+  'Kheda / ખેડા',
+  'Mahisagar / મહીસાગર',
+  'Mehsana / મહેસાણા',
+  'Morbi / મોરબી',
+  'Narmada / નર્મદા',
+  'Navsari / નવસારી',
+  'Panchmahal / પંચમહાલ',
+  'Patan / પાટણ',
+  'Porbandar / પોરબંદર',
+  'Rajkot / રાજકોટ',
+  'Sabarkantha / સાબરકાંઠા',
+  'Surat / સુરત',
+  'Surendranagar / સુરેન્દ્રનગર',
+  'Tapi / તાપી',
+  'Vadodara / વડોદરા',
+  'Valsad / વલસાડ'
+];
+
+const MAHARASHTRA_DISTRICTS = [
+  'Ahilyanagar / अहिल्यानगर',
+  'Akola / अकोला',
+  'Amravati / अमरावती',
+  'Beed / बीड',
+  'Bhandara / भंडारा',
+  'Buldhana / बुलढाणा',
+  'Chandrapur / चंद्रपूर',
+  'Chhatrapati Sambhajinagar / छत्रपती संभाजीनगर',
+  'Dharashiv / धाराशिव',
+  'Dhule / धुळे',
+  'Gadchiroli / गडचिरोली',
+  'Gondia / गोंदिया',
+  'Hingoli / हिंगोली',
+  'Jalgaon / जळगाव',
+  'Jalna / जालना',
+  'Kolhapur / कोल्हापूर',
+  'Latur / लातूर',
+  'Mumbai City / मुंबई शहर',
+  'Mumbai Suburban / मुंबई उपनगर',
+  'Nagpur / नागपूर',
+  'Nanded / नांदेड',
+  'Nandurbar / नंदुरबार',
+  'Nashik / नाशिक',
+  'Palghar / पालघर',
+  'Parbhani / परभणी',
+  'Pune / पुणे',
+  'Raigad / रायगड',
+  'Ratnagiri / रत्नागिरी',
+  'Sangli / सांगली',
+  'Satara / सातारा',
+  'Sindhudurg / सिंधुदुर्ग',
+  'Solapur / सोलापूर',
+  'Thane / ठाणे',
+  'Wardha / वर्धा',
+  'Washim / वाशीम',
+  'Yavatmal / यवतमाळ'
+];
+
+const STATE_DISTRICTS_MAP: Record<string, string[]> = {
+  'Madhya Pradesh / मध्य प्रदेश': MADHYA_PRADESH_DISTRICTS,
+  'Uttar Pradesh / उत्तर प्रदेश': UTTAR_PRADESH_DISTRICTS,
+  'Rajasthan / राजस्थान': RAJASTHAN_DISTRICTS,
+  'Karnataka / कर्नाटक': KARNATAKA_DISTRICTS,
+  'Gujarat / गुजरात': GUJARAT_DISTRICTS,
+  'Maharashtra / महाराष्ट्र': MAHARASHTRA_DISTRICTS
+};
+
+const SUPPORTED_STATES = Object.keys(STATE_DISTRICTS_MAP);
 
 const AVAILABLE_CROPS = [
   'Onion / कांदा',
@@ -79,11 +366,22 @@ export const FarmerRegistrationScreen: React.FC<FarmerRegistrationScreenProps> =
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   // Location State - STRICTLY NO DEFAULT VALUES
-  const [stateName, setStateName] = useState('Maharashtra');
+  const [stateName, setStateName] = useState('');
+  const [showStateModal, setShowStateModal] = useState(false);
   const [district, setDistrict] = useState('');
   const [showDistrictModal, setShowDistrictModal] = useState(false);
-  const [villageTaluka, setVillageTaluka] = useState('');
+  const [districtSearchQuery, setDistrictSearchQuery] = useState('');
   const [pincode, setPincode] = useState('');
+  const [villageTaluka, setVillageTaluka] = useState('');
+  const [showVillageModal, setShowVillageModal] = useState(false);
+  const [villageSearchQuery, setVillageSearchQuery] = useState('');
+  const [villageOptions, setVillageOptions] = useState<string[]>([]);
+  const [isLoadingVillages, setIsLoadingVillages] = useState(false);
+  const [isCustomVillage, setIsCustomVillage] = useState(false);
+  const [showMapPicker, setShowMapPicker] = useState(false);
+  const [gpsCoords, setGpsCoords] = useState<{ latitude: number; longitude: number; address?: string } | null>(null);
+  const [gpsLocationCaptured, setGpsLocationCaptured] = useState(false);
+  const [farmAddress, setFarmAddress] = useState('');
 
   // Agricultural Preferences - STRICTLY NO DEFAULT VALUES
   const [selectedLanguage, setSelectedLanguage] = useState<LanguageKey>(language || 'mr');
@@ -98,6 +396,97 @@ export const FarmerRegistrationScreen: React.FC<FarmerRegistrationScreenProps> =
   // Realtime OTP Modal state
   const [otpModalVisible, setOtpModalVisible] = useState(false);
   const [activeIdentifier, setActiveIdentifier] = useState('');
+
+  // Handle strictly 6-digit numeric PIN code input and auto-generate villages
+  const handlePincodeChange = (text: string) => {
+    const cleaned = text.replace(/[^0-9]/g, '').slice(0, 6);
+    setPincode(cleaned);
+
+    if (cleaned.length === 6) {
+      fetchVillagesForPin(cleaned);
+    } else {
+      setVillageOptions([]);
+      if (!isCustomVillage && villageTaluka) {
+        setVillageTaluka('');
+      }
+    }
+  };
+
+  const fetchVillagesForPin = async (pin: string) => {
+    setIsLoadingVillages(true);
+    try {
+      const response = await fetch(`https://api.postalpincode.in/pincode/${pin}`);
+      const data = await response.json();
+      if (Array.isArray(data) && data[0]?.Status === 'Success' && Array.isArray(data[0]?.PostOffice)) {
+        const offices = data[0].PostOffice;
+        const list: string[] = [];
+        offices.forEach((po: any) => {
+          if (po.Name && !list.includes(po.Name)) {
+            list.push(po.Name);
+          }
+          if (po.Block && po.Block !== 'NA' && !list.includes(po.Block)) {
+            list.push(po.Block);
+          }
+        });
+        setVillageOptions(list);
+        if (list.length === 1 && !villageTaluka) {
+          setVillageTaluka(list[0]);
+        }
+
+        // Auto-match state and district if not already selected
+        const apiState = offices[0]?.State;
+        const apiDistrict = offices[0]?.District;
+        if (apiState) {
+          const matchedState = SUPPORTED_STATES.find(s =>
+            s.toLowerCase().split('/')[0].trim() === apiState.toLowerCase().trim()
+          );
+          if (matchedState && !stateName) {
+            setStateName(matchedState);
+            if (apiDistrict) {
+              const distList = STATE_DISTRICTS_MAP[matchedState] || [];
+              const matchedDist = distList.find(d =>
+                d.toLowerCase().split('/')[0].trim() === apiDistrict.toLowerCase().trim()
+              );
+              if (matchedDist) {
+                setDistrict(matchedDist);
+              }
+            }
+          }
+        }
+      } else {
+        setVillageOptions([]);
+      }
+    } catch (err) {
+      console.warn('Failed to fetch postal pincode details:', err);
+      setVillageOptions([]);
+    } finally {
+      setIsLoadingVillages(false);
+    }
+  };
+
+  const handleSelectState = (s: string) => {
+    if (s !== stateName) {
+      setStateName(s);
+      setDistrict('');
+      if (!isCustomVillage) {
+        setVillageTaluka('');
+      }
+    }
+    setShowStateModal(false);
+  };
+
+  const handleSelectDistrict = (d: string) => {
+    setDistrict(d);
+    setShowDistrictModal(false);
+  };
+
+  const handleSelectVillage = (v: string) => {
+    setVillageTaluka(v);
+    setIsCustomVillage(false);
+    setShowVillageModal(false);
+  };
+
+  const availableDistricts = stateName ? (STATE_DISTRICTS_MAP[stateName] || []) : [];
 
   // Password strength calculation
   const getPasswordStrength = () => {
@@ -182,18 +571,23 @@ export const FarmerRegistrationScreen: React.FC<FarmerRegistrationScreenProps> =
       return;
     }
 
+    if (!stateName.trim()) {
+      setErrorMessage('Please select your State / कृपया आपले राज्य निवडा.');
+      return;
+    }
+
     if (!district.trim()) {
       setErrorMessage('Please select your District / कृपया आपला जिल्हा निवडा.');
       return;
     }
 
-    if (!villageTaluka.trim()) {
-      setErrorMessage('Please enter your Village or Taluka / कृपया आपले गाव किंवा तालुका प्रविष्ट करा.');
+    if (pincode.trim().length !== 6) {
+      setErrorMessage('Please enter a valid 6-digit PIN code / वैध ६-अंकी पिन कोड प्रविष्ट करा.');
       return;
     }
 
-    if (pincode.trim().length !== 6) {
-      setErrorMessage('Please enter a valid 6-digit PIN code / वैध ६-अंकी पिन कोड प्रविष्ट करा.');
+    if (!villageTaluka.trim()) {
+      setErrorMessage('Please select or enter your Village or Taluka / कृपया आपले गाव किंवा तालुका निवडा.');
       return;
     }
 
@@ -220,6 +614,7 @@ export const FarmerRegistrationScreen: React.FC<FarmerRegistrationScreenProps> =
         farm_size_acres: farmSize ? parseFloat(farmSize) : undefined,
         primary_crops: selectedCrops.join(', '),
         language: selectedLanguage,
+        address: (farmAddress || gpsCoords?.address || `${villageTaluka.trim()}, ${cleanDistrict}, ${cleanState} - ${pincode.trim()}`).trim(),
       });
 
       if (res.success) {
@@ -483,16 +878,22 @@ export const FarmerRegistrationScreen: React.FC<FarmerRegistrationScreenProps> =
             </View>
           </View>
 
-          {/* State */}
+          {/* State Dropdown */}
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>
               State / राज्य <Text style={styles.requiredStar}>*</Text>
             </Text>
-            <View style={styles.dropdownPickerBox}>
+            <TouchableOpacity
+              style={styles.dropdownPickerBox}
+              activeOpacity={0.8}
+              onPress={() => setShowStateModal(true)}
+            >
               <Ionicons name="map-outline" size={18} color="#64748b" style={styles.fieldLeftIcon} />
-              <Text style={styles.pickerValueText}>{stateName}</Text>
+              <Text style={[styles.pickerValueText, !stateName && styles.placeholderText]}>
+                {stateName || 'Select State / राज्य निवडा'}
+              </Text>
               <Ionicons name="chevron-down" size={18} color="#64748b" />
-            </View>
+            </TouchableOpacity>
           </View>
 
           {/* District Dropdown */}
@@ -501,31 +902,26 @@ export const FarmerRegistrationScreen: React.FC<FarmerRegistrationScreenProps> =
               District / जिल्हा <Text style={styles.requiredStar}>*</Text>
             </Text>
             <TouchableOpacity
-              style={styles.dropdownPickerBox}
+              style={[styles.dropdownPickerBox, !stateName && styles.dropdownDisabled]}
               activeOpacity={0.8}
-              onPress={() => setShowDistrictModal(true)}
+              onPress={() => {
+                if (!stateName) {
+                  Alert.alert(
+                    'Select State First / आधी राज्य निवडा',
+                    'Please select a state first to view its districts. / जिल्ह्यांची यादी पाहण्यासाठी कृपया प्रथम राज्य निवडा.'
+                  );
+                  setShowStateModal(true);
+                  return;
+                }
+                setShowDistrictModal(true);
+              }}
             >
               <Ionicons name="location-outline" size={18} color="#64748b" style={styles.fieldLeftIcon} />
-              <Text style={styles.pickerValueText}>{district}</Text>
+              <Text style={[styles.pickerValueText, !district && styles.placeholderText]}>
+                {district || (stateName ? 'Select District / जिल्हा निवडा' : 'Select State first / प्रथम राज्य निवडा')}
+              </Text>
               <Ionicons name="chevron-down" size={18} color="#64748b" />
             </TouchableOpacity>
-          </View>
-
-          {/* Village or Taluka */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>
-              Village or Taluka / गाव किंवा तालुका <Text style={styles.requiredStar}>*</Text>
-            </Text>
-            <View style={styles.inputFieldWrapper}>
-              <Ionicons name="home-outline" size={18} color="#64748b" style={styles.fieldLeftIcon} />
-              <TextInput
-                style={styles.textInput}
-                placeholder="e.g., Niphad / निफाड"
-                placeholderTextColor="#94a3b8"
-                value={villageTaluka}
-                onChangeText={setVillageTaluka}
-              />
-            </View>
           </View>
 
           {/* PIN Code */}
@@ -539,12 +935,14 @@ export const FarmerRegistrationScreen: React.FC<FarmerRegistrationScreenProps> =
                 style={styles.textInput}
                 placeholder="e.g., 422303"
                 placeholderTextColor="#94a3b8"
-                keyboardType="numeric"
+                keyboardType="number-pad"
                 maxLength={6}
                 value={pincode}
-                onChangeText={setPincode}
+                onChangeText={handlePincodeChange}
               />
-              {pincode.length === 6 ? (
+              {isLoadingVillages ? (
+                <ActivityIndicator size="small" color="#059669" />
+              ) : pincode.length === 6 ? (
                 <Ionicons name="checkmark-circle" size={20} color="#059669" />
               ) : null}
             </View>
@@ -552,7 +950,128 @@ export const FarmerRegistrationScreen: React.FC<FarmerRegistrationScreenProps> =
               <View style={styles.pinVerifiedBadge}>
                 <Ionicons name="shield-checkmark" size={13} color="#059669" style={{ marginRight: 4 }} />
                 <Text style={styles.pinVerifiedText}>
-                  Verified Post Office area • Doorstep delivery available
+                  {villageOptions.length > 0
+                    ? `Verified Post Office area • ${villageOptions.length} village/taluka options detected`
+                    : 'Verified Post Office area • Doorstep delivery available'}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
+          {/* Village or Taluka Dropdown */}
+          <View style={styles.inputGroup}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={styles.inputLabel}>
+                Village or Taluka / गाव किंवा तालुका <Text style={styles.requiredStar}>*</Text>
+              </Text>
+              {isCustomVillage && (
+                <TouchableOpacity onPress={() => setIsCustomVillage(false)}>
+                  <Text style={styles.linkToggleText}>Choose from PIN list</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {isCustomVillage ? (
+              <View style={styles.inputFieldWrapper}>
+                <Ionicons name="home-outline" size={18} color="#64748b" style={styles.fieldLeftIcon} />
+                <TextInput
+                  style={styles.textInput}
+                  placeholder="Enter village or taluka name"
+                  placeholderTextColor="#94a3b8"
+                  value={villageTaluka}
+                  onChangeText={setVillageTaluka}
+                />
+              </View>
+            ) : (
+              <TouchableOpacity
+                style={styles.dropdownPickerBox}
+                activeOpacity={0.8}
+                onPress={() => {
+                  if (pincode.length !== 6) {
+                    Alert.alert(
+                      'Enter PIN Code First / पिन कोड प्रविष्ट करा',
+                      'Please enter a valid 6-digit PIN code to load villages, or enter your village name manually.',
+                      [
+                        { text: 'OK', style: 'cancel' },
+                        {
+                          text: 'Enter Manually / स्वतः लिहा',
+                          onPress: () => setIsCustomVillage(true),
+                        },
+                      ]
+                    );
+                    return;
+                  }
+                  setShowVillageModal(true);
+                }}
+              >
+                <Ionicons name="home-outline" size={18} color="#64748b" style={styles.fieldLeftIcon} />
+                <Text style={[styles.pickerValueText, !villageTaluka && styles.placeholderText]}>
+                  {villageTaluka ||
+                    (pincode.length === 6
+                      ? villageOptions.length > 0
+                        ? 'Select Village or Taluka / गाव किंवा तालुका निवडा'
+                        : 'No places found - tap to type'
+                      : 'Enter 6-digit PIN first / आधी पिन कोड टाका')}
+                </Text>
+                <Ionicons name="chevron-down" size={18} color="#64748b" />
+              </TouchableOpacity>
+            )}
+
+            {pincode.length === 6 && villageOptions.length > 0 && !isCustomVillage ? (
+              <TouchableOpacity
+                style={{ marginTop: 4, alignSelf: 'flex-end' }}
+                onPress={() => {
+                  setIsCustomVillage(true);
+                  setVillageTaluka('');
+                }}
+              >
+                <Text style={styles.subtleActionText}>Not in list? Enter manually / स्वतः नाव लिहा</Text>
+              </TouchableOpacity>
+            ) : null}
+
+            {/* OpenStreetMap Realtime Map Button */}
+            <TouchableOpacity
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: '#ecfdf5',
+                paddingVertical: 10,
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: '#a7f3d0',
+                marginTop: 10,
+              }}
+              activeOpacity={0.8}
+              onPress={() => setShowMapPicker(true)}
+            >
+              <Ionicons name="map" size={16} color="#059669" style={{ marginRight: 6 }} />
+              <Text style={{ fontSize: 13, fontWeight: '700', color: '#065f46' }}>
+                {gpsLocationCaptured
+                  ? `GPS Mapped: ${gpsCoords?.latitude.toFixed(4)}°, ${gpsCoords?.longitude.toFixed(4)}° ➔`
+                  : 'Pin Exact Farm on OpenStreetMap / नकाशावर स्थान निवडा'}
+              </Text>
+            </TouchableOpacity>
+
+            {farmAddress ? (
+              <View
+                style={{
+                  marginTop: 10,
+                  padding: 10,
+                  backgroundColor: '#f0fdf4',
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: '#bbf7d0',
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+                  <Ionicons name="checkmark-circle" size={15} color="#059669" style={{ marginRight: 5 }} />
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#065f46' }}>
+                    Live Farm Address / शेताचा थेट पत्ता (Database Synced):
+                  </Text>
+                </View>
+                <Text style={{ fontSize: 12.5, color: '#1e293b', lineHeight: 18, fontWeight: '600' }}>
+                  {farmAddress}
                 </Text>
               </View>
             ) : null}
@@ -712,42 +1231,226 @@ export const FarmerRegistrationScreen: React.FC<FarmerRegistrationScreenProps> =
         </View>
       </ScrollView>
 
-      {/* District Picker Modal */}
+      {/* State Picker Modal */}
       <Modal
-        visible={showDistrictModal}
+        visible={showStateModal}
         transparent={true}
         animationType="slide"
-        onRequestClose={() => setShowDistrictModal(false)}
+        onRequestClose={() => setShowStateModal(false)}
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Select District / जिल्हा निवडा</Text>
-              <TouchableOpacity onPress={() => setShowDistrictModal(false)}>
+              <View>
+                <Text style={styles.modalTitle}>Select State / राज्य निवडा</Text>
+                <Text style={styles.modalSubtitle}>No default selected • Tap your state</Text>
+              </View>
+              <TouchableOpacity onPress={() => setShowStateModal(false)}>
                 <Ionicons name="close" size={24} color="#64748b" />
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={{ maxHeight: 350 }}>
-              {MAHARASHTRA_DISTRICTS.map((d) => (
+            <ScrollView style={{ maxHeight: 380 }}>
+              {SUPPORTED_STATES.map((s) => (
                 <TouchableOpacity
-                  key={d}
-                  style={[styles.districtItem, district === d && styles.districtItemActive]}
-                  onPress={() => {
-                    setDistrict(d);
-                    setShowDistrictModal(false);
-                  }}
+                  key={s}
+                  style={[styles.districtItem, stateName === s && styles.districtItemActive]}
+                  onPress={() => handleSelectState(s)}
                 >
-                  <Text style={[styles.districtItemText, district === d && styles.districtItemTextActive]}>
-                    {d}
+                  <Text style={[styles.districtItemText, stateName === s && styles.districtItemTextActive]}>
+                    {s}
                   </Text>
-                  {district === d ? <Ionicons name="checkmark" size={18} color="#059669" /> : null}
+                  {stateName === s ? <Ionicons name="checkmark" size={18} color="#059669" /> : null}
                 </TouchableOpacity>
               ))}
             </ScrollView>
           </View>
         </View>
       </Modal>
+
+      {/* District Picker Modal */}
+      <Modal
+        visible={showDistrictModal}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => {
+          setShowDistrictModal(false);
+          setDistrictSearchQuery('');
+        }}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <View style={{ flex: 1, paddingRight: 8 }}>
+                <Text style={styles.modalTitle}>Select District / जिल्हा निवडा</Text>
+                {stateName ? (
+                  <Text style={styles.modalSubtitle}>State: {stateName}</Text>
+                ) : null}
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  setShowDistrictModal(false);
+                  setDistrictSearchQuery('');
+                }}
+              >
+                <Ionicons name="close" size={24} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+
+            {/* Quick Search */}
+            <View style={styles.modalSearchWrapper}>
+              <Ionicons name="search-outline" size={16} color="#94a3b8" style={{ marginRight: 8 }} />
+              <TextInput
+                style={styles.modalSearchInput}
+                placeholder="Search district / जिल्हा शोधा..."
+                placeholderTextColor="#94a3b8"
+                value={districtSearchQuery}
+                onChangeText={setDistrictSearchQuery}
+              />
+              {districtSearchQuery.length > 0 && (
+                <TouchableOpacity onPress={() => setDistrictSearchQuery('')}>
+                  <Ionicons name="close-circle" size={16} color="#94a3b8" />
+                </TouchableOpacity>
+              )}
+            </View>
+
+            <ScrollView style={{ maxHeight: 350 }}>
+              {availableDistricts
+                .filter(d => d.toLowerCase().includes(districtSearchQuery.toLowerCase()))
+                .map((d) => (
+                  <TouchableOpacity
+                    key={d}
+                    style={[styles.districtItem, district === d && styles.districtItemActive]}
+                    onPress={() => {
+                      handleSelectDistrict(d);
+                      setDistrictSearchQuery('');
+                    }}
+                  >
+                    <Text style={[styles.districtItemText, district === d && styles.districtItemTextActive]}>
+                      {d}
+                    </Text>
+                    {district === d ? <Ionicons name="checkmark" size={18} color="#059669" /> : null}
+                  </TouchableOpacity>
+                ))}
+              {availableDistricts.filter(d => d.toLowerCase().includes(districtSearchQuery.toLowerCase())).length === 0 && (
+                <View style={{ paddingVertical: 24, alignItems: 'center' }}>
+                  <Text style={{ color: '#94a3b8', fontSize: 14 }}>No districts match your search</Text>
+                </View>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Village or Taluka Picker Modal (PIN-generated) */}
+      <Modal
+        visible={showVillageModal}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => {
+          setShowVillageModal(false);
+          setVillageSearchQuery('');
+        }}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <View style={{ flex: 1, paddingRight: 8 }}>
+                <Text style={styles.modalTitle}>Select Village / Taluka</Text>
+                <Text style={styles.modalSubtitle}>
+                  {pincode ? `PIN: ${pincode} • ${villageOptions.length} place(s) detected` : 'Detected locations'}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  setShowVillageModal(false);
+                  setVillageSearchQuery('');
+                }}
+              >
+                <Ionicons name="close" size={24} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+
+            {villageOptions.length > 5 && (
+              <View style={styles.modalSearchWrapper}>
+                <Ionicons name="search-outline" size={16} color="#94a3b8" style={{ marginRight: 8 }} />
+                <TextInput
+                  style={styles.modalSearchInput}
+                  placeholder="Search village or taluka..."
+                  placeholderTextColor="#94a3b8"
+                  value={villageSearchQuery}
+                  onChangeText={setVillageSearchQuery}
+                />
+                {villageSearchQuery.length > 0 && (
+                  <TouchableOpacity onPress={() => setVillageSearchQuery('')}>
+                    <Ionicons name="close-circle" size={16} color="#94a3b8" />
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+
+            <ScrollView style={{ maxHeight: 320 }}>
+              {villageOptions
+                .filter(v => v.toLowerCase().includes(villageSearchQuery.toLowerCase()))
+                .map((v) => (
+                  <TouchableOpacity
+                    key={v}
+                    style={[styles.districtItem, villageTaluka === v && styles.districtItemActive]}
+                    onPress={() => {
+                      handleSelectVillage(v);
+                      setVillageSearchQuery('');
+                    }}
+                  >
+                    <Text style={[styles.districtItemText, villageTaluka === v && styles.districtItemTextActive]}>
+                      {v}
+                    </Text>
+                    {villageTaluka === v ? <Ionicons name="checkmark" size={18} color="#059669" /> : null}
+                  </TouchableOpacity>
+                ))}
+              {villageOptions.length === 0 && (
+                <View style={{ paddingVertical: 20, alignItems: 'center' }}>
+                  <Text style={{ color: '#94a3b8', fontSize: 13, textAlign: 'center' }}>
+                    No automated places found for this PIN code. Please enter manually.
+                  </Text>
+                </View>
+              )}
+            </ScrollView>
+
+            <TouchableOpacity
+              style={styles.customVillageOptionBtn}
+              onPress={() => {
+                setShowVillageModal(false);
+                setIsCustomVillage(true);
+                setVillageTaluka('');
+              }}
+            >
+              <Ionicons name="create-outline" size={18} color="#059669" style={{ marginRight: 8 }} />
+              <Text style={styles.customVillageOptionText}>
+                Not listed? Enter manually / स्वतः नाव प्रविष्ट करा
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Realtime OpenStreetMap Location Picker Modal */}
+      <OpenStreetMapPicker
+        visible={showMapPicker}
+        onClose={() => setShowMapPicker(false)}
+        onSelectLocation={(loc: LocationCoordinates) => {
+          setGpsCoords({
+            latitude: loc.latitude,
+            longitude: loc.longitude,
+            address: loc.address
+          });
+          setGpsLocationCaptured(true);
+          if (loc.address) {
+            setFarmAddress(loc.address);
+          }
+        }}
+        initialCoords={gpsCoords ? { latitude: gpsCoords.latitude, longitude: gpsCoords.longitude } : { latitude: 19.9975, longitude: 73.7898 }}
+        title="Farm Location (OpenStreetMap)"
+      />
 
       {/* Real-time OTP Modal */}
       <OtpModalView
@@ -1340,5 +2043,58 @@ const styles = StyleSheet.create({
   districtItemTextActive: {
     color: '#059669',
     fontWeight: '800',
+  },
+  placeholderText: {
+    color: '#94a3b8',
+    fontWeight: 'normal',
+  },
+  dropdownDisabled: {
+    opacity: 0.75,
+    backgroundColor: '#f8fafc',
+  },
+  modalSubtitle: {
+    fontSize: 12,
+    color: '#64748b',
+    marginTop: 2,
+    fontWeight: '500',
+  },
+  modalSearchWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f1f5f9',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 12,
+  },
+  modalSearchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    color: '#0f172a',
+    padding: 0,
+  },
+  customVillageOptionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 13,
+    marginTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+  },
+  customVillageOptionText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#059669',
+  },
+  linkToggleText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#059669',
+  },
+  subtleActionText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#059669',
   },
 });

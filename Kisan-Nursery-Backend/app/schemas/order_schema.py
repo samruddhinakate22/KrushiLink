@@ -12,6 +12,11 @@ class OrderCreateRequest(BaseModel):
     delivery_address: str
     delivery_district: Optional[str] = "Nashik"
     contact_phone: str
-    status: Optional[str] = "Confirmed"
+    status: Optional[str] = "New Order"
     expected_delivery: Optional[str] = "Tomorrow, 2:00 PM"
+
+class OrderStatusUpdateRequest(BaseModel):
+    status: str
+    tracking_number: Optional[str] = None
+
 

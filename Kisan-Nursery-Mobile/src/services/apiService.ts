@@ -97,6 +97,10 @@ export interface OrderItem {
   transit_temperature: string;
   expected_delivery: string;
   created_at: string;
+  farmer_name?: string;
+  farmer_phone?: string;
+  user_id?: number;
+  nursery_id?: string;
 }
 
 export interface SavedLocationItem {
@@ -154,9 +158,11 @@ class ApiService {
       return await fetch(primaryUrl, options);
     } catch (primaryErr) {
       const fallbackHosts = [
+        'http://192.168.1.6:8000',
+        'http://10.93.2.182:8000',
+        'http://10.0.2.2:8000',
         'http://localhost:8000',
         'http://127.0.0.1:8000',
-        'http://192.168.1.8:8000',
       ].filter((h) => !primaryUrl.startsWith(h));
 
       for (const host of fallbackHosts) {
@@ -461,6 +467,126 @@ class ApiService {
     if (!res.ok) throw new Error('Order not found');
     return await res.json();
   }
+
+  // Seller Dashboard Real-Time Endpoints
+  async getAllOrders(district?: string, nurseryId?: string, status?: string): Promise<OrderItem[]> {
+    try {
+      const params = new URLSearchParams();
+      if (district && district !== 'All') params.append('district', district);
+      if (nurseryId && nurseryId !== 'all') params.append('nursery_id', nurseryId);
+      if (status && status !== 'all') params.append('status', status);
+      const endpoint = `/api/orders${params.toString() ? `?${params.toString()}` : ''}`;
+      const res = await this.request(endpoint);
+      if (!res.ok) return [];
+      return await res.json();
+    } catch {
+      return [];
+    }
+  }
+
+  async getOrdersSummary(district?: string, nurseryId?: string): Promise<any> {
+    try {
+      const params = new URLSearchParams();
+      if (district && district !== 'All') params.append('district', district);
+      if (nurseryId && nurseryId !== 'all') params.append('nursery_id', nurseryId);
+      const endpoint = `/api/orders/stats/summary${params.toString() ? `?${params.toString()}` : ''}`;
+      const res = await this.request(endpoint);
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  }
+
+  async updateOrderStatus(orderId: number, status: string, trackingNumber?: string): Promise<any> {
+    const res = await this.request(`/api/orders/${orderId}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status, tracking_number: trackingNumber }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.detail || 'Failed to update order status');
+    return json;
+  }
+
+  async createCropProduct(data: {
+    name: string;
+    name_mr?: string;
+    variety: string;
+    category?: string;
+    price_per_plant: number;
+    discount_price?: number;
+    available_quantity?: number;
+    min_order_qty?: number;
+    root_health_grade?: string;
+    age_months?: number;
+    soil_compatibility?: string;
+    season?: string;
+    climate_fit?: string;
+    description?: string;
+    is_certified?: boolean;
+    image_url?: string;
+    nursery_id?: string;
+  }): Promise<any> {
+    const res = await this.request('/api/crops', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.detail || 'Failed to register product');
+    return json;
+  }
+
+  async updateCropStock(
+    cropId: number,
+    quantity: number,
+    adjustmentType: 'set' | 'add' | 'reduce' = 'set',
+    reason: string = 'Stock adjustment',
+    batchRef?: string
+  ): Promise<any> {
+    const res = await this.request(`/api/crops/${cropId}/stock`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        quantity,
+        adjustment_type: adjustmentType,
+        reason,
+        batch_ref: batchRef,
+      }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.detail || 'Failed to update stock');
+    return json;
+  }
+
+  async toggleCropActive(cropId: number): Promise<any> {
+    const res = await this.request(`/api/crops/${cropId}/toggle-active`, {
+      method: 'PATCH',
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.detail || 'Failed to toggle product status');
+    return json;
+  }
+
+  async deleteCropProduct(cropId: number): Promise<any> {
+    const res = await this.request(`/api/crops/${cropId}`, {
+      method: 'DELETE',
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.detail || 'Failed to delete product');
+    return json;
+  }
+
+  async updateSellerApprovalStatus(userId: number, isApproved: boolean): Promise<any> {
+    const res = await this.request(`/api/auth/seller/${userId}/approval?is_approved=${isApproved}`, {
+      method: 'PATCH',
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.detail || 'Failed to update verification status');
+    return json;
+  }
+
 
   // Saved Locations
   async getSavedLocations(userId: number): Promise<SavedLocationItem[]> {

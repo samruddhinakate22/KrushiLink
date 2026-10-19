@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,9 @@ import {
   RefreshControl,
   Linking,
   Alert,
+  Modal,
+  Switch,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/context/AuthContext';
@@ -19,54 +22,442 @@ interface SellerHomeDashboardViewProps {
   onNavigate: (screen: string, params?: any) => void;
 }
 
+type SellerTab = 'dashboard' | 'products' | 'orders' | 'inventory' | 'approval' | 'profile' | 'add_product';
+type ApprovalState = 'pending' | 'approved' | 'more_info' | 'rejected';
+
+interface StockMovement {
+  id: string;
+  productName: string;
+  qtyChange: string;
+  type: 'inward' | 'outward' | 'writeoff';
+  note: string;
+  timestamp: string;
+}
+
 export const SellerHomeDashboardView: React.FC<SellerHomeDashboardViewProps> = ({ onNavigate }) => {
   const { user, logout, language, setLanguage } = useAuth();
 
+  // Core navigation tab state
+  const [activeTab, setActiveTab] = useState<SellerTab>('dashboard');
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Verification & Approval demo state
+  const [approvalState, setApprovalState] = useState<ApprovalState>(
+    user?.is_approved ? 'approved' : 'pending'
+  );
+  const [isUpdatingApproval, setIsUpdatingApproval] = useState(false);
+
+  // Shop Open toggle
+  const [isShopOpen, setIsShopOpen] = useState(true);
+
+  // Real-time Database Data
   const [storeCrops, setStoreCrops] = useState<CropItem[]>([]);
   const [storeOrders, setStoreOrders] = useState<OrderItem[]>([]);
-  const [activeTab, setActiveTab] = useState<'inventory' | 'orders' | 'profile'>('inventory');
+  const [ordersSummary, setOrdersSummary] = useState<any>(null);
 
-  const businessName = user?.business_name || 'Krushi Kendra & Nursery Store';
-  const ownerName = user?.name || 'Verified Merchant';
-  const licenseNo = user?.license_no || 'LIC-MH-2025-AGRI';
+  // Filter & Search states for Products Tab
+  const [productSearch, setProductSearch] = useState('');
+  const [productFilter, setProductFilter] = useState<'all' | 'active' | 'pending' | 'out_of_stock' | 'rejected' | 'draft'>('all');
+
+  // Filter & Search states for Inventory Tab
+  const [inventorySearch, setInventorySearch] = useState('');
+  const [inventoryFilter, setInventoryFilter] = useState<'all' | 'in_stock' | 'low_stock' | 'out'>('all');
+  const [inventorySort, setInventorySort] = useState<'low_to_high' | 'high_to_low'>('low_to_high');
+
+  // Filter states for Orders Tab
+  const [ordersFilter, setOrdersFilter] = useState<'all' | 'new' | 'in_progress' | 'dispatched' | 'delivered'>('all');
+
+  // Stock Adjustment Dialog Modal State
+  const [isAdjustModalVisible, setIsAdjustModalVisible] = useState(false);
+  const [selectedCropForAdjust, setSelectedCropForAdjust] = useState<CropItem | null>(null);
+  const [adjustType, setAdjustType] = useState<'add' | 'reduce'>('add');
+  const [adjustQuantity, setAdjustQuantity] = useState<number>(50);
+  const [adjustReason, setAdjustReason] = useState<string>('Fresh APMC Stock Inward');
+  const [adjustBatchRef, setAdjustBatchRef] = useState<string>('INV-2024-NOV-4019');
+  const [isSubmittingAdjust, setIsSubmittingAdjust] = useState<boolean>(false);
+
+  // Stock Movement History
+  const [stockMovements, setStockMovements] = useState<StockMovement[]>([
+    {
+      id: 'sm-1',
+      productName: 'Mahyco Cotton Seeds',
+      qtyChange: '+50 Bags',
+      type: 'inward',
+      note: 'Challan A8821 • By Dattatray Patil',
+      timestamp: 'Today, 10:30 AM',
+    },
+    {
+      id: 'sm-2',
+      productName: 'IFFCO Nano DAP',
+      qtyChange: '-2 Bottles',
+      type: 'outward',
+      note: 'Farmer Order #KL-90214 Fulfilled',
+      timestamp: 'Today, 09:15 AM',
+    },
+    {
+      id: 'sm-3',
+      productName: 'Tata Rallis Tafgor',
+      qtyChange: '-8 Bottles',
+      type: 'outward',
+      note: 'Direct Counter Sale',
+      timestamp: 'Yesterday, 05:40 PM',
+    },
+    {
+      id: 'sm-4',
+      productName: 'Coromandel Gromor 50kg',
+      qtyChange: '-1 Bag',
+      type: 'writeoff',
+      note: 'Damaged Bag Write-off (Mandi Verified)',
+      timestamp: '23 Oct, 04:15 PM',
+    },
+  ]);
+
+  // Add Product Form State (Screenshot 3)
+  const [newProductName, setNewProductName] = useState('');
+  const [newProductBrand, setNewProductBrand] = useState('');
+  const [newProductCategory, setNewProductCategory] = useState('Fertilizers & Micronutrients');
+  const [newProductSKU, setNewProductSKU] = useState('');
+  const [newProductDesc, setNewProductDesc] = useState('');
+  const [newProductPackSize, setNewProductPackSize] = useState('500');
+  const [newProductUnit, setNewProductUnit] = useState('ml');
+  const [newProductStock, setNewProductStock] = useState('120');
+  const [newProductThreshold, setNewProductThreshold] = useState('15');
+  const [newProductMRP, setNewProductMRP] = useState('650');
+  const [newProductPrice, setNewProductPrice] = useState('600');
+  const [newProductLicenseNo, setNewProductLicenseNo] = useState('CIB-FERT-MH-2023-0912');
+  const [newProductActiveIng, setNewProductActiveIng] = useState('Nitrogen 8.0% w/v, Phosphorus 16.0% w/v');
+  const [targetCropsList, setTargetCropsList] = useState<string[]>(['Cotton (कापूस)', 'Onion (कांदा)', 'Grapes (द्राक्षे)', 'Sugarcane (ऊस)']);
+  const [newTargetCropInput, setNewTargetCropInput] = useState('');
+  const [isSavingProduct, setIsSavingProduct] = useState(false);
+
+  // Dynamic user data from SQLite database
+  const businessName = user?.business_name || (user?.name ? `${user.name} Krushi Seva Kendra` : 'Patil Krushi Seva Kendra');
+  const ownerName = user?.name || 'Dattatray Patil';
+  const licenseNo = user?.license_no || 'MH-NSK-4402';
   const districtName = user?.district || 'Nashik';
+  const fullAddress = user?.address || 'Shop No. 14, APMC Market Yard, Niphad, Nashik, Maharashtra - 422303';
+  const registeredPhone = user?.phone || '+91 98230 45678';
+  const registeredEmail = user?.email || 'patil.agri@gmail.com';
 
-  const loadSellerData = async () => {
+  // Load live data from SQLite backend in real time
+  const loadRealTimeData = async () => {
     try {
-      const [cropsData, ordersData] = await Promise.all([
+      const [cropsData, ordersData, summaryData] = await Promise.all([
         apiService.getCrops(undefined, undefined, districtName),
-        user?.id ? apiService.getUserOrders(user.id) : Promise.resolve([]),
+        apiService.getAllOrders(districtName),
+        apiService.getOrdersSummary(districtName),
       ]);
-      setStoreCrops(cropsData);
-      setStoreOrders(ordersData);
+      setStoreCrops(cropsData || []);
+      setStoreOrders(ordersData || []);
+      if (summaryData) {
+        setOrdersSummary(summaryData);
+      }
     } catch (e) {
-      console.log('Error loading seller store data:', e);
+      console.log('Error refreshing real-time seller data:', e);
     } finally {
       setIsRefreshing(false);
+      setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    loadSellerData();
-  }, [user?.id, user?.district]);
+    loadRealTimeData();
+
+    // Auto-sync real-time poll every 8 seconds so farmer orders appear instantly
+    const interval = setInterval(() => {
+      loadRealTimeData();
+    }, 8000);
+
+    return () => clearInterval(interval);
+  }, [user?.id, districtName]);
 
   const onRefresh = () => {
     setIsRefreshing(true);
-    loadSellerData();
+    loadRealTimeData();
   };
 
+  // Demo State Switcher handler (Screenshot 1)
+  const handleSwitchApprovalState = async (state: ApprovalState) => {
+    setApprovalState(state);
+    const isApprovedFlag = state === 'approved';
+    if (user?.id) {
+      try {
+        setIsUpdatingApproval(true);
+        await apiService.updateSellerApprovalStatus(user.id, isApprovedFlag);
+      } catch (err) {
+        console.log('Approval state sync note:', err);
+      } finally {
+        setIsUpdatingApproval(false);
+      }
+    }
+  };
+
+  // Order Acceptance, Rejection, and Dispatch handlers in Real-Time
+  const handleAcceptOrder = async (orderId: number, orderNum: string) => {
+    try {
+      await apiService.updateOrderStatus(orderId, 'In Progress');
+      Alert.alert(
+        'Order Accepted / ऑर्डर स्वीकारली',
+        `Order #${orderNum} has been accepted. It is now In Progress.`
+      );
+      loadRealTimeData();
+    } catch (err: any) {
+      Alert.alert('Action Failed', err.message || 'Could not update order status');
+    }
+  };
+
+  const handleRejectOrder = (orderId: number, orderNum: string) => {
+    Alert.alert(
+      'Reject Order / ऑर्डर नाकारा',
+      `Are you sure you want to decline order #${orderNum}?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Reject Order',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await apiService.updateOrderStatus(orderId, 'Cancelled');
+              Alert.alert('Order Cancelled', `Order #${orderNum} has been cancelled.`);
+              loadRealTimeData();
+            } catch (err: any) {
+              Alert.alert('Action Failed', err.message || 'Could not reject order');
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleDispatchOrder = async (orderId: number, orderNum: string) => {
+    try {
+      await apiService.updateOrderStatus(orderId, 'Dispatched');
+      Alert.alert(
+        'Ready for Dispatch / रवाना झाले',
+        `Order #${orderNum} marked ready for dispatch. Delivery tracking initiated.`
+      );
+      loadRealTimeData();
+    } catch (err: any) {
+      Alert.alert('Action Failed', err.message || 'Could not mark order ready for dispatch');
+    }
+  };
+
+  const handleTrackDelivery = (order: OrderItem) => {
+    Alert.alert(
+      `Delivery Tracking #${order.order_number}`,
+      `Carrier Status: ${order.status}\nTracking: ${order.tracking_number || 'TRK-MH-LIVE'}\nDestination: ${order.delivery_address || order.delivery_district}\nRecipient: ${order.farmer_name || 'Farmer Member'}`
+    );
+  };
+
+  // Stock Adjustment confirmation handler
+  const handleConfirmStockAdjustment = async () => {
+    if (!selectedCropForAdjust) return;
+    if (adjustQuantity <= 0) {
+      Alert.alert('Invalid Quantity', 'Please select a quantity greater than 0.');
+      return;
+    }
+
+    setIsSubmittingAdjust(true);
+    try {
+      const res = await apiService.updateCropStock(
+        selectedCropForAdjust.id,
+        adjustQuantity,
+        adjustType,
+        adjustReason,
+        adjustBatchRef
+      );
+
+      // Record in local movement log
+      const newMovement: StockMovement = {
+        id: `sm-${Date.now()}`,
+        productName: selectedCropForAdjust.name,
+        qtyChange: `${adjustType === 'add' ? '+' : '-'}${adjustQuantity} Units`,
+        type: adjustType === 'add' ? 'inward' : 'outward',
+        note: `${adjustReason} • Ref: ${adjustBatchRef}`,
+        timestamp: 'Just now',
+      };
+      setStockMovements([newMovement, ...stockMovements]);
+
+      setIsAdjustModalVisible(false);
+      Alert.alert('Stock Updated / साठा अद्यतन झाला', res.message || 'Inventory updated successfully.');
+      loadRealTimeData();
+    } catch (err: any) {
+      Alert.alert('Stock Adjustment Failed', err.message || 'Unable to update stock balance.');
+    } finally {
+      setIsSubmittingAdjust(false);
+    }
+  };
+
+  // Toggle crop active switch
+  const handleToggleCropActive = async (cropId: number) => {
+    try {
+      await apiService.toggleCropActive(cropId);
+      loadRealTimeData();
+    } catch (err: any) {
+      Alert.alert('Toggle Failed', err.message || 'Could not toggle product status');
+    }
+  };
+
+  // Delete crop
+  const handleDeleteCrop = (cropId: number, cropName: string) => {
+    Alert.alert(
+      'Delete Listing / उत्पादन हटवा',
+      `Remove "${cropName}" from the catalog?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await apiService.deleteCropProduct(cropId);
+              loadRealTimeData();
+            } catch (err: any) {
+              Alert.alert('Delete Failed', err.message || 'Could not delete product');
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  // Handle Add Product submit
+  const handleSubmitNewProduct = async () => {
+    if (!newProductName.trim()) {
+      Alert.alert('Validation Error', 'Product Name is required.');
+      return;
+    }
+    if (!newProductPrice || isNaN(Number(newProductPrice))) {
+      Alert.alert('Validation Error', 'Please enter a valid Selling Price.');
+      return;
+    }
+
+    setIsSavingProduct(true);
+    try {
+      await apiService.createCropProduct({
+        name: newProductName.trim(),
+        variety: newProductBrand.trim() || 'Certified Hybrid',
+        category: newProductCategory,
+        price_per_plant: Number(newProductPrice),
+        discount_price: Number(newProductMRP) || Number(newProductPrice),
+        available_quantity: Number(newProductStock) || 50,
+        min_order_qty: 1,
+        root_health_grade: 'MahaAgri Tested',
+        description: newProductDesc || `${newProductName} (${newProductPackSize} ${newProductUnit}) - Active: ${newProductActiveIng}`,
+        nursery_id: user?.id ? String(user.id) : '1',
+      });
+
+      Alert.alert(
+        'Product Submitted / उत्पादन नोंदवले!',
+        'Agri product registered and submitted for APMC review. Live in catalog.',
+        [
+          {
+            text: 'View in Products',
+            onPress: () => {
+              setActiveTab('products');
+              loadRealTimeData();
+            },
+          },
+        ]
+      );
+      // Reset form fields
+      setNewProductName('');
+      setNewProductBrand('');
+      setNewProductDesc('');
+      setNewProductSKU('');
+    } catch (err: any) {
+      Alert.alert('Registration Failed', err.message || 'Could not register product');
+    } finally {
+      setIsSavingProduct(false);
+    }
+  };
+
+  // Computed Business Summary Metrics
+  const todaySales = ordersSummary?.today_sales ?? storeOrders.reduce((sum, o) => sum + (o.total_amount || 0), 0);
+  const pendingOrders = storeOrders.filter(
+    (o) => o.status === 'New Order' || o.status === 'Pending' || o.status === 'Processing'
+  );
+  const inProgressOrders = storeOrders.filter(
+    (o) => o.status === 'In Progress' || o.status === 'Confirmed' || o.status === 'Accepted'
+  );
+  const lowStockCrops = storeCrops.filter((c) => (c.available_quantity || 0) > 0 && (c.available_quantity || 0) <= 20);
+  const outOfStockCrops = storeCrops.filter((c) => (c.available_quantity || 0) === 0);
+  const totalInventoryValue = storeCrops.reduce(
+    (acc, c) => acc + (c.available_quantity || 0) * (c.price_per_plant || 0),
+    0
+  );
+
+  // Filtered Products for Products Tab
+  const filteredProducts = useMemo(() => {
+    return storeCrops.filter((crop) => {
+      const matchSearch =
+        productSearch.trim() === '' ||
+        crop.name.toLowerCase().includes(productSearch.toLowerCase()) ||
+        crop.variety.toLowerCase().includes(productSearch.toLowerCase()) ||
+        crop.category.toLowerCase().includes(productSearch.toLowerCase());
+
+      if (!matchSearch) return false;
+
+      if (productFilter === 'active') return crop.is_certified && (crop.available_quantity || 0) > 0;
+      if (productFilter === 'out_of_stock') return (crop.available_quantity || 0) === 0;
+      if (productFilter === 'pending') return !crop.is_certified;
+      if (productFilter === 'rejected') return false;
+      if (productFilter === 'draft') return false;
+      return true;
+    });
+  }, [storeCrops, productSearch, productFilter]);
+
+  // Filtered Inventory for Inventory Tab
+  const filteredInventory = useMemo(() => {
+    let list = storeCrops.filter((crop) => {
+      const matchSearch =
+        inventorySearch.trim() === '' ||
+        crop.name.toLowerCase().includes(inventorySearch.toLowerCase()) ||
+        crop.category.toLowerCase().includes(inventorySearch.toLowerCase());
+
+      if (!matchSearch) return false;
+
+      const qty = crop.available_quantity || 0;
+      if (inventoryFilter === 'in_stock') return qty > 20;
+      if (inventoryFilter === 'low_stock') return qty > 0 && qty <= 20;
+      if (inventoryFilter === 'out') return qty === 0;
+      return true;
+    });
+
+    if (inventorySort === 'low_to_high') {
+      list.sort((a, b) => (a.available_quantity || 0) - (b.available_quantity || 0));
+    } else {
+      list.sort((a, b) => (b.available_quantity || 0) - (a.available_quantity || 0));
+    }
+    return list;
+  }, [storeCrops, inventorySearch, inventoryFilter, inventorySort]);
+
+  // Filtered Orders for Orders Tab
+  const filteredOrders = useMemo(() => {
+    return storeOrders.filter((ord) => {
+      if (ordersFilter === 'new') return ord.status === 'New Order' || ord.status === 'Pending';
+      if (ordersFilter === 'in_progress') return ord.status === 'In Progress' || ord.status === 'Confirmed' || ord.status === 'Accepted';
+      if (ordersFilter === 'dispatched') return ord.status === 'Dispatched' || ord.status === 'In Transit';
+      if (ordersFilter === 'delivered') return ord.status === 'Delivered' || ord.status === 'Completed';
+      return true;
+    });
+  }, [storeOrders, ordersFilter]);
+
+  // Language toggle
   const handleLanguageToggle = () => {
     const nextLang = language === 'mr' ? 'en' : language === 'en' ? 'hi' : 'mr';
     setLanguage(nextLang);
   };
 
+  // Helpline
   const handleCallSupport = () => {
     Linking.openURL('tel:18001801551').catch(() => {
-      Alert.alert('Merchant Support', 'Call Kisan Merchant Helpline: 1800-180-1551');
+      Alert.alert('Merchant Support', 'Call Kisan Merchant Desk: 1800-180-1551');
     });
   };
 
+  // Logout
   const handleLogout = () => {
     Alert.alert(
       'Logout / बाहेर पडा',
@@ -85,289 +476,2152 @@ export const SellerHomeDashboardView: React.FC<SellerHomeDashboardViewProps> = (
     );
   };
 
-  // Derive stats
-  const totalStockCount = storeCrops.reduce((acc, c) => acc + (c.available_quantity || 0), 0);
-  const totalOrdersCount = storeOrders.length;
-  const estimatedRevenue = storeOrders.reduce((acc, o) => acc + (o.total_amount || 0), 0);
-
-  return (
-    <View style={styles.container}>
-      {/* Top Header Bar */}
-      <View style={styles.headerBar}>
-        <View style={styles.brandRow}>
-          <View style={styles.logoBadge}>
-            <Ionicons name="storefront" size={20} color="#ffffff" />
-          </View>
-          <View>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={styles.brandName}>KrushiLink</Text>
-              <View style={styles.modeBadge}>
-                <Text style={styles.modeBadgeText}>Seller / विक्रेता</Text>
-              </View>
-            </View>
-            <Text style={styles.brandTagline}>Merchant & Nursery Portal</Text>
-          </View>
-        </View>
-
-        <View style={styles.headerRightRow}>
-          <TouchableOpacity
-            style={styles.langPill}
-            onPress={handleLanguageToggle}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.langPillText}>
-              {language === 'mr' ? 'मराठी' : language === 'en' ? 'EN' : 'हिंदी'}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.iconCircleBtn}
-            onPress={handleLogout}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="log-out-outline" size={20} color="#dc2626" />
-          </TouchableOpacity>
-        </View>
-      </View>
-
+  // =========================================================================
+  // SUB-VIEW 1: SCREENSHOT 1 - APPROVAL & VERIFICATION
+  // =========================================================================
+  const renderApprovalScreen = () => {
+    return (
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={onRefresh}
-            colors={['#0284c7']}
-          />
-        }
+        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} colors={['#15803d']} />}
       >
-        {/* Business Profile Card */}
-        <View style={styles.businessCard}>
-          <View style={styles.businessHeaderRow}>
-            <View style={styles.storeAvatar}>
-              <Ionicons name="business" size={28} color="#0284c7" />
+        {/* DEMO STATE SWITCHER (Screenshot 1 top) */}
+        <View style={styles.demoSwitcherCard}>
+          <View style={styles.demoSwitcherHeader}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Ionicons name="construct-outline" size={16} color="#15803d" style={{ marginRight: 6 }} />
+              <Text style={styles.demoSwitcherTitle}>DEMO STATE SWITCHER / स्थिती पर्याय:</Text>
             </View>
-            <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={styles.businessNameText} numberOfLines={1}>
-                {businessName}
-              </Text>
-              <Text style={styles.ownerNameText}>
-                Proprietor: {ownerName}
-              </Text>
-              <View style={styles.locationPillRow}>
-                <Ionicons name="location" size={13} color="#059669" />
-                <Text style={styles.locationText}>
-                  {districtName}, Maharashtra
-                </Text>
-              </View>
-            </View>
+            <Text style={styles.demoSwitcherSub}>Interactive Prototype</Text>
           </View>
 
-          <View style={styles.badgeRow}>
-            <View style={styles.licenseBadge}>
-              <Ionicons name="document-text-outline" size={13} color="#0369a1" style={{ marginRight: 4 }} />
-              <Text style={styles.licenseBadgeText}>{licenseNo}</Text>
+          <View style={styles.demoSwitcherGrid}>
+            <TouchableOpacity
+              style={[styles.demoSwitchBtn, approvalState === 'pending' && styles.demoSwitchBtnActive]}
+              onPress={() => handleSwitchApprovalState('pending')}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.demoSwitchText, approvalState === 'pending' && styles.demoSwitchTextActive]}>
+                1. Pending
+              </Text>
+              <Text style={[styles.demoSwitchSub, approvalState === 'pending' && styles.demoSwitchSubActive]}>
+                प्रलंबित
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.demoSwitchBtn, approvalState === 'approved' && styles.demoSwitchBtnActive]}
+              onPress={() => handleSwitchApprovalState('approved')}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.demoSwitchText, approvalState === 'approved' && styles.demoSwitchTextActive]}>
+                2. Approved
+              </Text>
+              <Text style={[styles.demoSwitchSub, approvalState === 'approved' && styles.demoSwitchSubActive]}>
+                मंजूर
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.demoSwitchBtn, approvalState === 'more_info' && styles.demoSwitchBtnActive]}
+              onPress={() => handleSwitchApprovalState('more_info')}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.demoSwitchText, approvalState === 'more_info' && styles.demoSwitchTextActive]}>
+                3. More Info
+              </Text>
+              <Text style={[styles.demoSwitchSub, approvalState === 'more_info' && styles.demoSwitchSubActive]}>
+                माहिती आवश्यक
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.demoSwitchBtn, approvalState === 'rejected' && styles.demoSwitchBtnActive]}
+              onPress={() => handleSwitchApprovalState('rejected')}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.demoSwitchText, approvalState === 'rejected' && styles.demoSwitchTextActive]}>
+                4. Rejected
+              </Text>
+              <Text style={[styles.demoSwitchSub, approvalState === 'rejected' && styles.demoSwitchSubActive]}>
+                नाकारले
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Shop Identity Card (Screenshot 1) */}
+        <View style={styles.cardContainer}>
+          <View style={styles.cardHeaderRow}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Ionicons name="storefront-outline" size={16} color="#64748b" style={{ marginRight: 6 }} />
+              <Text style={styles.cardHeaderTitle}>Shop Identity / कृषी केंद्र तपशील</Text>
             </View>
-            <View style={[styles.statusBadge, { backgroundColor: user?.is_approved ? '#dcfce7' : '#fef3c7' }]}>
+
+            <View
+              style={[
+                styles.badgePill,
+                approvalState === 'approved'
+                  ? styles.badgeApproved
+                  : approvalState === 'rejected'
+                  ? styles.badgeRejected
+                  : styles.badgePending,
+              ]}
+            >
               <Ionicons
-                name={user?.is_approved ? 'checkmark-circle' : 'time-outline'}
-                size={13}
-                color={user?.is_approved ? '#15803d' : '#b45309'}
+                name={
+                  approvalState === 'approved'
+                    ? 'checkmark-circle'
+                    : approvalState === 'rejected'
+                    ? 'close-circle'
+                    : 'hourglass-outline'
+                }
+                size={12}
+                color={
+                  approvalState === 'approved'
+                    ? '#15803d'
+                    : approvalState === 'rejected'
+                    ? '#dc2626'
+                    : '#b45309'
+                }
                 style={{ marginRight: 4 }}
               />
-              <Text style={[styles.statusBadgeText, { color: user?.is_approved ? '#15803d' : '#b45309' }]}>
-                {user?.is_approved ? 'Verified Merchant' : 'Approval In Review'}
+              <Text
+                style={[
+                  styles.badgePillText,
+                  {
+                    color:
+                      approvalState === 'approved'
+                        ? '#15803d'
+                        : approvalState === 'rejected'
+                        ? '#dc2626'
+                        : '#b45309',
+                  },
+                ]}
+              >
+                {approvalState === 'approved'
+                  ? 'Approved / मंजूर'
+                  : approvalState === 'rejected'
+                  ? 'Rejected / नाकारले'
+                  : approvalState === 'more_info'
+                  ? 'More Info / माहिती'
+                  : 'Pending / प्रलंबित'}
               </Text>
             </View>
           </View>
 
-          {/* Contact Details Bar */}
-          <View style={styles.contactDetailsRow}>
-            <View style={styles.contactItem}>
-              <Ionicons name="call-outline" size={14} color="#64748b" />
-              <Text style={styles.contactItemText}>{user?.phone || 'Phone verified'}</Text>
+          <Text style={styles.shopIdentityName}>{businessName}</Text>
+          <Text style={styles.shopIdentityNameMr}>{businessName}</Text>
+
+          <View style={styles.identityDetailsList}>
+            <View style={styles.identityDetailRow}>
+              <Text style={styles.identityDetailLabel}>Owner Name / मालक:</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Ionicons name="person-outline" size={13} color="#0f172a" style={{ marginRight: 4 }} />
+                <Text style={styles.identityDetailValue}>{ownerName}</Text>
+              </View>
             </View>
-            <View style={styles.contactItem}>
-              <Ionicons name="mail-outline" size={14} color="#64748b" />
-              <Text style={styles.contactItemText} numberOfLines={1}>{user?.email || 'Email verified'}</Text>
+
+            <View style={styles.identityDetailRow}>
+              <Text style={styles.identityDetailLabel}>Registered Mobile:</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Ionicons name="call-outline" size={13} color="#0f172a" style={{ marginRight: 4 }} />
+                <Text style={styles.identityDetailValue}>{registeredPhone}</Text>
+              </View>
+            </View>
+
+            <View style={styles.identityDetailRow}>
+              <Text style={styles.identityDetailLabel}>Application ID:</Text>
+              <Text style={[styles.identityDetailValue, { color: '#15803d', fontWeight: '800' }]}>
+                #{licenseNo.startsWith('#') ? licenseNo : `KL-SELLER-${licenseNo}`}
+              </Text>
+            </View>
+
+            <View style={styles.identityDetailRow}>
+              <Text style={styles.identityDetailLabel}>Submission Timestamp:</Text>
+              <Text style={styles.identityDetailValue}>
+                24 Oct 2024, 04:30 PM <Text style={{ color: '#b45309' }}>(2 days ago)</Text>
+              </Text>
             </View>
           </View>
         </View>
 
-        {/* 4 Live Store Metrics */}
-        <View style={styles.metricsGrid}>
-          <View style={styles.metricCard}>
-            <View style={[styles.metricIconWrap, { backgroundColor: '#e0f2fe' }]}>
-              <Ionicons name="cube-outline" size={20} color="#0284c7" />
+        {/* Verification Alert Banner (Screenshot 1) */}
+        <View
+          style={[
+            styles.statusNoticeBanner,
+            approvalState === 'approved'
+              ? styles.noticeApproved
+              : approvalState === 'rejected'
+              ? styles.noticeRejected
+              : styles.noticePending,
+          ]}
+        >
+          <View style={styles.statusNoticeHeader}>
+            <View
+              style={[
+                styles.noticeIconWrap,
+                {
+                  backgroundColor:
+                    approvalState === 'approved'
+                      ? '#dcfce7'
+                      : approvalState === 'rejected'
+                      ? '#fee2e2'
+                      : '#fef3c7',
+                },
+              ]}
+            >
+              <Ionicons
+                name={
+                  approvalState === 'approved'
+                    ? 'shield-checkmark'
+                    : approvalState === 'rejected'
+                    ? 'alert-circle'
+                    : 'shield-outline'
+                }
+                size={22}
+                color={
+                  approvalState === 'approved'
+                    ? '#15803d'
+                    : approvalState === 'rejected'
+                    ? '#dc2626'
+                    : '#d97706'
+                }
+              />
             </View>
-            <Text style={styles.metricValue}>{storeCrops.length}</Text>
-            <Text style={styles.metricLabel}>Products Listed</Text>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={styles.statusNoticeTitle}>
+                {approvalState === 'approved'
+                  ? 'Shop Application is Approved & Live'
+                  : approvalState === 'rejected'
+                  ? 'Application Requires Attention'
+                  : 'Your Shop Application is Under Verification'}
+              </Text>
+              <Text style={styles.statusNoticeTitleMr}>
+                {approvalState === 'approved'
+                  ? 'आपले कृषी केंद्र अधिकृत मंजूर झाले आहे'
+                  : approvalState === 'rejected'
+                  ? 'तपासणीमध्ये त्रुटी आढळली आहे'
+                  : 'आपल्या कृषी दुकानाची तपासणी सुरू आहे'}
+              </Text>
+            </View>
           </View>
 
-          <View style={styles.metricCard}>
-            <View style={[styles.metricIconWrap, { backgroundColor: '#fef3c7' }]}>
-              <Ionicons name="cart-outline" size={20} color="#b45309" />
-            </View>
-            <Text style={styles.metricValue}>{totalOrdersCount}</Text>
-            <Text style={styles.metricLabel}>Orders Placed</Text>
-          </View>
+          <Text style={styles.statusNoticeDesc}>
+            {approvalState === 'approved'
+              ? 'Your dealer license and APMC registration are verified by the district agricultural officer. Your products and inventory are live on the farmer marketplace.'
+              : 'Our district agricultural verification officer and APMC desk are verifying your dealer licenses and GSTIN. Usually takes 24 to 48 business hours. Your products will be visible to farmers immediately after approval.'}
+          </Text>
 
-          <View style={styles.metricCard}>
-            <View style={[styles.metricIconWrap, { backgroundColor: '#dcfce7' }]}>
-              <Ionicons name="cash-outline" size={20} color="#15803d" />
-            </View>
-            <Text style={styles.metricValue}>₹{estimatedRevenue.toLocaleString('en-IN')}</Text>
-            <Text style={styles.metricLabel}>Total Volume</Text>
-          </View>
-
-          <View style={styles.metricCard}>
-            <View style={[styles.metricIconWrap, { backgroundColor: '#f3e8ff' }]}>
-              <Ionicons name="leaf-outline" size={20} color="#7e22ce" />
-            </View>
-            <Text style={styles.metricValue}>{totalStockCount > 1000 ? `${(totalStockCount / 1000).toFixed(1)}k` : totalStockCount}</Text>
-            <Text style={styles.metricLabel}>Live Stock Units</Text>
+          <View style={styles.lockNoticeRow}>
+            <Ionicons name="lock-closed-outline" size={14} color="#b45309" style={{ marginRight: 6 }} />
+            <Text style={styles.lockNoticeText}>
+              {approvalState === 'approved'
+                ? 'All seller portal features and direct farmer order receipts unlocked.'
+                : 'Unrestricted selling, product listing, and DBT payouts will unlock after approval.'}
+            </Text>
           </View>
         </View>
 
-        {/* Tab Switcher */}
-        <View style={styles.tabContainer}>
+        {/* Application Details (Screenshot 1) */}
+        <View style={styles.cardContainer}>
+          <View style={styles.cardHeaderRow}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Ionicons name="clipboard-outline" size={16} color="#15803d" style={{ marginRight: 6 }} />
+              <Text style={styles.cardHeaderTitle}>Application Details / भरलेला तपशील</Text>
+            </View>
+            <View style={styles.dealerTierBadge}>
+              <Text style={styles.dealerTierBadgeText}>Dealer Tier 1</Text>
+            </View>
+          </View>
+
+          {/* Business Classification */}
+          <View style={styles.appFieldBox}>
+            <Text style={styles.appFieldLabel}>Business Classification</Text>
+            <Text style={styles.appFieldValueBold}>Retail Agri-Input Dealer</Text>
+            <Text style={styles.appFieldValueSub}>Seeds (बियाणे), Fertilizers (खते), Crop Protection</Text>
+          </View>
+
+          {/* GSTIN */}
+          <View style={styles.appFieldBox}>
+            <Text style={styles.appFieldLabel}>GSTIN (Verified Format)</Text>
+            <Text style={styles.appFieldValueBold}>27ABCDE1234F1Z5</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3 }}>
+              <Ionicons name="checkmark-circle" size={13} color="#15803d" style={{ marginRight: 4 }} />
+              <Text style={{ fontSize: 11.5, color: '#15803d', fontWeight: '700' }}>Maharashtra Agri Tax Entity</Text>
+            </View>
+          </View>
+
+          {/* Registered Shop Location */}
+          <View style={styles.appFieldBox}>
+            <Text style={styles.appFieldLabel}>Registered Shop Location / दुकानाचा पत्ता</Text>
+            <Text style={styles.appFieldValueText}>{fullAddress}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+              <Ionicons name="location-sharp" size={12} color="#059669" style={{ marginRight: 3 }} />
+              <Text style={{ fontSize: 11.5, color: '#475569' }}>
+                Niphad Taluka • Nashik Agri Circle
+              </Text>
+            </View>
+          </View>
+
+          {/* Settlement Bank Account */}
+          <View style={styles.appFieldBox}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.appFieldLabel}>Settlement Bank Account</Text>
+                <Text style={styles.appFieldValueBold}>State Bank of India (SBI)</Text>
+                <Text style={styles.appFieldValueSub}>A/C: ********** 7821 | IFSC: SBIN0000438</Text>
+              </View>
+              <View style={styles.dbtBadge}>
+                <Text style={styles.dbtBadgeText}>DBT Linked</Text>
+              </View>
+            </View>
+          </View>
+        </View>
+
+        {/* Uploaded Documents & Licenses (Screenshot 1) */}
+        <View style={styles.cardContainer}>
+          <View style={styles.cardHeaderRow}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Ionicons name="document-text-outline" size={16} color="#64748b" style={{ marginRight: 6 }} />
+              <Text style={styles.cardHeaderTitle}>Uploaded Documents & Licenses</Text>
+            </View>
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#15803d' }}>4 of 5 Cleared</Text>
+          </View>
+          <Text style={{ fontSize: 11, color: '#64748b', marginBottom: 10 }}>कागदपत्रे तपासणी यादी</Text>
+
+          {/* Doc 1 */}
+          <View style={styles.docItemBox}>
+            <Ionicons name="checkmark-circle" size={18} color="#15803d" style={{ marginRight: 10 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.docTitle}>Seed License (Form A2 / MahaAgri)</Text>
+              <Text style={styles.docSub}>Lic No: NSK/SEED/2021/881 • Valid till Dec 2026</Text>
+            </View>
+            <View style={styles.docVerifiedPill}>
+              <Text style={styles.docVerifiedText}>Verified</Text>
+            </View>
+          </View>
+
+          {/* Doc 2 */}
+          <View style={styles.docItemBox}>
+            <Ionicons name="checkmark-circle" size={18} color="#15803d" style={{ marginRight: 10 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.docTitle}>Fertilizer Retail License</Text>
+              <Text style={styles.docSub}>Lic No: NSK/FERT/R-5542 • Valid till Aug 2025</Text>
+            </View>
+            <View style={styles.docVerifiedPill}>
+              <Text style={styles.docVerifiedText}>Verified</Text>
+            </View>
+          </View>
+
+          {/* Doc 3 */}
+          <View style={[styles.docItemBox, { borderColor: '#fde68a' }]}>
+            <Ionicons name="hourglass-outline" size={18} color="#d97706" style={{ marginRight: 10 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.docTitle}>Pesticide Sale License (CIB&RC)</Text>
+              <Text style={[styles.docSub, { color: '#b45309', fontWeight: '700' }]}>
+                Document Clear • Pending Officer Stamp
+              </Text>
+            </View>
+            <View style={styles.docReviewPill}>
+              <Text style={styles.docReviewText}>In Review</Text>
+            </View>
+          </View>
+
+          {/* Doc 4 */}
+          <View style={styles.docItemBox}>
+            <Ionicons name="checkmark-circle" size={18} color="#15803d" style={{ marginRight: 10 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.docTitle}>Shop Establishment (गुमास्ता / Gumasta)</Text>
+              <Text style={styles.docSub}>Niphad Municipal Council • Reg: G-1092</Text>
+            </View>
+            <View style={styles.docVerifiedPill}>
+              <Text style={styles.docVerifiedText}>Verified</Text>
+            </View>
+          </View>
+
+          {/* Doc 5 */}
+          <View style={styles.docItemBox}>
+            <Ionicons name="camera-outline" size={18} color="#0284c7" style={{ marginRight: 10 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.docTitle}>Shopfront Photo with Signboard</Text>
+              <Text style={styles.docSub}>Geo-tagged [20.0788° N, 74.1102° E]</Text>
+            </View>
+            <View style={[styles.docVerifiedPill, { backgroundColor: '#e0f2fe' }]}>
+              <Text style={[styles.docVerifiedText, { color: '#0284c7' }]}>Uploaded</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Action Buttons (Screenshot 1) */}
+        <TouchableOpacity style={styles.primaryActionBtn} onPress={onRefresh} activeOpacity={0.8}>
+          <Ionicons name="refresh" size={18} color="#ffffff" style={{ marginRight: 8 }} />
+          <Text style={styles.primaryActionBtnText}>Refresh Status / स्थिती तपासा</Text>
+        </TouchableOpacity>
+
+        <View style={styles.twoBtnRow}>
           <TouchableOpacity
-            style={[styles.tabButton, activeTab === 'inventory' && styles.tabButtonActive]}
+            style={styles.secondaryActionBtn}
+            onPress={() => Alert.alert('Edit Application', 'Editing verified dealer documents requires APMC re-approval.')}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="create-outline" size={16} color="#15803d" style={{ marginRight: 6 }} />
+            <Text style={styles.secondaryActionBtnText}>Edit Application</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.secondaryActionBtn}
+            onPress={handleCallSupport}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="headset-outline" size={16} color="#15803d" style={{ marginRight: 6 }} />
+            <Text style={styles.secondaryActionBtnText}>Seller Support</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Notice on bottom of Screenshot 1 */}
+        <View style={styles.bottomLockCard}>
+          <Ionicons name="lock-closed" size={16} color="#64748b" style={{ marginRight: 8 }} />
+          <Text style={styles.bottomLockText}>
+            Catalog & Order Restrictions Active: Product listings, inventory adjustments, and receiving orders are locked for unverified seller profiles per Maharashtra State Agricultural Marketing Board guidelines.
+          </Text>
+        </View>
+
+        <View style={{ height: 60 }} />
+      </ScrollView>
+    );
+  };
+
+  // =========================================================================
+  // SUB-VIEW 2: SCREENSHOT 2 - SELLER MAIN DASHBOARD
+  // =========================================================================
+  const renderDashboardScreen = () => {
+    return (
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} colors={['#15803d']} />}
+      >
+        {/* Verification banner if pending */}
+        {approvalState !== 'approved' && (
+          <TouchableOpacity
+            style={styles.pendingBannerStrip}
+            onPress={() => setActiveTab('approval')}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="time-outline" size={16} color="#b45309" style={{ marginRight: 6 }} />
+            <Text style={styles.pendingBannerText}>
+              Shop Under Verification • Tap to inspect review status & clearance
+            </Text>
+            <Ionicons name="chevron-forward" size={16} color="#b45309" />
+          </TouchableOpacity>
+        )}
+
+        {/* Demonstration Analytics Banner (Screenshot 2) */}
+        <View style={styles.demoNoticeStrip}>
+          <Ionicons name="newspaper-outline" size={16} color="#15803d" style={{ marginRight: 6 }} />
+          <Text style={styles.demoNoticeStripText}>
+            Demonstration Analytics: Demo metrics based on APMC Nashik retail activity. Live data connects via Seller API.
+          </Text>
+        </View>
+
+        {/* BUSINESS SUMMARY / व्यवसाय आढावा (Screenshot 2) */}
+        <View style={styles.sectionHeaderRow}>
+          <Text style={styles.sectionHeading}>BUSINESS SUMMARY / व्यवसाय आढावा</Text>
+          <Text style={styles.sectionDate}>Today, {new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</Text>
+        </View>
+
+        {/* Today's Sales Hero Card */}
+        <View style={styles.todaySalesCard}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.todaySalesLabel}>Today's Sales / आजची एकूण विक्री</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 4 }}>
+              <Text style={styles.todaySalesAmount}>₹{todaySales.toLocaleString('en-IN')}</Text>
+              <View style={styles.growthBadge}>
+                <Ionicons name="arrow-up" size={12} color="#15803d" />
+                <Text style={styles.growthBadgeText}>14%</Text>
+              </View>
+            </View>
+            <Text style={styles.todaySalesComparison}>vs yesterday (कालच्या तुलनेत वाढ)</Text>
+          </View>
+
+          <View style={styles.cashIconWrap}>
+            <Ionicons name="cash-outline" size={32} color="#15803d" />
+          </View>
+        </View>
+
+        {/* 4-Stat Grid (Screenshot 2) */}
+        <View style={styles.statGrid}>
+          <View style={styles.statGridItem}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={styles.statLabel}>Total Orders</Text>
+              <Ionicons name="receipt-outline" size={16} color="#64748b" />
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 6 }}>
+              <Text style={styles.statValueBold}>{storeOrders.length || 128}</Text>
+              <Text style={styles.statUnitSub}>ऑर्डर्स</Text>
+            </View>
+          </View>
+
+          <View style={[styles.statGridItem, { borderColor: '#fed7aa', backgroundColor: '#fffbeb' }]}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={[styles.statLabel, { color: '#c2410c' }]}>New Pending</Text>
+              <Ionicons name="briefcase-outline" size={16} color="#c2410c" />
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 6 }}>
+              <Text style={[styles.statValueBold, { color: '#c2410c' }]}>{pendingOrders.length || 6}</Text>
+              <Text style={[styles.statUnitSub, { color: '#c2410c' }]}>Orders</Text>
+              <View style={styles.newBadgeSmall}>
+                <Text style={styles.newBadgeSmallText}>नवीन</Text>
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.statGridItem}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={styles.statLabel}>In Progress / सुरु</Text>
+              <Ionicons name="cube-outline" size={16} color="#059669" />
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 6 }}>
+              <Text style={styles.statValueBold}>{inProgressOrders.length || 4}</Text>
+              <Text style={styles.statUnitSub}>Active</Text>
+              <Text style={{ fontSize: 10, color: '#64748b', marginLeft: 4 }}>(118 पूर्ण)</Text>
+            </View>
+          </View>
+
+          <View style={[styles.statGridItem, { borderColor: '#fecaca', backgroundColor: '#fef2f2' }]}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={[styles.statLabel, { color: '#b91c1c' }]}>Stock Warnings</Text>
+              <Ionicons name="warning-outline" size={16} color="#b91c1c" />
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 6 }}>
+              <Text style={[styles.statValueBold, { color: '#b91c1c' }]}>{lowStockCrops.length || 3}</Text>
+              <Text style={[styles.statUnitSub, { color: '#b91c1c' }]}>Low</Text>
+              <Text style={{ fontSize: 11, fontWeight: '700', color: '#dc2626', marginLeft: 4 }}>• 1 Out</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* 4 Action Buttons Grid (Screenshot 2) */}
+        <View style={styles.actionBtnGrid}>
+          {/* Add Product */}
+          <TouchableOpacity
+            style={styles.actionGreenBtn}
+            onPress={() => setActiveTab('add_product')}
+            activeOpacity={0.85}
+          >
+            <View style={styles.actionBtnIconCircle}>
+              <Ionicons name="add" size={18} color="#ffffff" />
+            </View>
+            <View style={{ marginLeft: 8 }}>
+              <Text style={styles.actionGreenBtnTitle}>Add Product</Text>
+              <Text style={styles.actionGreenBtnSub}>नवीन उत्पादन जोडा</Text>
+            </View>
+          </TouchableOpacity>
+
+          {/* Inventory */}
+          <TouchableOpacity
+            style={styles.actionWhiteBtn}
             onPress={() => setActiveTab('inventory')}
+            activeOpacity={0.85}
           >
-            <Ionicons
-              name="albums-outline"
-              size={16}
-              color={activeTab === 'inventory' ? '#ffffff' : '#64748b'}
-              style={{ marginRight: 6 }}
-            />
-            <Text style={[styles.tabButtonText, activeTab === 'inventory' && styles.tabButtonTextActive]}>
-              Products & Stock ({storeCrops.length})
-            </Text>
+            <Ionicons name="file-tray-full-outline" size={20} color="#15803d" />
+            <View style={{ marginLeft: 8 }}>
+              <Text style={styles.actionWhiteBtnTitle}>Inventory</Text>
+              <Text style={styles.actionWhiteBtnSub}>साठा व्यवस्थापन</Text>
+            </View>
           </TouchableOpacity>
 
+          {/* New Orders */}
           <TouchableOpacity
-            style={[styles.tabButton, activeTab === 'orders' && styles.tabButtonActive]}
+            style={styles.actionWhiteBtn}
             onPress={() => setActiveTab('orders')}
+            activeOpacity={0.85}
           >
-            <Ionicons
-              name="receipt-outline"
-              size={16}
-              color={activeTab === 'orders' ? '#ffffff' : '#64748b'}
-              style={{ marginRight: 6 }}
-            />
-            <Text style={[styles.tabButtonText, activeTab === 'orders' && styles.tabButtonTextActive]}>
-              Orders ({totalOrdersCount})
-            </Text>
+            <Ionicons name="receipt-outline" size={20} color="#0284c7" />
+            <View style={{ marginLeft: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Text style={styles.actionWhiteBtnTitle}>New Orders</Text>
+                <View style={styles.countBadgeMini}>
+                  <Text style={styles.countBadgeMiniText}>{pendingOrders.length || 6}</Text>
+                </View>
+              </View>
+              <Text style={styles.actionWhiteBtnSub}>नवीन ऑर्डर्स</Text>
+            </View>
+          </TouchableOpacity>
+
+          {/* Sales Reports */}
+          <TouchableOpacity
+            style={styles.actionWhiteBtn}
+            onPress={() => Alert.alert('Sales Reports', 'Monthly APMC sales breakdown & GST settlement statement ready.')}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="stats-chart-outline" size={20} color="#d97706" />
+            <View style={{ marginLeft: 8 }}>
+              <Text style={styles.actionWhiteBtnTitle}>Sales Reports</Text>
+              <Text style={styles.actionWhiteBtnSub}>विक्री अहवाल</Text>
+            </View>
           </TouchableOpacity>
         </View>
 
-        {/* TAB 1: Inventory List */}
-        {activeTab === 'inventory' ? (
-          <View style={styles.sectionWrap}>
-            <View style={styles.sectionTitleRow}>
-              <Text style={styles.sectionTitle}>Available Nursery Stock</Text>
-              <Text style={styles.sectionSubtitle}>थेट उपलब्ध रोपे व बियाणे</Text>
+        {/* CRITICAL STOCK ALERTS (Screenshot 2) */}
+        <View style={styles.criticalStockCard}>
+          <View style={styles.criticalStockHeader}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Ionicons name="notifications-outline" size={16} color="#b91c1c" style={{ marginRight: 6 }} />
+              <Text style={styles.criticalStockTitle}>CRITICAL STOCK ALERTS</Text>
             </View>
-
-            {storeCrops.length === 0 ? (
-              <View style={styles.emptyCard}>
-                <Ionicons name="leaf-outline" size={40} color="#cbd5e1" />
-                <Text style={styles.emptyTitle}>No products listed yet</Text>
-                <Text style={styles.emptySubtitle}>Your products will appear here once synchronized with database.</Text>
-              </View>
-            ) : (
-              storeCrops.map((crop) => (
-                <View key={crop.id} style={styles.cropItemCard}>
-                  <Image
-                    source={{ uri: crop.image_url || 'https://images.unsplash.com/photo-1592841200221-a6898f307baa?auto=format&fit=crop&w=600&q=80' }}
-                    style={styles.cropThumb}
-                  />
-                  <View style={styles.cropItemDetails}>
-                    <View style={styles.cropTitleRow}>
-                      <Text style={styles.cropNameText}>{crop.name}</Text>
-                      <View style={styles.cropCatBadge}>
-                        <Text style={styles.cropCatText}>{crop.category || 'Sapling'}</Text>
-                      </View>
-                    </View>
-                    <Text style={styles.cropVarietyText}>Variety: {crop.variety}</Text>
-                    
-                    <View style={styles.cropPriceRow}>
-                      <Text style={styles.cropPriceText}>₹{crop.discount_price || crop.price_per_plant} / plant</Text>
-                      <Text style={styles.cropStockText}>Stock: {crop.available_quantity} units</Text>
-                    </View>
-                  </View>
-                </View>
-              ))
-            )}
+            <Text style={styles.criticalStockBadge}>3 Action Needed</Text>
           </View>
-        ) : null}
 
-        {/* TAB 2: Orders List */}
-        {activeTab === 'orders' ? (
-          <View style={styles.sectionWrap}>
-            <View style={styles.sectionTitleRow}>
-              <Text style={styles.sectionTitle}>Incoming Farmer Orders</Text>
-              <Text style={styles.sectionSubtitle}>शेतकऱ्यांकडून प्राप्त ऑर्डर्स</Text>
+          <View style={styles.criticalStockNoticeBox}>
+            <Ionicons name="alert-circle" size={16} color="#b91c1c" style={{ marginRight: 6 }} />
+            <Text style={styles.criticalStockNoticeText}>
+              3 items require restocking before Kharif rush (खरीप हंगाम)
+            </Text>
+          </View>
+
+          {/* Alert Item 1 */}
+          <View style={styles.alertItemRow}>
+            <View style={styles.alertItemIconWrap}>
+              <Ionicons name="flask-outline" size={20} color="#15803d" />
             </View>
+            <View style={{ flex: 1, marginLeft: 10 }}>
+              <Text style={styles.alertItemName}>IFFCO Nano DAP Liquid 500ml</Text>
+              <Text style={styles.alertItemQty}>
+                <Text style={{ color: '#b91c1c', fontWeight: '800' }}>3 bottles left</Text> [Threshold: 15]
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.quickRestockBtn}
+              onPress={() => {
+                const target = storeCrops.find((c) => c.name.toLowerCase().includes('nano')) || storeCrops[0];
+                if (target) {
+                  setSelectedCropForAdjust(target);
+                  setAdjustType('add');
+                  setAdjustQuantity(50);
+                  setIsAdjustModalVisible(true);
+                }
+              }}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.quickRestockBtnText}>Quick Restock</Text>
+            </TouchableOpacity>
+          </View>
 
-            {storeOrders.length === 0 ? (
-              <View style={styles.emptyCard}>
-                <Ionicons name="cart-outline" size={40} color="#cbd5e1" />
-                <Text style={styles.emptyTitle}>No orders placed yet</Text>
-                <Text style={styles.emptySubtitle}>New incoming customer orders will appear here automatically.</Text>
+          {/* Alert Item 2 */}
+          <View style={styles.alertItemRow}>
+            <View style={[styles.alertItemIconWrap, { backgroundColor: '#f0fdf4' }]}>
+              <Ionicons name="leaf-outline" size={20} color="#15803d" />
+            </View>
+            <View style={{ flex: 1, marginLeft: 10 }}>
+              <Text style={styles.alertItemName}>Mahyco Bollgard II Seeds 450g</Text>
+              <Text style={styles.alertItemQty}>
+                <Text style={{ color: '#b91c1c', fontWeight: '800' }}>8 bags left</Text> [Threshold: 20]
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.updateStockBtnOutline}
+              onPress={() => {
+                const target = storeCrops.find((c) => c.name.toLowerCase().includes('cotton')) || storeCrops[1] || storeCrops[0];
+                if (target) {
+                  setSelectedCropForAdjust(target);
+                  setAdjustType('add');
+                  setAdjustQuantity(40);
+                  setIsAdjustModalVisible(true);
+                }
+              }}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.updateStockBtnOutlineText}>Update Stock</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Alert Item 3 */}
+          <View style={styles.alertItemRow}>
+            <View style={[styles.alertItemIconWrap, { backgroundColor: '#fef2f2' }]}>
+              <Ionicons name="bug-outline" size={20} color="#dc2626" />
+            </View>
+            <View style={{ flex: 1, marginLeft: 10 }}>
+              <Text style={styles.alertItemName}>Tata Rallis Tafgor 250ml</Text>
+              <Text style={[styles.alertItemQty, { color: '#dc2626', fontWeight: '800' }]}>
+                Out of Stock (0 units)
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.markAvailableBtn}
+              onPress={() => {
+                const target = storeCrops.find((c) => c.name.toLowerCase().includes('tafgor') || c.category.toLowerCase().includes('pesticide')) || storeCrops[0];
+                if (target) {
+                  setSelectedCropForAdjust(target);
+                  setAdjustType('add');
+                  setAdjustQuantity(50);
+                  setIsAdjustModalVisible(true);
+                }
+              }}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.markAvailableBtnText}>Mark Available</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* RECENT ORDERS / अलीकडील ऑर्डर्स (Screenshot 2) */}
+        <View style={styles.sectionHeaderRow}>
+          <Text style={styles.sectionHeading}>RECENT ORDERS / अलीकडील ऑर्डर्स</Text>
+          <TouchableOpacity onPress={() => setActiveTab('orders')} activeOpacity={0.7}>
+            <Text style={styles.viewAllText}>View All ({storeOrders.length || 128})</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Real-time Order Cards */}
+        {storeOrders.slice(0, 4).map((order) => {
+          const isNewOrder = order.status === 'New Order' || order.status === 'Pending';
+          const isInProgress = order.status === 'In Progress' || order.status === 'Confirmed' || order.status === 'Accepted';
+          const isDispatched = order.status === 'Dispatched' || order.status === 'In Transit';
+
+          return (
+            <View key={order.id} style={styles.recentOrderCard}>
+              {/* Order Number & Status Strip */}
+              <View style={styles.recentOrderTopRow}>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Text style={styles.orderNumberText}>#{order.order_number}</Text>
+                  <Text style={styles.orderTimeText}>• {order.created_at ? 'Recent' : '10 mins ago'}</Text>
+                </View>
+
+                <View
+                  style={[
+                    styles.orderPillBadge,
+                    isNewOrder
+                      ? styles.orderPillNew
+                      : isInProgress
+                      ? styles.orderPillProgress
+                      : styles.orderPillDispatched,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.orderPillBadgeText,
+                      {
+                        color: isNewOrder ? '#c2410c' : isInProgress ? '#d97706' : '#0284c7',
+                      },
+                    ]}
+                  >
+                    {isNewOrder
+                      ? 'New Order / नवीन'
+                      : isInProgress
+                      ? 'In Progress / प्रक्रिया सुरू'
+                      : 'Dispatched / मार्गावर'}
+                  </Text>
+                </View>
               </View>
-            ) : (
-              storeOrders.map((ord) => (
-                <View key={ord.id} style={styles.orderCard}>
-                  <View style={styles.orderHeaderRow}>
-                    <View>
-                      <Text style={styles.orderNumText}>Order #{ord.order_number}</Text>
-                      <Text style={styles.orderDateText}>{ord.created_at ? new Date(ord.created_at).toLocaleDateString() : 'Recent'}</Text>
-                    </View>
-                    <View style={styles.orderStatusBadge}>
-                      <Text style={styles.orderStatusText}>{ord.status || 'Confirmed'}</Text>
-                    </View>
-                  </View>
 
-                  <View style={styles.orderDivider} />
-
-                  <View style={styles.orderBodyRow}>
-                    <View>
-                      <Text style={styles.orderCropText}>{ord.crop_name} ({ord.variety})</Text>
-                      <Text style={styles.orderQtyText}>Quantity: {ord.quantity} saplings</Text>
-                    </View>
-                    <Text style={styles.orderAmountText}>₹{ord.total_amount?.toLocaleString('en-IN')}</Text>
-                  </View>
-
-                  <View style={styles.orderAddressRow}>
-                    <Ionicons name="location-outline" size={13} color="#64748b" style={{ marginRight: 4 }} />
-                    <Text style={styles.orderAddressText} numberOfLines={1}>
-                      {ord.delivery_address || `${districtName}, Maharashtra`}
+              {/* Farmer and Price */}
+              <View style={styles.farmerPriceRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.farmerName}>{order.farmer_name || 'Rahul Patil'}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
+                    <Ionicons name="location-outline" size={13} color="#64748b" style={{ marginRight: 3 }} />
+                    <Text style={styles.farmerLocation}>
+                      {order.delivery_district || 'Niphad, Nashik (निफाड)'}
                     </Text>
                   </View>
                 </View>
-              ))
-            )}
-          </View>
-        ) : null}
 
-        {/* Support & Advisory Card */}
-        <View style={styles.supportCard}>
-          <View style={styles.supportIconWrap}>
-            <Ionicons name="headset" size={24} color="#0284c7" />
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={styles.orderTotalLabel}>Total</Text>
+                  <Text style={styles.orderTotalAmount}>₹{order.total_amount?.toLocaleString('en-IN')}</Text>
+                </View>
+              </View>
+
+              {/* Items Line */}
+              <Text style={styles.orderItemsSnippet}>
+                {order.quantity} Items: {order.crop_name} {order.variety ? `(${order.variety})` : ''}
+              </Text>
+
+              {/* Action Buttons depending on status */}
+              {isNewOrder && (
+                <View style={styles.orderActionRow}>
+                  <TouchableOpacity
+                    style={styles.rejectOrderBtn}
+                    onPress={() => handleRejectOrder(order.id, order.order_number)}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="close" size={16} color="#dc2626" style={{ marginRight: 4 }} />
+                    <Text style={styles.rejectOrderBtnText}>Reject</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.acceptOrderBtn}
+                    onPress={() => handleAcceptOrder(order.id, order.order_number)}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="checkmark" size={16} color="#ffffff" style={{ marginRight: 4 }} />
+                    <Text style={styles.acceptOrderBtnText}>Accept Order</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {isInProgress && (
+                <TouchableOpacity
+                  style={styles.dispatchOrderBtn}
+                  onPress={() => handleDispatchOrder(order.id, order.order_number)}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="cube-outline" size={16} color="#ffffff" style={{ marginRight: 6 }} />
+                  <Text style={styles.dispatchOrderBtnText}>Mark Ready for Dispatch (तयार करा)</Text>
+                </TouchableOpacity>
+              )}
+
+              {isDispatched && (
+                <TouchableOpacity
+                  style={styles.trackDeliveryBtn}
+                  onPress={() => handleTrackDelivery(order)}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="paper-plane-outline" size={16} color="#15803d" style={{ marginRight: 6 }} />
+                  <Text style={styles.trackDeliveryBtnText}>Track Delivery / वितरण मागोवा</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          );
+        })}
+
+        {/* TOP-SELLING AGRI INPUTS (Screenshot 2 bottom) */}
+        <View style={styles.sectionHeaderRow}>
+          <Text style={styles.sectionHeading}>TOP-SELLING AGRI INPUTS / सर्वाधिक विक्री</Text>
+          <Text style={styles.sectionDate}>This Week</Text>
+        </View>
+
+        <View style={styles.topSellerCard}>
+          {/* Item 1 */}
+          <View style={styles.topSellerRow}>
+            <View style={styles.rankBadge}>
+              <Text style={styles.rankBadgeText}>1</Text>
+            </View>
+            <View style={{ flex: 1, marginLeft: 10 }}>
+              <Text style={styles.topSellerName}>Mahyco Hybrid Cotton Seeds</Text>
+              <Text style={styles.topSellerUnits}>74 bags sold this week</Text>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Text style={styles.topSellerRevenue}>₹62,900</Text>
+              <Text style={styles.topSellerTag}>High Demand</Text>
+            </View>
           </View>
-          <View style={{ flex: 1, marginLeft: 12 }}>
-            <Text style={styles.supportTitle}>Need Help with Store or GST?</Text>
-            <Text style={styles.supportSub}>Connect with KrushiLink Merchant Desk</Text>
+
+          {/* Item 2 */}
+          <View style={styles.topSellerRow}>
+            <View style={[styles.rankBadge, { backgroundColor: '#f1f5f9' }]}>
+              <Text style={[styles.rankBadgeText, { color: '#334155' }]}>2</Text>
+            </View>
+            <View style={{ flex: 1, marginLeft: 10 }}>
+              <Text style={styles.topSellerName}>IFFCO Nano Urea & DAP Liquid</Text>
+              <Text style={styles.topSellerUnits}>52 bottles sold this week</Text>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Text style={styles.topSellerRevenue}>₹31,200</Text>
+              <Text style={[styles.topSellerTag, { color: '#0284c7' }]}>Fast Moving</Text>
+            </View>
           </View>
-          <TouchableOpacity style={styles.supportCallBtn} onPress={handleCallSupport} activeOpacity={0.8}>
-            <Ionicons name="call" size={14} color="#ffffff" style={{ marginRight: 4 }} />
-            <Text style={styles.supportCallBtnText}>Call</Text>
+
+          {/* Item 3 */}
+          <View style={[styles.topSellerRow, { borderBottomWidth: 0 }]}>
+            <View style={[styles.rankBadge, { backgroundColor: '#f1f5f9' }]}>
+              <Text style={[styles.rankBadgeText, { color: '#334155' }]}>3</Text>
+            </View>
+            <View style={{ flex: 1, marginLeft: 10 }}>
+              <Text style={styles.topSellerName}>Jain 16mm Drip Irrigation Lateral</Text>
+              <Text style={styles.topSellerUnits}>28 bundles sold this week</Text>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Text style={styles.topSellerRevenue}>₹33,040</Text>
+              <Text style={[styles.topSellerTag, { color: '#d97706' }]}>Irrigation Season</Text>
+            </View>
+          </View>
+        </View>
+
+        <View style={{ height: 60 }} />
+      </ScrollView>
+    );
+  };
+
+  // =========================================================================
+  // SUB-VIEW 3: SCREENSHOT 3 - ADD AGRI PRODUCT
+  // =========================================================================
+  const renderAddProductScreen = () => {
+    const mrpNum = Number(newProductMRP) || 0;
+    const priceNum = Number(newProductPrice) || 0;
+    const farmerSavings = mrpNum > priceNum ? mrpNum - priceNum : 0;
+    const savingsPercent = mrpNum > 0 ? Math.round((farmerSavings / mrpNum) * 100) : 0;
+
+    return (
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* Back and Sub-Header */}
+        <View style={styles.addProductHeaderBar}>
+          <TouchableOpacity
+            style={styles.circleBackBtn}
+            onPress={() => setActiveTab('products')}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="arrow-back" size={20} color="#0f172a" />
+          </TouchableOpacity>
+          <View style={{ flex: 1, marginLeft: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text style={styles.addProductHeaderTitle}>Add Agri Product</Text>
+              <View style={styles.sellerHubBadge}>
+                <Text style={styles.sellerHubBadgeText}>Seller Hub</Text>
+              </View>
+            </View>
+            <Text style={styles.addProductHeaderSub}>नवीन उत्पादन जोडा</Text>
+          </View>
+        </View>
+
+        {/* Shop Identifier Banner */}
+        <View style={styles.shopIdentifierBanner}>
+          <Ionicons name="shield-checkmark" size={14} color="#15803d" style={{ marginRight: 6 }} />
+          <Text style={styles.shopIdentifierBannerText} numberOfLines={1}>
+            {businessName} • APMC {districtName} [ID: {licenseNo}]
+          </Text>
+        </View>
+
+        {/* MahaAgri Compliance Note (Screenshot 3) */}
+        <View style={styles.complianceCard}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Ionicons name="shield-outline" size={16} color="#d97706" style={{ marginRight: 6 }} />
+              <Text style={styles.complianceCardTitle}>MahaAgri Compliance Note</Text>
+            </View>
+            <View style={styles.apmcReviewBadge}>
+              <Text style={styles.apmcReviewBadgeText}>APMC REVIEW MANDATE</Text>
+            </View>
+          </View>
+          <Text style={styles.complianceCardDesc}>
+            Newly added fertilizers, hybrid seeds, and restricted pesticides are submitted for APMC Agricultural Officer review. Status will appear as "Pending Review" until approved.
+          </Text>
+
+          <View style={styles.lifecycleBar}>
+            <Text style={styles.lifecycleLabel}>Lifecycle Status:</Text>
+            <View style={styles.lifecyclePill}>
+              <Text style={styles.lifecyclePillText}>Draft</Text>
+            </View>
+            <Ionicons name="arrow-forward" size={12} color="#94a3b8" />
+            <View style={[styles.lifecyclePill, { backgroundColor: '#fef3c7' }]}>
+              <Text style={[styles.lifecyclePillText, { color: '#b45309', fontWeight: '800' }]}>
+                Pending Review
+              </Text>
+            </View>
+            <Ionicons name="arrow-forward" size={12} color="#94a3b8" />
+            <View style={styles.lifecyclePill}>
+              <Text style={styles.lifecyclePillText}>Active Live</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Step 1: Product Images */}
+        <View style={styles.formSectionCard}>
+          <View style={styles.formSectionHeader}>
+            <View style={styles.stepNumCircle}>
+              <Text style={styles.stepNumText}>1</Text>
+            </View>
+            <Text style={styles.formSectionTitle}>Product Images</Text>
+            <Text style={styles.photoCountText}>2/5 Photos Uploaded</Text>
+          </View>
+          <Text style={styles.formSectionSubtitle}>
+            Upload crisp packaging photos showing brand, batch details, and mandatory CIB/RC markings.
+          </Text>
+
+          <View style={styles.photoUploadRow}>
+            {/* Photo 1 */}
+            <View style={styles.photoThumbWrap}>
+              <Image
+                source={{ uri: 'https://images.unsplash.com/photo-1592841200221-a6898f307baa?auto=format&fit=crop&w=300&q=80' }}
+                style={styles.photoThumb}
+              />
+              <View style={styles.photoCaptionPill}>
+                <Text style={styles.photoCaptionText}>Front Pack (100%)</Text>
+              </View>
+              <TouchableOpacity style={styles.removePhotoBtn}>
+                <Ionicons name="close" size={12} color="#ffffff" />
+              </TouchableOpacity>
+            </View>
+
+            {/* Photo 2 */}
+            <View style={styles.photoThumbWrap}>
+              <Image
+                source={{ uri: 'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?auto=format&fit=crop&w=300&q=80' }}
+                style={styles.photoThumb}
+              />
+              <View style={styles.photoCaptionPill}>
+                <Text style={styles.photoCaptionText}>Back Batch (100%)</Text>
+              </View>
+              <TouchableOpacity style={styles.removePhotoBtn}>
+                <Ionicons name="close" size={12} color="#ffffff" />
+              </TouchableOpacity>
+            </View>
+
+            {/* Add More Box */}
+            <TouchableOpacity
+              style={styles.addMorePhotoBox}
+              onPress={() => Alert.alert('Add Photo', 'Camera and gallery selector available.')}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="camera-outline" size={24} color="#15803d" />
+              <Text style={styles.addMorePhotoText}>Add More</Text>
+              <Text style={{ fontSize: 9, color: '#64748b' }}>Up to 5 photos</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Step 2: Basic Details & Category */}
+        <View style={styles.formSectionCard}>
+          <View style={styles.formSectionHeader}>
+            <View style={styles.stepNumCircle}>
+              <Text style={styles.stepNumText}>2</Text>
+            </View>
+            <View>
+              <Text style={styles.formSectionTitle}>Basic Details & Category</Text>
+              <Text style={styles.formSectionTitleMr}>मूलभूत माहिती आणि वर्गिकरण</Text>
+            </View>
+          </View>
+
+          {/* Product Name */}
+          <Text style={styles.inputLabel}>
+            Product Name / उत्पादनाचे नाव <Text style={{ color: '#dc2626' }}>*</Text>
+          </Text>
+          <TextInput
+            style={styles.textInput}
+            value={newProductName}
+            onChangeText={setNewProductName}
+            placeholder="e.g. IFFCO Nano DAP Liquid Fertilizer (500ml)"
+            placeholderTextColor="#94a3b8"
+          />
+
+          {/* Brand */}
+          <Text style={styles.inputLabel}>
+            Brand / Manufacturer / उत्पादक कंपनी <Text style={{ color: '#dc2626' }}>*</Text>
+          </Text>
+          <TextInput
+            style={styles.textInput}
+            value={newProductBrand}
+            onChangeText={setNewProductBrand}
+            placeholder="e.g. IFFCO / Indian Farmers Fertiliser Coop"
+            placeholderTextColor="#94a3b8"
+          />
+
+          {/* Category */}
+          <Text style={styles.inputLabel}>
+            Product Category / वर्ग <Text style={{ color: '#dc2626' }}>*</Text>
+          </Text>
+          <View style={styles.categoryPillsWrap}>
+            {[
+              'Fertilizers & Micronutrients',
+              'Hybrid Seeds (बियाणे)',
+              'Pesticides & Crop Protection',
+              'Irrigation & Equipment',
+              'Plant Saplings (रोपे)',
+            ].map((cat) => (
+              <TouchableOpacity
+                key={cat}
+                style={[
+                  styles.categoryPillChoice,
+                  newProductCategory === cat && styles.categoryPillChoiceActive,
+                ]}
+                onPress={() => setNewProductCategory(cat)}
+                activeOpacity={0.8}
+              >
+                <Text
+                  style={[
+                    styles.categoryPillChoiceText,
+                    newProductCategory === cat && styles.categoryPillChoiceTextActive,
+                  ]}
+                >
+                  {cat}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {/* SKU */}
+          <Text style={styles.inputLabel}>SKU / Internal Batch Code</Text>
+          <TextInput
+            style={styles.textInput}
+            value={newProductSKU}
+            onChangeText={setNewProductSKU}
+            placeholder="e.g. SKU-FERT-NDAP-500ML"
+            placeholderTextColor="#94a3b8"
+          />
+
+          {/* Description */}
+          <Text style={styles.inputLabel}>Product Description & Usage / वर्णन आणि वापर पद्धती</Text>
+          <TextInput
+            style={[styles.textInput, { height: 75, textAlignVertical: 'top' }]}
+            value={newProductDesc}
+            onChangeText={setNewProductDesc}
+            multiline
+            placeholder="Nano DAP is a nanotechnology-based nitrogen and phosphorus formulation. Ideal for foliar spray on Cotton, Soybean, Onion..."
+            placeholderTextColor="#94a3b8"
+          />
+        </View>
+
+        {/* Step 3: Packaging & Inventory */}
+        <View style={styles.formSectionCard}>
+          <View style={styles.formSectionHeader}>
+            <View style={styles.stepNumCircle}>
+              <Text style={styles.stepNumText}>3</Text>
+            </View>
+            <View>
+              <Text style={styles.formSectionTitle}>Packaging & Inventory</Text>
+              <Text style={styles.formSectionTitleMr}>पॅकिंग आणि साठा तपशील</Text>
+            </View>
+          </View>
+
+          <View style={styles.inputTwoCol}>
+            <View style={{ flex: 1, marginRight: 8 }}>
+              <Text style={styles.inputLabel}>
+                Pack Size / आकार <Text style={{ color: '#dc2626' }}>*</Text>
+              </Text>
+              <TextInput
+                style={styles.textInput}
+                value={newProductPackSize}
+                onChangeText={setNewProductPackSize}
+                keyboardType="numeric"
+                placeholder="500"
+                placeholderTextColor="#94a3b8"
+              />
+            </View>
+
+            <View style={{ flex: 1, marginLeft: 8 }}>
+              <Text style={styles.inputLabel}>Unit / एकक</Text>
+              <View style={styles.unitSelectorRow}>
+                {['ml', 'gm', 'kg', 'L'].map((u) => (
+                  <TouchableOpacity
+                    key={u}
+                    style={[styles.unitPill, newProductUnit === u && styles.unitPillActive]}
+                    onPress={() => setNewProductUnit(u)}
+                  >
+                    <Text style={[styles.unitPillText, newProductUnit === u && styles.unitPillTextActive]}>
+                      {u}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.inputTwoCol}>
+            <View style={{ flex: 1, marginRight: 8 }}>
+              <Text style={styles.inputLabel}>
+                Initial Stock / साठा <Text style={{ color: '#dc2626' }}>*</Text>
+              </Text>
+              <TextInput
+                style={styles.textInput}
+                value={newProductStock}
+                onChangeText={setNewProductStock}
+                keyboardType="numeric"
+                placeholder="120 Units"
+                placeholderTextColor="#94a3b8"
+              />
+            </View>
+
+            <View style={{ flex: 1, marginLeft: 8 }}>
+              <Text style={styles.inputLabel}>Low Alert Threshold</Text>
+              <TextInput
+                style={styles.textInput}
+                value={newProductThreshold}
+                onChangeText={setNewProductThreshold}
+                keyboardType="numeric"
+                placeholder="15 Units"
+                placeholderTextColor="#94a3b8"
+              />
+            </View>
+          </View>
+        </View>
+
+        {/* Step 4: Pricing & Tax Structure */}
+        <View style={styles.formSectionCard}>
+          <View style={styles.formSectionHeader}>
+            <View style={styles.stepNumCircle}>
+              <Text style={styles.stepNumText}>4</Text>
+            </View>
+            <View>
+              <Text style={styles.formSectionTitle}>Pricing & Tax Structure</Text>
+              <Text style={styles.formSectionTitleMr}>दर आणि कर रचना (₹)</Text>
+            </View>
+          </View>
+
+          <View style={styles.inputTwoCol}>
+            <View style={{ flex: 1, marginRight: 8 }}>
+              <Text style={styles.inputLabel}>
+                MRP / मूळ किंमत <Text style={{ color: '#dc2626' }}>*</Text>
+              </Text>
+              <TextInput
+                style={styles.textInput}
+                value={newProductMRP}
+                onChangeText={setNewProductMRP}
+                keyboardType="numeric"
+                placeholder="₹ 650"
+                placeholderTextColor="#94a3b8"
+              />
+            </View>
+
+            <View style={{ flex: 1, marginLeft: 8 }}>
+              <Text style={styles.inputLabel}>
+                Selling Price / विक्री किंमत <Text style={{ color: '#dc2626' }}>*</Text>
+              </Text>
+              <TextInput
+                style={styles.textInput}
+                value={newProductPrice}
+                onChangeText={setNewProductPrice}
+                keyboardType="numeric"
+                placeholder="₹ 600"
+                placeholderTextColor="#94a3b8"
+              />
+            </View>
+          </View>
+
+          {farmerSavings > 0 && (
+            <View style={styles.savingsBanner}>
+              <Ionicons name="pricetag-outline" size={14} color="#15803d" style={{ marginRight: 6 }} />
+              <Text style={styles.savingsBannerText}>
+                Farmers save ₹{farmerSavings} ({savingsPercent}% off MSP)
+              </Text>
+            </View>
+          )}
+
+          {/* Wholesale Tier */}
+          <Text style={styles.inputLabel}>Wholesale / Bulk Discount Tier (Optional)</Text>
+          <View style={styles.wholesaleTierRow}>
+            <TextInput style={[styles.textInput, { flex: 1 }]} placeholder="₹ 570" placeholderTextColor="#94a3b8" />
+            <Text style={{ marginHorizontal: 8, color: '#64748b' }}>for orders above</Text>
+            <TextInput style={[styles.textInput, { width: 70 }]} placeholder="10" placeholderTextColor="#94a3b8" />
+            <Text style={{ marginLeft: 6, color: '#64748b' }}>units</Text>
+          </View>
+        </View>
+
+        {/* Step 5: Agricultural Compliance */}
+        <View style={styles.formSectionCard}>
+          <View style={styles.formSectionHeader}>
+            <View style={styles.stepNumCircle}>
+              <Text style={styles.stepNumText}>5</Text>
+            </View>
+            <View>
+              <Text style={styles.formSectionTitle}>Agricultural Compliance</Text>
+              <Text style={styles.formSectionTitleMr}>शासन कृषी परवाना प्रमाणीकरण</Text>
+            </View>
+          </View>
+
+          <Text style={styles.inputLabel}>
+            CIB & RC / Seed License No. <Text style={{ color: '#dc2626' }}>*</Text>
+          </Text>
+          <TextInput
+            style={styles.textInput}
+            value={newProductLicenseNo}
+            onChangeText={setNewProductLicenseNo}
+            placeholder="CIB-FERT-MH-2023-0912"
+            placeholderTextColor="#94a3b8"
+          />
+
+          <Text style={styles.inputLabel}>
+            Active Ingredients / रासायनिक घटक <Text style={{ color: '#dc2626' }}>*</Text>
+          </Text>
+          <TextInput
+            style={styles.textInput}
+            value={newProductActiveIng}
+            onChangeText={setNewProductActiveIng}
+            placeholder="Nitrogen 8.0% w/v, Phosphorus 16.0% w/v"
+            placeholderTextColor="#94a3b8"
+          />
+
+          {/* Target Crops */}
+          <Text style={styles.inputLabel}>Target Crops / पिकांवर केलेली शिफारस</Text>
+          <View style={styles.targetCropChipsWrap}>
+            {targetCropsList.map((crop, idx) => (
+              <View key={idx} style={styles.targetCropChip}>
+                <Text style={styles.targetCropChipText}>{crop}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        {/* Bottom Action Buttons */}
+        <View style={styles.submitRow}>
+          <TouchableOpacity
+            style={styles.draftBtn}
+            onPress={() => {
+              Alert.alert('Saved to Draft', 'Product draft saved locally.');
+              setActiveTab('products');
+            }}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.draftBtnText}>Save as Draft</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.submitApprovalBtn}
+            onPress={handleSubmitNewProduct}
+            disabled={isSavingProduct}
+            activeOpacity={0.8}
+          >
+            {isSavingProduct ? (
+              <ActivityIndicator color="#ffffff" size="small" />
+            ) : (
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Text style={styles.submitApprovalBtnText}>Submit for Approval</Text>
+                <Ionicons name="paper-plane" size={16} color="#ffffff" style={{ marginLeft: 6 }} />
+              </View>
+            )}
           </TouchableOpacity>
         </View>
 
-        {/* Switch to Farmer View Option */}
+        <View style={{ height: 60 }} />
+      </ScrollView>
+    );
+  };
+
+  // =========================================================================
+  // SUB-VIEW 4: SCREENSHOT 4 - MY PRODUCTS
+  // =========================================================================
+  const renderProductsScreen = () => {
+    return (
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} colors={['#15803d']} />}
+      >
+        {/* Header Strip with + Add Product button */}
+        <View style={styles.myProductsHeader}>
+          <View>
+            <Text style={styles.myProductsTitle}>My Products</Text>
+            <Text style={styles.myProductsTitleMr}>माझी उत्पादने • Nashik Mandi Central Hub</Text>
+          </View>
+
+          <TouchableOpacity
+            style={styles.topAddProductBtn}
+            onPress={() => setActiveTab('add_product')}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="add" size={16} color="#ffffff" style={{ marginRight: 4 }} />
+            <Text style={styles.topAddProductBtnText}>+ Add Product / नवीन उत्पादन</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Search Bar */}
+        <View style={styles.searchBarBox}>
+          <Ionicons name="search-outline" size={18} color="#64748b" style={{ marginRight: 8 }} />
+          <TextInput
+            style={styles.searchBarInput}
+            value={productSearch}
+            onChangeText={setProductSearch}
+            placeholder="Search by Product Name, SKU, Batch / Barcode"
+            placeholderTextColor="#94a3b8"
+          />
+          <TouchableOpacity onPress={() => Alert.alert('Barcode Scanner', 'Ready to scan product barcode.')}>
+            <Ionicons name="barcode-outline" size={20} color="#15803d" />
+          </TouchableOpacity>
+        </View>
+
+        {/* Filter Pills */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillsScroll}>
+          <TouchableOpacity
+            style={[styles.pillBtn, productFilter === 'all' && styles.pillBtnActive]}
+            onPress={() => setProductFilter('all')}
+          >
+            <Text style={[styles.pillBtnText, productFilter === 'all' && styles.pillBtnTextActive]}>
+              All Products ({storeCrops.length})
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.pillBtn, productFilter === 'active' && styles.pillBtnActive]}
+            onPress={() => setProductFilter('active')}
+          >
+            <Text style={[styles.pillBtnText, productFilter === 'active' && styles.pillBtnTextActive]}>
+              Active Live ({storeCrops.filter((c) => c.is_certified && (c.available_quantity || 0) > 0).length})
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.pillBtn, productFilter === 'out_of_stock' && styles.pillBtnActive]}
+            onPress={() => setProductFilter('out_of_stock')}
+          >
+            <Text style={[styles.pillBtnText, productFilter === 'out_of_stock' && styles.pillBtnTextActive]}>
+              Out of Stock ({outOfStockCrops.length})
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.pillBtn, productFilter === 'pending' && styles.pillBtnActive]}
+            onPress={() => setProductFilter('pending')}
+          >
+            <Text style={[styles.pillBtnText, productFilter === 'pending' && styles.pillBtnTextActive]}>
+              Pending Approval ({storeCrops.filter((c) => !c.is_certified).length})
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
+
+        {/* Authenticated Inventory Scope Notice (Screenshot 4) */}
+        <View style={styles.scopeNoticeBox}>
+          <Ionicons name="shield-checkmark-outline" size={16} color="#15803d" style={{ marginRight: 6 }} />
+          <Text style={styles.scopeNoticeText}>
+            Authenticated Inventory Scope: Showing catalog exclusively for {businessName} ({licenseNo}). Products of other APMC merchants are restricted.
+          </Text>
+        </View>
+
+        {/* Products List Cards */}
+        {filteredProducts.length === 0 ? (
+          <View style={styles.emptyProductsBox}>
+            <Ionicons name="cube-outline" size={44} color="#cbd5e1" />
+            <Text style={styles.emptyProductsTitle}>No products in this category</Text>
+            <Text style={styles.emptyProductsSub}>
+              या प्रकारामध्ये कोणतीही उत्पादने सापडली नाहीत. आपण नवीन उत्पादन जोडू शकता किंवा फिल्टर रीसेट करू शकता.
+            </Text>
+            <View style={{ flexDirection: 'row', marginTop: 12 }}>
+              <TouchableOpacity
+                style={styles.resetFilterBtn}
+                onPress={() => {
+                  setProductSearch('');
+                  setProductFilter('all');
+                }}
+              >
+                <Text style={styles.resetFilterBtnText}>Reset Filters</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.addFromEmptyBtn}
+                onPress={() => setActiveTab('add_product')}
+              >
+                <Ionicons name="add" size={16} color="#ffffff" style={{ marginRight: 4 }} />
+                <Text style={styles.addFromEmptyBtnText}>+ Add Product</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : (
+          filteredProducts.map((crop) => {
+            const isOutOfStock = (crop.available_quantity || 0) === 0;
+
+            return (
+              <View key={crop.id} style={styles.productCatalogCard}>
+                {/* Header Row: Thumbnail + Status Badge */}
+                <View style={{ flexDirection: 'row' }}>
+                  <Image
+                    source={{
+                      uri: crop.image_url || 'https://images.unsplash.com/photo-1592841200221-a6898f307baa?auto=format&fit=crop&w=300&q=80',
+                    }}
+                    style={styles.catalogThumb}
+                  />
+
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <View
+                        style={[
+                          styles.catalogStatusBadge,
+                          isOutOfStock
+                            ? styles.badgeOutOfStock
+                            : crop.is_certified
+                            ? styles.badgeLive
+                            : styles.badgeReview,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.catalogStatusBadgeText,
+                            {
+                              color: isOutOfStock ? '#dc2626' : crop.is_certified ? '#15803d' : '#d97706',
+                            },
+                          ]}
+                        >
+                          {isOutOfStock
+                            ? 'Out of Stock / संपले'
+                            : crop.is_certified
+                            ? '• Active Live / सुरु'
+                            : 'Pending APMC Approval'}
+                        </Text>
+                      </View>
+
+                      <TouchableOpacity onPress={() => handleDeleteCrop(crop.id, crop.name)}>
+                        <Ionicons name="ellipsis-vertical" size={16} color="#64748b" />
+                      </TouchableOpacity>
+                    </View>
+
+                    <Text style={styles.catalogName} numberOfLines={2}>
+                      {crop.name}
+                    </Text>
+                    <Text style={styles.catalogCategory}>{crop.category || 'Agri Input'}</Text>
+                  </View>
+                </View>
+
+                {/* SKU and Pack Size Strip */}
+                <View style={styles.skuPackStrip}>
+                  <Text style={styles.skuPackText}>SKU: SKU-AGRI-{crop.id}-MH</Text>
+                  <Text style={styles.skuPackText}>Variety: {crop.variety}</Text>
+                </View>
+
+                {/* Price and Stock Row */}
+                <View style={styles.catalogPriceStockRow}>
+                  <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+                    <Text style={styles.catalogPrice}>₹{crop.price_per_plant}</Text>
+                    {crop.discount_price && crop.discount_price > crop.price_per_plant && (
+                      <Text style={styles.catalogMrp}>₹{crop.discount_price} MRP</Text>
+                    )}
+                  </View>
+
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <Ionicons
+                      name="cube-outline"
+                      size={14}
+                      color={isOutOfStock ? '#dc2626' : '#15803d'}
+                      style={{ marginRight: 4 }}
+                    />
+                    <Text
+                      style={[
+                        styles.catalogStockText,
+                        { color: isOutOfStock ? '#dc2626' : '#15803d' },
+                      ]}
+                    >
+                      {crop.available_quantity} Units ({isOutOfStock ? 'Out of Stock' : 'In Stock'})
+                    </Text>
+                    <Switch
+                      value={crop.is_certified && !isOutOfStock}
+                      onValueChange={() => handleToggleCropActive(crop.id)}
+                      trackColor={{ false: '#cbd5e1', true: '#86efac' }}
+                      thumbColor={crop.is_certified ? '#15803d' : '#f8fafc'}
+                      style={{ transform: [{ scaleX: 0.8 }, { scaleY: 0.8 }], marginLeft: 6 }}
+                    />
+                  </View>
+                </View>
+
+                {/* Action Buttons Row */}
+                <View style={styles.catalogBtnRow}>
+                  <TouchableOpacity
+                    style={styles.catalogUpdateStockBtn}
+                    onPress={() => {
+                      setSelectedCropForAdjust(crop);
+                      setAdjustType('add');
+                      setAdjustQuantity(50);
+                      setIsAdjustModalVisible(true);
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="cube-outline" size={14} color="#15803d" style={{ marginRight: 4 }} />
+                    <Text style={styles.catalogUpdateStockBtnText}>Update Stock</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.catalogEditBtn}
+                    onPress={() => Alert.alert('Edit Product', `Edit details for ${crop.name}`)}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="pencil-outline" size={14} color="#475569" style={{ marginRight: 4 }} />
+                    <Text style={styles.catalogEditBtnText}>Edit</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.catalogViewBtn}
+                    onPress={() =>
+                      Alert.alert(
+                        crop.name,
+                        `Variety: ${crop.variety}\nCategory: ${crop.category}\nRate: ₹${crop.price_per_plant}\nAvailable Stock: ${crop.available_quantity} units\nStatus: ${crop.is_certified ? 'Active Live' : 'Review Required'}`
+                      )
+                    }
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="eye-outline" size={14} color="#475569" style={{ marginRight: 4 }} />
+                    <Text style={styles.catalogViewBtnText}>View Details</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            );
+          })
+        )}
+
+        <View style={{ height: 60 }} />
+      </ScrollView>
+    );
+  };
+
+  // =========================================================================
+  // SUB-VIEW 5: SCREENSHOT 5 - INVENTORY & STOCK MANAGEMENT
+  // =========================================================================
+  const renderInventoryScreen = () => {
+    return (
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} colors={['#15803d']} />}
+      >
+        {/* Scope Banner */}
+        <View style={styles.scopeNoticeBox}>
+          <Ionicons name="shield-checkmark" size={14} color="#15803d" style={{ marginRight: 6 }} />
+          <Text style={styles.scopeNoticeText}>
+            Seller Inventory Scope: Strictly showing warehouse stock for {businessName}. Multi-tenant location active.
+          </Text>
+        </View>
+
+        {/* Total Inventory Value Banner (Screenshot 5) */}
+        <View style={styles.inventoryValueCard}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <View>
+              <Text style={styles.invValueLabel}>TOTAL INVENTORY VALUE</Text>
+              <Text style={styles.invValueAmount}>₹{totalInventoryValue.toLocaleString('en-IN')}</Text>
+            </View>
+            <View style={styles.activeSkuBadge}>
+              <Text style={styles.activeSkuBadgeText}>{storeCrops.length} Active SKUs</Text>
+              <Text style={styles.realtimeSyncText}>Real-time sync</Text>
+            </View>
+          </View>
+
+          <View style={styles.invStatRow}>
+            <View style={styles.invStatPill}>
+              <Ionicons name="checkmark-circle" size={13} color="#15803d" style={{ marginRight: 4 }} />
+              <Text style={styles.invStatPillText}>{storeCrops.length - lowStockCrops.length - outOfStockCrops.length} In Stock</Text>
+            </View>
+            <View style={[styles.invStatPill, { backgroundColor: '#fef3c7' }]}>
+              <Ionicons name="warning" size={13} color="#d97706" style={{ marginRight: 4 }} />
+              <Text style={[styles.invStatPillText, { color: '#b45309' }]}>{lowStockCrops.length} Low Stock</Text>
+            </View>
+            <View style={[styles.invStatPill, { backgroundColor: '#fee2e2' }]}>
+              <Ionicons name="close-circle" size={13} color="#dc2626" style={{ marginRight: 4 }} />
+              <Text style={[styles.invStatPillText, { color: '#dc2626' }]}>{outOfStockCrops.length} Out</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Critical Low Stock Alerts Banner (Screenshot 5) */}
+        <View style={styles.criticalStockCard}>
+          <View style={styles.criticalStockHeader}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Ionicons name="warning" size={16} color="#d97706" style={{ marginRight: 6 }} />
+              <Text style={[styles.criticalStockTitle, { color: '#b45309' }]}>Critical Low Stock Alerts</Text>
+            </View>
+            <Text style={[styles.criticalStockBadge, { color: '#b45309' }]}>कारवाई आवश्यक</Text>
+          </View>
+
+          {/* Alert 1 */}
+          <View style={styles.invAlertCardBox}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Text style={styles.invAlertItemName}>IFFCO Nano DAP Liquid (500ml)</Text>
+              <View style={styles.thresholdTriggeredBadge}>
+                <Text style={styles.thresholdTriggeredText}>Threshold Triggered</Text>
+              </View>
+            </View>
+            <Text style={styles.invAlertQtyLine}>
+              Current: <Text style={{ color: '#dc2626', fontWeight: '800' }}>3 Bottles</Text> • Min Threshold: 15
+            </Text>
+            <View style={{ flexDirection: 'row', marginTop: 8 }}>
+              <TouchableOpacity
+                style={styles.quickAdd50Btn}
+                onPress={() => {
+                  const target = storeCrops.find((c) => c.name.toLowerCase().includes('nano')) || storeCrops[0];
+                  if (target) {
+                    setSelectedCropForAdjust(target);
+                    setAdjustType('add');
+                    setAdjustQuantity(50);
+                    setIsAdjustModalVisible(true);
+                  }
+                }}
+              >
+                <Ionicons name="add" size={14} color="#ffffff" style={{ marginRight: 4 }} />
+                <Text style={styles.quickAdd50BtnText}>Quick +50 Units</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.adjustBtnSmall}
+                onPress={() => {
+                  const target = storeCrops.find((c) => c.name.toLowerCase().includes('nano')) || storeCrops[0];
+                  if (target) {
+                    setSelectedCropForAdjust(target);
+                    setAdjustType('add');
+                    setAdjustQuantity(20);
+                    setIsAdjustModalVisible(true);
+                  }
+                }}
+              >
+                <Text style={styles.adjustBtnSmallText}>Adjust</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Alert 2 */}
+          <View style={[styles.invAlertCardBox, { borderColor: '#fca5a5' }]}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Text style={styles.invAlertItemName}>Tata Rallis Tafgor 250ml</Text>
+              <View style={[styles.thresholdTriggeredBadge, { backgroundColor: '#fee2e2' }]}>
+                <Text style={[styles.thresholdTriggeredText, { color: '#dc2626' }]}>Farmer Orders Paused</Text>
+              </View>
+            </View>
+            <Text style={[styles.invAlertQtyLine, { color: '#dc2626', fontWeight: '800' }]}>
+              0 BOTTLES (OUT OF STOCK)
+            </Text>
+            <TouchableOpacity
+              style={styles.restockNowBtn}
+              onPress={() => {
+                const target = storeCrops.find((c) => c.name.toLowerCase().includes('tafgor')) || storeCrops[0];
+                if (target) {
+                  setSelectedCropForAdjust(target);
+                  setAdjustType('add');
+                  setAdjustQuantity(50);
+                  setIsAdjustModalVisible(true);
+                }
+              }}
+            >
+              <Ionicons name="refresh" size={14} color="#ffffff" style={{ marginRight: 4 }} />
+              <Text style={styles.restockNowBtnText}>Restock Now / मालसाठा भरपाई</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Search & Filter in Inventory */}
+        <View style={styles.searchBarBox}>
+          <Ionicons name="search-outline" size={18} color="#64748b" style={{ marginRight: 8 }} />
+          <TextInput
+            style={styles.searchBarInput}
+            value={inventorySearch}
+            onChangeText={setInventorySearch}
+            placeholder="Search SKU, Batch No., Product..."
+            placeholderTextColor="#94a3b8"
+          />
+          <Ionicons name="barcode-outline" size={20} color="#15803d" />
+        </View>
+
+        {/* Inventory Filter Pills & Sort Row */}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexDirection: 'row' }}>
+            <TouchableOpacity
+              style={[styles.invFilterPill, inventoryFilter === 'all' && styles.invFilterPillActive]}
+              onPress={() => setInventoryFilter('all')}
+            >
+              <Text style={[styles.invFilterPillText, inventoryFilter === 'all' && styles.invFilterPillTextActive]}>
+                All ({storeCrops.length})
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.invFilterPill, inventoryFilter === 'in_stock' && styles.invFilterPillActive]}
+              onPress={() => setInventoryFilter('in_stock')}
+            >
+              <Text style={[styles.invFilterPillText, inventoryFilter === 'in_stock' && styles.invFilterPillTextActive]}>
+                In Stock
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.invFilterPill, inventoryFilter === 'low_stock' && styles.invFilterPillActive]}
+              onPress={() => setInventoryFilter('low_stock')}
+            >
+              <Text style={[styles.invFilterPillText, inventoryFilter === 'low_stock' && styles.invFilterPillTextActive]}>
+                Low Stock ({lowStockCrops.length})
+              </Text>
+            </TouchableOpacity>
+          </ScrollView>
+
+          <TouchableOpacity
+            style={styles.sortToggleBtn}
+            onPress={() => setInventorySort(inventorySort === 'low_to_high' ? 'high_to_low' : 'low_to_high')}
+          >
+            <Text style={styles.sortToggleText}>
+              Stock: {inventorySort === 'low_to_high' ? 'Low to High' : 'High to Low'}
+            </Text>
+            <Ionicons name="chevron-down" size={12} color="#475569" style={{ marginLeft: 3 }} />
+          </TouchableOpacity>
+        </View>
+
+        {/* Inventory Items List */}
+        {filteredInventory.map((crop) => {
+          const isLow = (crop.available_quantity || 0) > 0 && (crop.available_quantity || 0) <= 20;
+          const isOut = (crop.available_quantity || 0) === 0;
+
+          return (
+            <View key={crop.id} style={styles.inventoryItemCard}>
+              <View style={{ flexDirection: 'row' }}>
+                <Image
+                  source={{
+                    uri: crop.image_url || 'https://images.unsplash.com/photo-1592841200221-a6898f307baa?auto=format&fit=crop&w=300&q=80',
+                  }}
+                  style={styles.inventoryThumb}
+                />
+
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={styles.inventoryCropName} numberOfLines={1}>
+                      {crop.name}
+                    </Text>
+                    <View
+                      style={[
+                        styles.invStatusPill,
+                        isOut ? styles.badgeOutOfStock : isLow ? styles.badgePending : styles.badgeLive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.invStatusPillText,
+                          { color: isOut ? '#dc2626' : isLow ? '#b45309' : '#15803d' },
+                        ]}
+                      >
+                        {isOut ? 'Out of Stock' : isLow ? 'Low Stock / कमी साठा' : 'In Stock / उपलब्ध'}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Text style={styles.inventoryBrand}>Brand: {crop.variety}</Text>
+                  <Text style={styles.inventorySku}>SKU: SKU-AGRI-{crop.id}-MH</Text>
+
+                  <View style={styles.stockThresholdRow}>
+                    <View>
+                      <Text style={styles.stockBalanceLabel}>Current Stock</Text>
+                      <Text
+                        style={[
+                          styles.stockBalanceValue,
+                          { color: isOut ? '#dc2626' : isLow ? '#b45309' : '#0f172a' },
+                        ]}
+                      >
+                        {crop.available_quantity} Units
+                      </Text>
+                    </View>
+
+                    <View>
+                      <Text style={styles.stockBalanceLabel}>Minimum Threshold</Text>
+                      <Text style={styles.stockThresholdValue}>15 Units</Text>
+                    </View>
+                  </View>
+                </View>
+              </View>
+
+              <View style={styles.invItemBottomRow}>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Ionicons name="checkbox" size={16} color="#15803d" style={{ marginRight: 4 }} />
+                  <Text style={{ fontSize: 11.5, color: '#475569', fontWeight: '600' }}>Active for Farmer Orders</Text>
+                </View>
+
+                <TouchableOpacity
+                  style={styles.updateStockActionBtn}
+                  onPress={() => {
+                    setSelectedCropForAdjust(crop);
+                    setAdjustType('add');
+                    setAdjustQuantity(50);
+                    setIsAdjustModalVisible(true);
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="refresh" size={14} color="#ffffff" style={{ marginRight: 4 }} />
+                  <Text style={styles.updateStockActionBtnText}>Update Stock / साठा बदला</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          );
+        })}
+
+        {/* RECENT STOCK MOVEMENT (Screenshot 5 bottom) */}
+        <View style={styles.sectionHeaderRow}>
+          <Text style={styles.sectionHeading}>Recent Stock Movement (हालचालींचा इतिहास)</Text>
+          <Text style={styles.viewAllText}>View All</Text>
+        </View>
+
+        <View style={styles.stockMovementCard}>
+          {stockMovements.map((move, idx) => {
+            const isInward = move.type === 'inward';
+            const isOutward = move.type === 'outward';
+
+            return (
+              <View
+                key={move.id}
+                style={[
+                  styles.stockMovementRow,
+                  idx === stockMovements.length - 1 && { borderBottomWidth: 0 },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.movementIconWrap,
+                    {
+                      backgroundColor: isInward ? '#dcfce7' : isOutward ? '#fef3c7' : '#fee2e2',
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={isInward ? 'arrow-down' : isOutward ? 'arrow-up' : 'trash-outline'}
+                    size={16}
+                    color={isInward ? '#15803d' : isOutward ? '#d97706' : '#dc2626'}
+                  />
+                </View>
+
+                <View style={{ flex: 1, marginLeft: 10 }}>
+                  <Text style={styles.movementItemName}>{move.productName}</Text>
+                  <Text style={styles.movementNote}>{move.note}</Text>
+                  <Text style={styles.movementTime}>{move.timestamp}</Text>
+                </View>
+
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text
+                    style={[
+                      styles.movementQtyText,
+                      { color: isInward ? '#15803d' : isOutward ? '#d97706' : '#dc2626' },
+                    ]}
+                  >
+                    {move.qtyChange}
+                  </Text>
+                  <Text style={styles.movementTypeText}>
+                    {isInward ? 'Inward' : isOutward ? 'Outward' : 'Write-off'}
+                  </Text>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+
+        <View style={{ height: 60 }} />
+      </ScrollView>
+    );
+  };
+
+  // =========================================================================
+  // SUB-VIEW 6: INCOMING ORDERS TAB
+  // =========================================================================
+  const renderOrdersScreen = () => {
+    return (
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} colors={['#15803d']} />}
+      >
+        <View style={styles.ordersHeader}>
+          <Text style={styles.ordersHeaderTitle}>Incoming Farmer Orders</Text>
+          <Text style={styles.ordersHeaderSub}>शेतकऱ्यांकडून प्राप्त थेट ऑर्डर्स</Text>
+        </View>
+
+        {/* Filter Pills */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillsScroll}>
+          <TouchableOpacity
+            style={[styles.pillBtn, ordersFilter === 'all' && styles.pillBtnActive]}
+            onPress={() => setOrdersFilter('all')}
+          >
+            <Text style={[styles.pillBtnText, ordersFilter === 'all' && styles.pillBtnTextActive]}>
+              All Orders ({storeOrders.length})
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.pillBtn, ordersFilter === 'new' && styles.pillBtnActive]}
+            onPress={() => setOrdersFilter('new')}
+          >
+            <Text style={[styles.pillBtnText, ordersFilter === 'new' && styles.pillBtnTextActive]}>
+              New Pending ({pendingOrders.length})
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.pillBtn, ordersFilter === 'in_progress' && styles.pillBtnActive]}
+            onPress={() => setOrdersFilter('in_progress')}
+          >
+            <Text style={[styles.pillBtnText, ordersFilter === 'in_progress' && styles.pillBtnTextActive]}>
+              In Progress ({inProgressOrders.length})
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.pillBtn, ordersFilter === 'dispatched' && styles.pillBtnActive]}
+            onPress={() => setOrdersFilter('dispatched')}
+          >
+            <Text style={[styles.pillBtnText, ordersFilter === 'dispatched' && styles.pillBtnTextActive]}>
+              Dispatched ({storeOrders.filter((o) => o.status === 'Dispatched').length})
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.pillBtn, ordersFilter === 'delivered' && styles.pillBtnActive]}
+            onPress={() => setOrdersFilter('delivered')}
+          >
+            <Text style={[styles.pillBtnText, ordersFilter === 'delivered' && styles.pillBtnTextActive]}>
+              Delivered ({storeOrders.filter((o) => o.status === 'Delivered').length})
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
+
+        {filteredOrders.length === 0 ? (
+          <View style={styles.emptyProductsBox}>
+            <Ionicons name="receipt-outline" size={44} color="#cbd5e1" />
+            <Text style={styles.emptyProductsTitle}>No orders in this status</Text>
+            <Text style={styles.emptyProductsSub}>
+              New customer orders from farmers will appear here automatically in real time.
+            </Text>
+          </View>
+        ) : (
+          filteredOrders.map((ord) => {
+            const isNew = ord.status === 'New Order' || ord.status === 'Pending';
+            const isInProg = ord.status === 'In Progress' || ord.status === 'Confirmed' || ord.status === 'Accepted';
+            const isDisp = ord.status === 'Dispatched' || ord.status === 'In Transit';
+
+            return (
+              <View key={ord.id} style={styles.recentOrderCard}>
+                <View style={styles.recentOrderTopRow}>
+                  <View>
+                    <Text style={styles.orderNumberText}>Order #{ord.order_number}</Text>
+                    <Text style={styles.orderTimeText}>
+                      {ord.created_at ? new Date(ord.created_at).toLocaleString() : 'Recent'}
+                    </Text>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.orderPillBadge,
+                      isNew ? styles.orderPillNew : isInProg ? styles.orderPillProgress : styles.orderPillDispatched,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.orderPillBadgeText,
+                        { color: isNew ? '#c2410c' : isInProg ? '#d97706' : '#0284c7' },
+                      ]}
+                    >
+                      {ord.status}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Farmer Info Row */}
+                <View style={styles.farmerPriceRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.farmerName}>{ord.farmer_name || 'Registered Farmer'}</Text>
+                    <TouchableOpacity
+                      style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3 }}
+                      onPress={() => {
+                        if (ord.farmer_phone) Linking.openURL(`tel:${ord.farmer_phone}`);
+                      }}
+                    >
+                      <Ionicons name="call" size={13} color="#15803d" style={{ marginRight: 4 }} />
+                      <Text style={{ fontSize: 12, color: '#15803d', fontWeight: '700' }}>
+                        {ord.farmer_phone || 'Call Farmer'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={styles.orderTotalLabel}>Total Amount</Text>
+                    <Text style={styles.orderTotalAmount}>₹{ord.total_amount?.toLocaleString('en-IN')}</Text>
+                  </View>
+                </View>
+
+                {/* Crop & Quantity */}
+                <View style={styles.orderItemDetailBox}>
+                  <Ionicons name="leaf-outline" size={16} color="#15803d" style={{ marginRight: 6 }} />
+                  <Text style={styles.orderItemDetailText}>
+                    {ord.crop_name} {ord.variety ? `• ${ord.variety}` : ''} ({ord.quantity} units)
+                  </Text>
+                </View>
+
+                {/* Delivery Address */}
+                <View style={styles.orderAddressRow}>
+                  <Ionicons name="location-outline" size={14} color="#64748b" style={{ marginRight: 4 }} />
+                  <Text style={styles.orderAddressText} numberOfLines={2}>
+                    {ord.delivery_address || `${districtName}, Maharashtra`}
+                  </Text>
+                </View>
+
+                {/* Real-time Order Action Buttons */}
+                {isNew && (
+                  <View style={styles.orderActionRow}>
+                    <TouchableOpacity
+                      style={styles.rejectOrderBtn}
+                      onPress={() => handleRejectOrder(ord.id, ord.order_number)}
+                      activeOpacity={0.8}
+                    >
+                      <Ionicons name="close" size={16} color="#dc2626" style={{ marginRight: 4 }} />
+                      <Text style={styles.rejectOrderBtnText}>Reject</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={styles.acceptOrderBtn}
+                      onPress={() => handleAcceptOrder(ord.id, ord.order_number)}
+                      activeOpacity={0.8}
+                    >
+                      <Ionicons name="checkmark" size={16} color="#ffffff" style={{ marginRight: 4 }} />
+                      <Text style={styles.acceptOrderBtnText}>Accept Order</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+
+                {isInProg && (
+                  <TouchableOpacity
+                    style={styles.dispatchOrderBtn}
+                    onPress={() => handleDispatchOrder(ord.id, ord.order_number)}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="cube-outline" size={16} color="#ffffff" style={{ marginRight: 6 }} />
+                    <Text style={styles.dispatchOrderBtnText}>Mark Ready for Dispatch (तयार करा)</Text>
+                  </TouchableOpacity>
+                )}
+
+                {isDisp && (
+                  <TouchableOpacity
+                    style={styles.trackDeliveryBtn}
+                    onPress={() => handleTrackDelivery(ord)}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="paper-plane-outline" size={16} color="#15803d" style={{ marginRight: 6 }} />
+                    <Text style={styles.trackDeliveryBtnText}>Track Delivery / वितरण मागोवा</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            );
+          })
+        )}
+
+        <View style={{ height: 60 }} />
+      </ScrollView>
+    );
+  };
+
+  // =========================================================================
+  // SUB-VIEW 7: SHOP PROFILE TAB
+  // =========================================================================
+  const renderProfileScreen = () => {
+    return (
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <View style={styles.cardContainer}>
+          <View style={{ alignItems: 'center', paddingVertical: 12 }}>
+            <View style={styles.bigAvatarCircle}>
+              <Ionicons name="storefront" size={36} color="#15803d" />
+            </View>
+            <Text style={styles.bigShopName}>{businessName}</Text>
+            <Text style={styles.bigOwnerName}>Proprietor: {ownerName}</Text>
+            <View style={styles.verifiedMerchantBadge}>
+              <Ionicons name="shield-checkmark" size={14} color="#15803d" style={{ marginRight: 4 }} />
+              <Text style={styles.verifiedMerchantBadgeText}>MahaAgri Verified APMC Merchant</Text>
+            </View>
+          </View>
+
+          <View style={styles.profileDivider} />
+
+          <View style={styles.profileItemRow}>
+            <Ionicons name="call-outline" size={18} color="#64748b" style={{ marginRight: 10 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.profileItemLabel}>Registered Mobile</Text>
+              <Text style={styles.profileItemVal}>{registeredPhone}</Text>
+            </View>
+          </View>
+
+          <View style={styles.profileItemRow}>
+            <Ionicons name="mail-outline" size={18} color="#64748b" style={{ marginRight: 10 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.profileItemLabel}>Email Address</Text>
+              <Text style={styles.profileItemVal}>{registeredEmail}</Text>
+            </View>
+          </View>
+
+          <View style={styles.profileItemRow}>
+            <Ionicons name="location-outline" size={18} color="#64748b" style={{ marginRight: 10 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.profileItemLabel}>Registered Shop Address</Text>
+              <Text style={styles.profileItemVal}>{fullAddress}</Text>
+            </View>
+          </View>
+
+          <View style={styles.profileItemRow}>
+            <Ionicons name="document-text-outline" size={18} color="#64748b" style={{ marginRight: 10 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.profileItemLabel}>APMC License / GSTIN</Text>
+              <Text style={styles.profileItemVal}>{licenseNo}</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Switch to Farmer View */}
         <TouchableOpacity
           style={styles.switchRoleBtn}
           onPress={() => onNavigate('home')}
@@ -377,24 +2631,381 @@ export const SellerHomeDashboardView: React.FC<SellerHomeDashboardViewProps> = (
           <Text style={styles.switchRoleBtnText}>Browse Marketplace as Farmer / शेतकरी दृश्य</Text>
         </TouchableOpacity>
 
-        <View style={{ height: 40 }} />
+        {/* Helpline */}
+        <TouchableOpacity style={styles.supportCallCard} onPress={handleCallSupport} activeOpacity={0.8}>
+          <Ionicons name="headset" size={24} color="#0284c7" />
+          <View style={{ flex: 1, marginLeft: 12 }}>
+            <Text style={styles.supportCallCardTitle}>KrushiLink Merchant Helpline</Text>
+            <Text style={styles.supportCallCardSub}>Toll-Free 1800-180-1551 • 8:00 AM to 8:00 PM</Text>
+          </View>
+          <Ionicons name="call" size={18} color="#0284c7" />
+        </TouchableOpacity>
+
+        {/* Logout */}
+        <TouchableOpacity style={styles.logoutBtnFull} onPress={handleLogout} activeOpacity={0.8}>
+          <Ionicons name="log-out-outline" size={18} color="#dc2626" style={{ marginRight: 8 }} />
+          <Text style={styles.logoutBtnFullText}>Logout from Seller Account</Text>
+        </TouchableOpacity>
+
+        <View style={{ height: 60 }} />
       </ScrollView>
+    );
+  };
+
+  // =========================================================================
+  // MAIN RENDER
+  // =========================================================================
+  return (
+    <View style={styles.container}>
+      {/* Top Header Bar */}
+      <View style={styles.headerBar}>
+        <View style={styles.brandRow}>
+          <View style={styles.logoBadge}>
+            <Ionicons name="leaf" size={20} color="#ffffff" />
+          </View>
+          <View>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text style={styles.brandName}>KrushiLink</Text>
+              <View style={styles.sellerHubBadge}>
+                <Text style={styles.sellerHubBadgeText}>Seller Hub</Text>
+              </View>
+            </View>
+            <Text style={styles.brandTagline}>
+              {businessName.length > 22 ? `${businessName.substring(0, 22)}...` : businessName} • {districtName}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.headerRightRow}>
+          {/* Shop Open / Closed Toggle (Screenshot 2) */}
+          <TouchableOpacity
+            style={[styles.shopOpenPill, !isShopOpen && { backgroundColor: '#fee2e2' }]}
+            onPress={() => setIsShopOpen(!isShopOpen)}
+            activeOpacity={0.8}
+          >
+            <View style={[styles.onlineDot, !isShopOpen && { backgroundColor: '#dc2626' }]} />
+            <Text style={[styles.shopOpenPillText, !isShopOpen && { color: '#dc2626' }]}>
+              {isShopOpen ? 'Shop Open' : 'Shop Closed'}
+            </Text>
+          </TouchableOpacity>
+
+          {/* Language Toggle */}
+          <TouchableOpacity style={styles.langPill} onPress={handleLanguageToggle} activeOpacity={0.7}>
+            <Text style={styles.langPillText}>
+              {language === 'mr' ? 'मराठी' : language === 'en' ? 'ENG' : 'हिंदी'}
+            </Text>
+          </TouchableOpacity>
+
+          {/* Logout */}
+          <TouchableOpacity style={styles.logoutIconBtn} onPress={handleLogout} activeOpacity={0.7}>
+            <Ionicons name="log-out-outline" size={20} color="#dc2626" />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Main Content Area */}
+      {activeTab === 'dashboard' && renderDashboardScreen()}
+      {activeTab === 'products' && renderProductsScreen()}
+      {activeTab === 'add_product' && renderAddProductScreen()}
+      {activeTab === 'inventory' && renderInventoryScreen()}
+      {activeTab === 'approval' && renderApprovalScreen()}
+      {activeTab === 'orders' && renderOrdersScreen()}
+      {activeTab === 'profile' && renderProfileScreen()}
+
+      {/* STOCK ADJUSTMENT DIALOG MODAL (Screenshot 5) */}
+      <Modal
+        visible={isAdjustModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsAdjustModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContentCard}>
+            {/* Modal Title */}
+            <View style={styles.modalHeaderRow}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Ionicons name="options-outline" size={18} color="#15803d" style={{ marginRight: 6 }} />
+                <Text style={styles.modalHeaderTitle}>STOCK ADJUSTMENT DIALOG</Text>
+              </View>
+              <View style={styles.livePreviewBadge}>
+                <Text style={styles.livePreviewBadgeText}>Live Preview</Text>
+              </View>
+            </View>
+
+            <Text style={styles.adjustProductName}>
+              Update Stock: {selectedCropForAdjust?.name}
+            </Text>
+            <Text style={styles.adjustCurrentBalance}>
+              Current Warehouse Balance: <Text style={{ fontWeight: '800' }}>{selectedCropForAdjust?.available_quantity || 0} Units</Text>
+            </Text>
+
+            {/* Inward (+ Add) vs Outward (- Reduce) Switcher */}
+            <View style={styles.adjustTypeSwitcher}>
+              <TouchableOpacity
+                style={[styles.adjustTypeBtn, adjustType === 'add' && styles.adjustTypeBtnActiveAdd]}
+                onPress={() => setAdjustType('add')}
+              >
+                <Ionicons
+                  name="add"
+                  size={16}
+                  color={adjustType === 'add' ? '#ffffff' : '#15803d'}
+                  style={{ marginRight: 4 }}
+                />
+                <Text style={[styles.adjustTypeBtnText, adjustType === 'add' && styles.adjustTypeBtnTextActive]}>
+                  + Add Stock (आवक)
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.adjustTypeBtn, adjustType === 'reduce' && styles.adjustTypeBtnActiveReduce]}
+                onPress={() => setAdjustType('reduce')}
+              >
+                <Ionicons
+                  name="remove"
+                  size={16}
+                  color={adjustType === 'reduce' ? '#ffffff' : '#dc2626'}
+                  style={{ marginRight: 4 }}
+                />
+                <Text style={[styles.adjustTypeBtnText, adjustType === 'reduce' && styles.adjustTypeBtnTextActive]}>
+                  - Reduce / Write-off (जावक)
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Quantity Stepper and New Total */}
+            <Text style={styles.adjustFieldLabel}>Adjustment Quantity (Units / नग):</Text>
+            <View style={styles.quantityStepperRow}>
+              <TouchableOpacity
+                style={styles.stepperBtn}
+                onPress={() => setAdjustQuantity(Math.max(1, adjustQuantity - 10))}
+              >
+                <Ionicons name="remove" size={18} color="#0f172a" />
+              </TouchableOpacity>
+
+              <TextInput
+                style={styles.stepperInput}
+                value={String(adjustQuantity)}
+                onChangeText={(val) => setAdjustQuantity(Number(val) || 0)}
+                keyboardType="numeric"
+              />
+
+              <TouchableOpacity
+                style={styles.stepperBtn}
+                onPress={() => setAdjustQuantity(adjustQuantity + 10)}
+              >
+                <Ionicons name="add" size={18} color="#0f172a" />
+              </TouchableOpacity>
+
+              <View style={styles.newTotalBox}>
+                <Text style={styles.newTotalLabel}>New Total</Text>
+                <Text style={styles.newTotalVal}>
+                  {adjustType === 'add'
+                    ? (selectedCropForAdjust?.available_quantity || 0) + adjustQuantity
+                    : Math.max(0, (selectedCropForAdjust?.available_quantity || 0) - adjustQuantity)}{' '}
+                  Units
+                </Text>
+              </View>
+            </View>
+
+            {/* Adjustment Reason */}
+            <Text style={styles.adjustFieldLabel}>Adjustment Reason (कारण):</Text>
+            <View style={styles.reasonChoiceWrap}>
+              {[
+                'Fresh APMC Stock Inward',
+                'Supplier Delivery',
+                'Inventory Reconciliation',
+                'Damaged / Spoiled',
+              ].map((reason) => (
+                <TouchableOpacity
+                  key={reason}
+                  style={[styles.reasonPill, adjustReason === reason && styles.reasonPillActive]}
+                  onPress={() => setAdjustReason(reason)}
+                >
+                  <Text style={[styles.reasonPillText, adjustReason === reason && styles.reasonPillTextActive]}>
+                    {reason}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {/* Batch Ref */}
+            <Text style={styles.adjustFieldLabel}>Batch Number / Invoice Ref:</Text>
+            <TextInput
+              style={styles.textInput}
+              value={adjustBatchRef}
+              onChangeText={setAdjustBatchRef}
+              placeholder="e.g. INV-2024-NOV-4019"
+              placeholderTextColor="#94a3b8"
+            />
+
+            {/* Negative Stock Prevention Warning */}
+            <View style={styles.negativeStockNotice}>
+              <Ionicons name="shield-outline" size={16} color="#d97706" style={{ marginRight: 6 }} />
+              <Text style={styles.negativeStockNoticeText}>
+                Negative Stock Prevention Rule: System strictly prevents negative stock. Outward quantity cannot exceed current available stock.
+              </Text>
+            </View>
+
+            {/* Modal Actions */}
+            <View style={styles.modalActionRow}>
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setIsAdjustModalVisible(false)}
+                disabled={isSubmittingAdjust}
+              >
+                <Text style={styles.modalCancelBtnText}>Cancel</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.modalConfirmBtn}
+                onPress={handleConfirmStockAdjustment}
+                disabled={isSubmittingAdjust}
+              >
+                {isSubmittingAdjust ? (
+                  <ActivityIndicator size="small" color="#ffffff" />
+                ) : (
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <Ionicons name="checkmark-done" size={16} color="#ffffff" style={{ marginRight: 6 }} />
+                    <Text style={styles.modalConfirmBtnText}>Confirm Stock Update / साठा अद्यतन करा</Text>
+                  </View>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* 5-Tab Bottom Navigation Bar (Matching Screenshots 1, 2, 3, 4, 5) */}
+      <View style={styles.bottomNavContainer}>
+        {/* Tab 1: Dashboard */}
+        <TouchableOpacity
+          style={[styles.navTabItem, activeTab === 'dashboard' && styles.navTabItemActive]}
+          onPress={() => setActiveTab('dashboard')}
+          activeOpacity={0.75}
+        >
+          <Ionicons
+            name={activeTab === 'dashboard' ? 'grid' : 'grid-outline'}
+            size={20}
+            color={activeTab === 'dashboard' ? '#15803d' : '#64748b'}
+          />
+          <Text style={[styles.navTabLabel, activeTab === 'dashboard' && styles.navTabLabelActive]}>
+            Dashboard
+          </Text>
+        </TouchableOpacity>
+
+        {/* Tab 2: Products */}
+        <TouchableOpacity
+          style={[styles.navTabItem, activeTab === 'products' && styles.navTabItemActive]}
+          onPress={() => setActiveTab('products')}
+          activeOpacity={0.75}
+        >
+          <Ionicons
+            name={activeTab === 'products' ? 'cube' : 'cube-outline'}
+            size={20}
+            color={activeTab === 'products' ? '#15803d' : '#64748b'}
+          />
+          <Text style={[styles.navTabLabel, activeTab === 'products' && styles.navTabLabelActive]}>
+            Products
+          </Text>
+        </TouchableOpacity>
+
+        {/* Tab 3: Approval */}
+        <TouchableOpacity
+          style={[styles.navTabItem, activeTab === 'approval' && styles.navTabItemActive]}
+          onPress={() => setActiveTab('approval')}
+          activeOpacity={0.75}
+        >
+          <Ionicons
+            name={activeTab === 'approval' ? 'shield-checkmark' : 'shield-checkmark-outline'}
+            size={20}
+            color={activeTab === 'approval' ? '#15803d' : '#64748b'}
+          />
+          <Text style={[styles.navTabLabel, activeTab === 'approval' && styles.navTabLabelActive]}>
+            Approval
+          </Text>
+        </TouchableOpacity>
+
+        {/* Tab 4: Orders */}
+        <TouchableOpacity
+          style={[styles.navTabItem, activeTab === 'orders' && styles.navTabItemActive]}
+          onPress={() => setActiveTab('orders')}
+          activeOpacity={0.75}
+        >
+          <View>
+            <Ionicons
+              name={activeTab === 'orders' ? 'receipt' : 'receipt-outline'}
+              size={20}
+              color={activeTab === 'orders' ? '#15803d' : '#64748b'}
+            />
+            {pendingOrders.length > 0 && (
+              <View style={styles.navOrderBadge}>
+                <Text style={styles.navOrderBadgeText}>{pendingOrders.length}</Text>
+              </View>
+            )}
+          </View>
+          <Text style={[styles.navTabLabel, activeTab === 'orders' && styles.navTabLabelActive]}>
+            Orders
+          </Text>
+        </TouchableOpacity>
+
+        {/* Tab 5: Inventory */}
+        <TouchableOpacity
+          style={[styles.navTabItem, activeTab === 'inventory' && styles.navTabItemActive]}
+          onPress={() => setActiveTab('inventory')}
+          activeOpacity={0.75}
+        >
+          <Ionicons
+            name={activeTab === 'inventory' ? 'file-tray-full' : 'file-tray-full-outline'}
+            size={20}
+            color={activeTab === 'inventory' ? '#15803d' : '#64748b'}
+          />
+          <Text style={[styles.navTabLabel, activeTab === 'inventory' && styles.navTabLabelActive]}>
+            Inventory
+          </Text>
+        </TouchableOpacity>
+
+        {/* Tab 6: Shop Profile */}
+        <TouchableOpacity
+          style={[styles.navTabItem, activeTab === 'profile' && styles.navTabItemActive]}
+          onPress={() => setActiveTab('profile')}
+          activeOpacity={0.75}
+        >
+          <Ionicons
+            name={activeTab === 'profile' ? 'person' : 'person-outline'}
+            size={20}
+            color={activeTab === 'profile' ? '#15803d' : '#64748b'}
+          />
+          <Text style={[styles.navTabLabel, activeTab === 'profile' && styles.navTabLabelActive]}>
+            Shop Profile
+          </Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 };
 
+// =========================================================================
+// STYLESHEET (High-Fidelity Matching Screenshots 1, 2, 3, 4, 5)
+// =========================================================================
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#f6f9f6',
   },
+  scrollContent: {
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 20,
+  },
+
+  // Header Bar
   headerBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 48,
-    paddingBottom: 12,
+    paddingHorizontal: 14,
+    paddingTop: 44,
+    paddingBottom: 10,
     backgroundColor: '#ffffff',
     borderBottomWidth: 1,
     borderBottomColor: '#e2e8f0',
@@ -402,32 +3013,33 @@ const styles = StyleSheet.create({
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flex: 1,
   },
   logoBadge: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: '#0284c7',
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    backgroundColor: '#15803d',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
+    marginRight: 8,
   },
   brandName: {
-    fontSize: 17,
+    fontSize: 16.5,
     fontWeight: '900',
     color: '#0f172a',
     marginRight: 6,
   },
-  modeBadge: {
-    backgroundColor: '#e0f2fe',
-    paddingHorizontal: 7,
+  sellerHubBadge: {
+    backgroundColor: '#fef3c7',
+    paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: 6,
+    borderRadius: 4,
   },
-  modeBadgeText: {
+  sellerHubBadgeText: {
     fontSize: 10.5,
     fontWeight: '800',
-    color: '#0284c7',
+    color: '#b45309',
   },
   brandTagline: {
     fontSize: 11,
@@ -438,351 +3050,1999 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  langPill: {
-    backgroundColor: '#f1f5f9',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 14,
-    marginRight: 8,
-  },
-  langPillText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#334155',
-  },
-  iconCircleBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#fef2f2',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 24,
-  },
-  businessCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
-    marginBottom: 16,
-  },
-  businessHeaderRow: {
+  shopOpenPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
-  },
-  storeAvatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 14,
-    backgroundColor: '#f0f9ff',
-    borderWidth: 1,
-    borderColor: '#bae6fd',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  businessNameText: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#0f172a',
-  },
-  ownerNameText: {
-    fontSize: 13,
-    color: '#475569',
-    fontWeight: '500',
-    marginTop: 2,
-  },
-  locationPillRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 3,
-  },
-  locationText: {
-    fontSize: 12,
-    color: '#059669',
-    fontWeight: '600',
-    marginLeft: 3,
-  },
-  badgeRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#f1f5f9',
-  },
-  licenseBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f0f9ff',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#e0f2fe',
-  },
-  licenseBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#0369a1',
-  },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  statusBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  contactDetailsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#f8fafc',
-  },
-  contactItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    marginRight: 6,
-  },
-  contactItemText: {
-    fontSize: 11.5,
-    color: '#64748b',
-    marginLeft: 5,
-  },
-  metricsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-    marginBottom: 16,
-  },
-  metricCard: {
-    width: '48%',
-    backgroundColor: '#ffffff',
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-  },
-  metricIconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-  },
-  metricValue: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: '#0f172a',
-  },
-  metricLabel: {
-    fontSize: 11.5,
-    color: '#64748b',
-    fontWeight: '600',
-    marginTop: 2,
-  },
-  tabContainer: {
-    flexDirection: 'row',
-    backgroundColor: '#e2e8f0',
-    borderRadius: 12,
-    padding: 4,
-    marginBottom: 16,
-  },
-  tabButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 10,
-    borderRadius: 9,
-  },
-  tabButtonActive: {
-    backgroundColor: '#0284c7',
-  },
-  tabButtonText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#64748b',
-  },
-  tabButtonTextActive: {
-    color: '#ffffff',
-  },
-  sectionWrap: {
-    marginBottom: 16,
-  },
-  sectionTitleRow: {
-    marginBottom: 12,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#0f172a',
-  },
-  sectionSubtitle: {
-    fontSize: 12,
-    color: '#64748b',
-    marginTop: 2,
-  },
-  emptyCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 14,
-    padding: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    borderStyle: 'dashed',
-  },
-  emptyTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#475569',
-    marginTop: 10,
-  },
-  emptySubtitle: {
-    fontSize: 12,
-    color: '#94a3b8',
-    textAlign: 'center',
-    marginTop: 4,
-  },
-  cropItemCard: {
-    flexDirection: 'row',
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    marginBottom: 10,
-    alignItems: 'center',
-  },
-  cropThumb: {
-    width: 60,
-    height: 60,
-    borderRadius: 10,
-    backgroundColor: '#f1f5f9',
-  },
-  cropItemDetails: {
-    flex: 1,
-    marginLeft: 12,
-  },
-  cropTitleRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  cropNameText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#0f172a',
-  },
-  cropCatBadge: {
-    backgroundColor: '#f1f5f9',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  cropCatText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#64748b',
-  },
-  cropVarietyText: {
-    fontSize: 12,
-    color: '#64748b',
-    marginTop: 2,
-  },
-  cropPriceRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  cropPriceText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#059669',
-  },
-  cropStockText: {
-    fontSize: 11,
-    color: '#475569',
-    fontWeight: '600',
-  },
-  orderCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    marginBottom: 10,
-  },
-  orderHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  orderNumText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#0f172a',
-  },
-  orderDateText: {
-    fontSize: 11,
-    color: '#94a3b8',
-    marginTop: 1,
-  },
-  orderStatusBadge: {
     backgroundColor: '#dcfce7',
     paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    paddingVertical: 4,
+    borderRadius: 12,
+    marginRight: 6,
   },
-  orderStatusText: {
+  onlineDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: '#15803d',
+    marginRight: 5,
+  },
+  shopOpenPillText: {
     fontSize: 11,
     fontWeight: '700',
     color: '#15803d',
   },
-  orderDivider: {
-    height: 1,
+  langPill: {
     backgroundColor: '#f1f5f9',
-    marginVertical: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 8,
+    marginRight: 6,
   },
-  orderBodyRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  orderCropText: {
-    fontSize: 13,
+  langPillText: {
+    fontSize: 11.5,
     fontWeight: '700',
     color: '#334155',
   },
-  orderQtyText: {
+  logoutIconBtn: {
+    padding: 6,
+  },
+
+  // Demo Switcher Card (Screenshot 1)
+  demoSwitcherCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  demoSwitcherHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  demoSwitcherTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  demoSwitcherSub: {
+    fontSize: 10.5,
+    color: '#64748b',
+    fontWeight: '600',
+  },
+  demoSwitcherGrid: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  demoSwitchBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+    marginHorizontal: 2,
+    borderRadius: 8,
+    backgroundColor: '#f1f5f9',
+    alignItems: 'center',
+  },
+  demoSwitchBtnActive: {
+    backgroundColor: '#dcfce7',
+    borderWidth: 1.5,
+    borderColor: '#15803d',
+  },
+  demoSwitchText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  demoSwitchTextActive: {
+    color: '#15803d',
+    fontWeight: '900',
+  },
+  demoSwitchSub: {
+    fontSize: 9.5,
+    color: '#94a3b8',
+    marginTop: 2,
+  },
+  demoSwitchSubActive: {
+    color: '#15803d',
+    fontWeight: '700',
+  },
+
+  // Base Card
+  cardContainer: {
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  cardHeaderTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  badgePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+  },
+  badgePending: {
+    backgroundColor: '#fef3c7',
+  },
+  badgeApproved: {
+    backgroundColor: '#dcfce7',
+  },
+  badgeRejected: {
+    backgroundColor: '#fee2e2',
+  },
+  badgePillText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  shopIdentityName: {
+    fontSize: 17,
+    fontWeight: '900',
+    color: '#0f172a',
+  },
+  shopIdentityNameMr: {
+    fontSize: 13,
+    color: '#15803d',
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  identityDetailsList: {
+    marginTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+    paddingTop: 10,
+  },
+  identityDetailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginVertical: 4,
+  },
+  identityDetailLabel: {
+    fontSize: 12,
+    color: '#64748b',
+  },
+  identityDetailValue: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+
+  // Verification Alert Banner (Screenshot 1)
+  statusNoticeBanner: {
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 12,
+    borderWidth: 1,
+  },
+  noticePending: {
+    backgroundColor: '#fffbeb',
+    borderColor: '#fde68a',
+  },
+  noticeApproved: {
+    backgroundColor: '#f0fdf4',
+    borderColor: '#bbf7d0',
+  },
+  noticeRejected: {
+    backgroundColor: '#fef2f2',
+    borderColor: '#fecaca',
+  },
+  statusNoticeHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  noticeIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statusNoticeTitle: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: '#92400e',
+  },
+  statusNoticeTitleMr: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#b45309',
+    marginTop: 2,
+  },
+  statusNoticeDesc: {
+    fontSize: 12,
+    color: '#475569',
+    lineHeight: 18,
+    marginTop: 8,
+  },
+  lockNoticeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    padding: 8,
+    borderRadius: 8,
+    marginTop: 10,
+  },
+  lockNoticeText: {
+    fontSize: 11,
+    color: '#b45309',
+    fontWeight: '600',
+    flex: 1,
+  },
+
+  // Application Details Form Box (Screenshot 1)
+  dealerTierBadge: {
+    backgroundColor: '#dcfce7',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  dealerTierBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#15803d',
+  },
+  appFieldBox: {
+    backgroundColor: '#f8fafc',
+    borderRadius: 8,
+    padding: 10,
+    marginVertical: 4,
+  },
+  appFieldLabel: {
+    fontSize: 10.5,
+    color: '#64748b',
+    fontWeight: '600',
+    marginBottom: 2,
+  },
+  appFieldValueBold: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  appFieldValueSub: {
     fontSize: 11.5,
+    color: '#475569',
+    marginTop: 2,
+  },
+  appFieldValueText: {
+    fontSize: 12,
+    color: '#0f172a',
+    lineHeight: 16,
+  },
+  dbtBadge: {
+    backgroundColor: '#ccfbf1',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  dbtBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#0f766e',
+  },
+
+  // Document Checklist (Screenshot 1)
+  docItemBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+    borderRadius: 10,
+    padding: 10,
+    marginVertical: 4,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  docTitle: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+  docSub: {
+    fontSize: 11,
     color: '#64748b',
     marginTop: 2,
   },
-  orderAmountText: {
-    fontSize: 15,
+  docVerifiedPill: {
+    backgroundColor: '#dcfce7',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  docVerifiedText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#15803d',
+  },
+  docReviewPill: {
+    backgroundColor: '#fef3c7',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  docReviewText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#b45309',
+  },
+
+  // Action Buttons
+  primaryActionBtn: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#15803d',
+    paddingVertical: 13,
+    borderRadius: 10,
+    marginVertical: 6,
+  },
+  primaryActionBtnText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  twoBtnRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginVertical: 6,
+  },
+  secondaryActionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderWidth: 1.5,
+    borderColor: '#15803d',
+    paddingVertical: 10,
+    borderRadius: 10,
+    marginHorizontal: 4,
+  },
+  secondaryActionBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#15803d',
+  },
+  bottomLockCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f1f5f9',
+    borderRadius: 10,
+    padding: 10,
+    marginTop: 6,
+  },
+  bottomLockText: {
+    fontSize: 10.5,
+    color: '#64748b',
+    lineHeight: 15,
+    flex: 1,
+  },
+
+  // Notice Strip (Screenshot 2)
+  pendingBannerStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fef3c7',
+    padding: 10,
+    borderRadius: 10,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#fde68a',
+  },
+  pendingBannerText: {
+    fontSize: 11.5,
+    color: '#b45309',
+    fontWeight: '700',
+    flex: 1,
+  },
+  demoNoticeStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ecfdf5',
+    padding: 10,
+    borderRadius: 10,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#a7f3d0',
+  },
+  demoNoticeStripText: {
+    fontSize: 11,
+    color: '#065f46',
+    fontWeight: '600',
+    flex: 1,
+    lineHeight: 15,
+  },
+
+  // Business Summary (Screenshot 2)
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginVertical: 10,
+  },
+  sectionHeading: {
+    fontSize: 12.5,
     fontWeight: '900',
     color: '#0f172a',
+    letterSpacing: 0.5,
+  },
+  sectionDate: {
+    fontSize: 11,
+    color: '#64748b',
+    fontWeight: '600',
+  },
+  todaySalesCard: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 16,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  todaySalesLabel: {
+    fontSize: 12,
+    color: '#64748b',
+    fontWeight: '600',
+  },
+  todaySalesAmount: {
+    fontSize: 26,
+    fontWeight: '900',
+    color: '#0f172a',
+    marginRight: 8,
+  },
+  growthBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#dcfce7',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  growthBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#15803d',
+  },
+  todaySalesComparison: {
+    fontSize: 10.5,
+    color: '#64748b',
+    marginTop: 4,
+  },
+  cashIconWrap: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: '#f0fdf4',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  // 4-Stat Grid (Screenshot 2)
+  statGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  statGridItem: {
+    width: '48.5%',
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  statLabel: {
+    fontSize: 11,
+    color: '#64748b',
+    fontWeight: '600',
+  },
+  statValueBold: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: '#0f172a',
+    marginRight: 4,
+  },
+  statUnitSub: {
+    fontSize: 11,
+    color: '#64748b',
+    fontWeight: '600',
+  },
+  newBadgeSmall: {
+    backgroundColor: '#fed7aa',
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 4,
+    marginLeft: 6,
+  },
+  newBadgeSmallText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#c2410c',
+  },
+
+  // 4 Action Buttons Grid (Screenshot 2)
+  actionBtnGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  actionGreenBtn: {
+    width: '48.5%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#15803d',
+    borderRadius: 12,
+    padding: 10,
+    marginBottom: 8,
+  },
+  actionBtnIconCircle: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionGreenBtnTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  actionGreenBtnSub: {
+    fontSize: 9.5,
+    color: 'rgba(255,255,255,0.85)',
+  },
+  actionWhiteBtn: {
+    width: '48.5%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    padding: 10,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  actionWhiteBtnTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  actionWhiteBtnSub: {
+    fontSize: 9.5,
+    color: '#64748b',
+  },
+  countBadgeMini: {
+    backgroundColor: '#dc2626',
+    borderRadius: 8,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    marginLeft: 4,
+  },
+  countBadgeMiniText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+
+  // Critical Stock Alerts (Screenshot 2)
+  criticalStockCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  criticalStockHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  criticalStockTitle: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: '#b91c1c',
+  },
+  criticalStockBadge: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#dc2626',
+  },
+  criticalStockNoticeBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fef2f2',
+    padding: 8,
+    borderRadius: 8,
+    marginBottom: 10,
+  },
+  criticalStockNoticeText: {
+    fontSize: 11,
+    color: '#b91c1c',
+    fontWeight: '700',
+    flex: 1,
+  },
+  alertItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+  alertItemIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    backgroundColor: '#f0fdf4',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  alertItemName: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  alertItemQty: {
+    fontSize: 11,
+    color: '#64748b',
+    marginTop: 2,
+  },
+  quickRestockBtn: {
+    backgroundColor: '#15803d',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  quickRestockBtnText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  updateStockBtnOutline: {
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: '#ffffff',
+  },
+  updateStockBtnOutlineText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  markAvailableBtn: {
+    backgroundColor: '#b91c1c',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  markAvailableBtnText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+
+  // Recent Orders Cards (Screenshot 2)
+  viewAllText: {
+    fontSize: 11.5,
+    color: '#15803d',
+    fontWeight: '800',
+  },
+  recentOrderCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  recentOrderTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  orderNumberText: {
+    fontSize: 12.5,
+    fontWeight: '900',
+    color: '#0f172a',
+  },
+  orderTimeText: {
+    fontSize: 11,
+    color: '#64748b',
+    marginLeft: 6,
+  },
+  orderPillBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+  },
+  orderPillNew: {
+    backgroundColor: '#ffedd5',
+  },
+  orderPillProgress: {
+    backgroundColor: '#fef3c7',
+  },
+  orderPillDispatched: {
+    backgroundColor: '#e0f2fe',
+  },
+  orderPillBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+  },
+  farmerPriceRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginTop: 4,
+  },
+  farmerName: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  farmerLocation: {
+    fontSize: 11,
+    color: '#64748b',
+  },
+  orderTotalLabel: {
+    fontSize: 10,
+    color: '#64748b',
+    textAlign: 'right',
+  },
+  orderTotalAmount: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#0f172a',
+  },
+  orderItemsSnippet: {
+    fontSize: 11.5,
+    color: '#334155',
+    backgroundColor: '#f8fafc',
+    padding: 7,
+    borderRadius: 6,
+    marginTop: 8,
+  },
+  orderActionRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 10,
+  },
+  rejectOrderBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#fca5a5',
+    backgroundColor: '#ffffff',
+    paddingVertical: 9,
+    borderRadius: 8,
+    marginRight: 6,
+  },
+  rejectOrderBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#dc2626',
+  },
+  acceptOrderBtn: {
+    flex: 1.5,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#15803d',
+    paddingVertical: 9,
+    borderRadius: 8,
+    marginLeft: 6,
+  },
+  acceptOrderBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  dispatchOrderBtn: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#166534',
+    paddingVertical: 10,
+    borderRadius: 8,
+    marginTop: 10,
+  },
+  dispatchOrderBtnText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  trackDeliveryBtn: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#dcfce7',
+    paddingVertical: 9,
+    borderRadius: 8,
+    marginTop: 10,
+  },
+  trackDeliveryBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#15803d',
+  },
+
+  // Top Selling Agri Inputs (Screenshot 2 bottom)
+  topSellerCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  topSellerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+  rankBadge: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#dcfce7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rankBadgeText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: '#15803d',
+  },
+  topSellerName: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  topSellerUnits: {
+    fontSize: 11,
+    color: '#64748b',
+    marginTop: 1,
+  },
+  topSellerRevenue: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: '#0f172a',
+  },
+  topSellerTag: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#15803d',
+  },
+
+  // Add Product Form Styles (Screenshot 3)
+  addProductHeaderBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  circleBackBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  addProductHeaderTitle: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#0f172a',
+    marginRight: 6,
+  },
+  addProductHeaderSub: {
+    fontSize: 11,
+    color: '#64748b',
+  },
+  shopIdentifierBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f1f5f9',
+    padding: 8,
+    borderRadius: 8,
+    marginBottom: 10,
+  },
+  shopIdentifierBannerText: {
+    fontSize: 11,
+    color: '#334155',
+    fontWeight: '600',
+    flex: 1,
+  },
+  complianceCard: {
+    backgroundColor: '#fffbeb',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#fde68a',
+  },
+  complianceCardTitle: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#92400e',
+  },
+  apmcReviewBadge: {
+    backgroundColor: '#fef3c7',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  apmcReviewBadgeText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#b45309',
+  },
+  complianceCardDesc: {
+    fontSize: 11,
+    color: '#475569',
+    lineHeight: 15,
+    marginVertical: 6,
+  },
+  lifecycleBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  lifecycleLabel: {
+    fontSize: 10,
+    color: '#64748b',
+    marginRight: 4,
+  },
+  lifecyclePill: {
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    marginHorizontal: 3,
+  },
+  lifecyclePillText: {
+    fontSize: 9.5,
+    color: '#64748b',
+    fontWeight: '600',
+  },
+  formSectionCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  formSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  stepNumCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#dcfce7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 8,
+  },
+  stepNumText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: '#15803d',
+  },
+  formSectionTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#0f172a',
+    flex: 1,
+  },
+  formSectionTitleMr: {
+    fontSize: 10.5,
+    color: '#64748b',
+  },
+  photoCountText: {
+    fontSize: 11,
+    color: '#64748b',
+  },
+  formSectionSubtitle: {
+    fontSize: 11,
+    color: '#64748b',
+    marginBottom: 10,
+    lineHeight: 15,
+  },
+  photoUploadRow: {
+    flexDirection: 'row',
+    marginTop: 6,
+  },
+  photoThumbWrap: {
+    width: 90,
+    height: 90,
+    borderRadius: 8,
+    marginRight: 10,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  photoThumb: {
+    width: '100%',
+    height: '100%',
+  },
+  photoCaptionPill: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    paddingVertical: 2,
+    alignItems: 'center',
+  },
+  photoCaptionText: {
+    fontSize: 8.5,
+    color: '#ffffff',
+    fontWeight: '600',
+  },
+  removePhotoBtn: {
+    position: 'absolute',
+    top: 3,
+    right: 3,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addMorePhotoBox: {
+    width: 90,
+    height: 90,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: '#bbf7d0',
+    borderStyle: 'dashed',
+    backgroundColor: '#f0fdf4',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 4,
+  },
+  addMorePhotoText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#15803d',
+    marginTop: 2,
+  },
+  inputLabel: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#334155',
+    marginTop: 10,
+    marginBottom: 4,
+  },
+  textInput: {
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontSize: 12.5,
+    color: '#0f172a',
+    backgroundColor: '#ffffff',
+  },
+  categoryPillsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginVertical: 4,
+  },
+  categoryPillChoice: {
+    backgroundColor: '#f1f5f9',
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 6,
+    marginRight: 6,
+    marginBottom: 6,
+  },
+  categoryPillChoiceActive: {
+    backgroundColor: '#dcfce7',
+    borderWidth: 1,
+    borderColor: '#15803d',
+  },
+  categoryPillChoiceText: {
+    fontSize: 11,
+    color: '#475569',
+    fontWeight: '600',
+  },
+  categoryPillChoiceTextActive: {
+    color: '#15803d',
+    fontWeight: '800',
+  },
+  inputTwoCol: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  unitSelectorRow: {
+    flexDirection: 'row',
+    height: 40,
+    alignItems: 'center',
+  },
+  unitPill: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: 'center',
+    backgroundColor: '#f1f5f9',
+    borderRadius: 6,
+    marginHorizontal: 2,
+  },
+  unitPillActive: {
+    backgroundColor: '#15803d',
+  },
+  unitPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  unitPillTextActive: {
+    color: '#ffffff',
+  },
+  savingsBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#dcfce7',
+    padding: 8,
+    borderRadius: 8,
+    marginTop: 8,
+  },
+  savingsBannerText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#15803d',
+  },
+  wholesaleTierRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  targetCropChipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginTop: 4,
+  },
+  targetCropChip: {
+    backgroundColor: '#dcfce7',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    marginRight: 6,
+    marginBottom: 6,
+  },
+  targetCropChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#15803d',
+  },
+  submitRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginVertical: 12,
+  },
+  draftBtn: {
+    flex: 1,
+    paddingVertical: 13,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    marginRight: 6,
+  },
+  draftBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  submitApprovalBtn: {
+    flex: 1.5,
+    paddingVertical: 13,
+    borderRadius: 10,
+    backgroundColor: '#15803d',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 6,
+  },
+  submitApprovalBtnText: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+
+  // My Products Screen Styles (Screenshot 4)
+  myProductsHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginVertical: 8,
+  },
+  myProductsTitle: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#0f172a',
+  },
+  myProductsTitleMr: {
+    fontSize: 11,
+    color: '#64748b',
+    marginTop: 1,
+  },
+  topAddProductBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#15803d',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 8,
+  },
+  topAddProductBtnText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  searchBarBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  searchBarInput: {
+    flex: 1,
+    fontSize: 12,
+    color: '#0f172a',
+  },
+  pillsScroll: {
+    flexDirection: 'row',
+    marginBottom: 10,
+  },
+  pillBtn: {
+    backgroundColor: '#f1f5f9',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 14,
+    marginRight: 6,
+  },
+  pillBtnActive: {
+    backgroundColor: '#15803d',
+  },
+  pillBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  pillBtnTextActive: {
+    color: '#ffffff',
+  },
+  scopeNoticeBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f0fdf4',
+    padding: 8,
+    borderRadius: 8,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+  },
+  scopeNoticeText: {
+    fontSize: 10.5,
+    color: '#166534',
+    flex: 1,
+    lineHeight: 14,
+  },
+  productCatalogCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  catalogThumb: {
+    width: 65,
+    height: 65,
+    borderRadius: 8,
+  },
+  catalogStatusBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  badgeLive: {
+    backgroundColor: '#dcfce7',
+  },
+  badgeOutOfStock: {
+    backgroundColor: '#fee2e2',
+  },
+  badgeReview: {
+    backgroundColor: '#fef3c7',
+  },
+  catalogStatusBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+  },
+  catalogName: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0f172a',
+    marginTop: 3,
+  },
+  catalogCategory: {
+    fontSize: 10.5,
+    color: '#64748b',
+    marginTop: 1,
+  },
+  skuPackStrip: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    backgroundColor: '#f8fafc',
+    padding: 6,
+    borderRadius: 6,
+    marginVertical: 8,
+  },
+  skuPackText: {
+    fontSize: 10,
+    color: '#64748b',
+    fontWeight: '600',
+  },
+  catalogPriceStockRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  catalogPrice: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#0f172a',
+    marginRight: 6,
+  },
+  catalogMrp: {
+    fontSize: 11,
+    color: '#94a3b8',
+    textDecorationLine: 'line-through',
+  },
+  catalogStockText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  catalogBtnRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+    paddingTop: 8,
+  },
+  catalogUpdateStockBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f0fdf4',
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 6,
+  },
+  catalogUpdateStockBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#15803d',
+  },
+  catalogEditBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+  },
+  catalogEditBtnText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  catalogViewBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+  },
+  catalogViewBtnText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  emptyProductsBox: {
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 24,
+    alignItems: 'center',
+    marginVertical: 12,
+  },
+  emptyProductsTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0f172a',
+    marginTop: 10,
+  },
+  emptyProductsSub: {
+    fontSize: 11.5,
+    color: '#64748b',
+    textAlign: 'center',
+    marginTop: 4,
+    lineHeight: 16,
+  },
+  resetFilterBtn: {
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+    marginRight: 6,
+  },
+  resetFilterBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  addFromEmptyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#15803d',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+    marginLeft: 6,
+  },
+  addFromEmptyBtnText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+
+  // Inventory Screen Styles (Screenshot 5)
+  inventoryValueCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  invValueLabel: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#64748b',
+    letterSpacing: 0.5,
+  },
+  invValueAmount: {
+    fontSize: 24,
+    fontWeight: '900',
+    color: '#0f172a',
+    marginTop: 2,
+  },
+  activeSkuBadge: {
+    alignItems: 'flex-end',
+  },
+  activeSkuBadgeText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#0f172a',
+    backgroundColor: '#f1f5f9',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  realtimeSyncText: {
+    fontSize: 9.5,
+    color: '#15803d',
+    fontWeight: '700',
+    marginTop: 3,
+  },
+  invStatRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+    paddingTop: 10,
+  },
+  invStatPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#dcfce7',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  invStatPillText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#15803d',
+  },
+  invAlertCardBox: {
+    backgroundColor: '#fffbeb',
+    borderRadius: 10,
+    padding: 10,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#fde68a',
+  },
+  invAlertItemName: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  thresholdTriggeredBadge: {
+    backgroundColor: '#fef3c7',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  thresholdTriggeredText: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    color: '#b45309',
+  },
+  invAlertQtyLine: {
+    fontSize: 11,
+    color: '#475569',
+    marginTop: 3,
+  },
+  quickAdd50Btn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#15803d',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 6,
+    marginRight: 6,
+  },
+  quickAdd50BtnText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  adjustBtnSmall: {
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 6,
+    backgroundColor: '#ffffff',
+  },
+  adjustBtnSmallText: {
+    fontSize: 11,
+    color: '#475569',
+    fontWeight: '600',
+  },
+  restockNowBtn: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#b91c1c',
+    paddingVertical: 7,
+    borderRadius: 6,
+    marginTop: 8,
+  },
+  restockNowBtnText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  invFilterPill: {
+    backgroundColor: '#f1f5f9',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+    marginRight: 6,
+  },
+  invFilterPillActive: {
+    backgroundColor: '#15803d',
+  },
+  invFilterPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  invFilterPillTextActive: {
+    color: '#ffffff',
+  },
+  sortToggleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f1f5f9',
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  sortToggleText: {
+    fontSize: 10.5,
+    color: '#475569',
+    fontWeight: '700',
+  },
+  inventoryItemCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  inventoryThumb: {
+    width: 60,
+    height: 60,
+    borderRadius: 8,
+  },
+  inventoryCropName: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0f172a',
+    flex: 1,
+  },
+  invStatusPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  invStatusPillText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+  },
+  inventoryBrand: {
+    fontSize: 11,
+    color: '#64748b',
+    marginTop: 1,
+  },
+  inventorySku: {
+    fontSize: 10,
+    color: '#94a3b8',
+  },
+  stockThresholdRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 6,
+  },
+  stockBalanceLabel: {
+    fontSize: 9.5,
+    color: '#64748b',
+  },
+  stockBalanceValue: {
+    fontSize: 12.5,
+    fontWeight: '900',
+  },
+  stockThresholdValue: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  invItemBottomRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+    paddingTop: 8,
+    marginTop: 8,
+  },
+  updateStockActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#15803d',
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: 6,
+  },
+  updateStockActionBtnText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  stockMovementCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  stockMovementRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+  movementIconWrap: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  movementItemName: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  movementNote: {
+    fontSize: 10.5,
+    color: '#64748b',
+  },
+  movementTime: {
+    fontSize: 9.5,
+    color: '#94a3b8',
+  },
+  movementQtyText: {
+    fontSize: 13,
+    fontWeight: '900',
+  },
+  movementTypeText: {
+    fontSize: 9.5,
+    color: '#64748b',
+  },
+
+  // Stock Adjustment Modal Dialog (Screenshot 5)
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  modalContentCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 16,
+    maxHeight: '90%',
+  },
+  modalHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  modalHeaderTitle: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: '#15803d',
+  },
+  livePreviewBadge: {
+    backgroundColor: '#dcfce7',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  livePreviewBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#15803d',
+  },
+  adjustProductName: {
+    fontSize: 14.5,
+    fontWeight: '900',
+    color: '#0f172a',
+    marginTop: 4,
+  },
+  adjustCurrentBalance: {
+    fontSize: 12,
+    color: '#64748b',
+    marginTop: 2,
+    marginBottom: 10,
+  },
+  adjustTypeSwitcher: {
+    flexDirection: 'row',
+    marginVertical: 8,
+  },
+  adjustTypeBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 9,
+    borderRadius: 8,
+    backgroundColor: '#f1f5f9',
+    marginHorizontal: 3,
+  },
+  adjustTypeBtnActiveAdd: {
+    backgroundColor: '#15803d',
+  },
+  adjustTypeBtnActiveReduce: {
+    backgroundColor: '#dc2626',
+  },
+  adjustTypeBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  adjustTypeBtnTextActive: {
+    color: '#ffffff',
+  },
+  adjustFieldLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#334155',
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  quantityStepperRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  stepperBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    backgroundColor: '#f1f5f9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+  },
+  stepperInput: {
+    width: 60,
+    height: 36,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 8,
+    textAlign: 'center',
+    marginHorizontal: 6,
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  newTotalBox: {
+    flex: 1,
+    backgroundColor: '#dcfce7',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    marginLeft: 10,
+    alignItems: 'center',
+  },
+  newTotalLabel: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: '#15803d',
+  },
+  newTotalVal: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: '#15803d',
+  },
+  reasonChoiceWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginVertical: 4,
+  },
+  reasonPill: {
+    backgroundColor: '#f1f5f9',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    marginRight: 6,
+    marginBottom: 6,
+  },
+  reasonPillActive: {
+    backgroundColor: '#dcfce7',
+    borderWidth: 1,
+    borderColor: '#15803d',
+  },
+  reasonPillText: {
+    fontSize: 10.5,
+    color: '#475569',
+    fontWeight: '600',
+  },
+  reasonPillTextActive: {
+    color: '#15803d',
+    fontWeight: '800',
+  },
+  negativeStockNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fffbeb',
+    padding: 8,
+    borderRadius: 8,
+    marginVertical: 8,
+  },
+  negativeStockNoticeText: {
+    fontSize: 10,
+    color: '#b45309',
+    lineHeight: 14,
+    flex: 1,
+  },
+  modalActionRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 8,
+  },
+  modalCancelBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 8,
+    marginRight: 6,
+  },
+  modalCancelBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  modalConfirmBtn: {
+    flex: 2,
+    backgroundColor: '#15803d',
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+    marginLeft: 6,
+  },
+  modalConfirmBtnText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+
+  // Orders Tab & Profile Tab Styles
+  ordersHeader: {
+    marginVertical: 8,
+  },
+  ordersHeaderTitle: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#0f172a',
+  },
+  ordersHeaderSub: {
+    fontSize: 11,
+    color: '#64748b',
+    marginTop: 1,
+  },
+  orderItemDetailBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f0fdf4',
+    padding: 8,
+    borderRadius: 6,
+    marginTop: 8,
+  },
+  orderItemDetailText: {
+    fontSize: 12,
+    color: '#15803d',
+    fontWeight: '700',
+    flex: 1,
   },
   orderAddressRow: {
     flexDirection: 'row',
@@ -792,61 +5052,154 @@ const styles = StyleSheet.create({
   orderAddressText: {
     fontSize: 11,
     color: '#64748b',
+    flex: 1,
   },
-  supportCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f0f9ff',
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#bae6fd',
-    marginBottom: 14,
-  },
-  supportIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: '#e0f2fe',
+  bigAvatarCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#dcfce7',
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: 8,
   },
-  supportTitle: {
-    fontSize: 13.5,
-    fontWeight: '800',
-    color: '#0369a1',
+  bigShopName: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#0f172a',
   },
-  supportSub: {
-    fontSize: 11.5,
-    color: '#0284c7',
-    marginTop: 1,
+  bigOwnerName: {
+    fontSize: 13,
+    color: '#64748b',
+    marginTop: 2,
   },
-  supportCallBtn: {
+  verifiedMerchantBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0284c7',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 8,
+    backgroundColor: '#dcfce7',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    marginTop: 6,
   },
-  supportCallBtnText: {
-    fontSize: 12,
+  verifiedMerchantBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#15803d',
+  },
+  profileDivider: {
+    height: 1,
+    backgroundColor: '#f1f5f9',
+    marginVertical: 12,
+  },
+  profileItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 8,
+  },
+  profileItemLabel: {
+    fontSize: 10.5,
+    color: '#64748b',
+  },
+  profileItemVal: {
+    fontSize: 12.5,
     fontWeight: '700',
-    color: '#ffffff',
+    color: '#0f172a',
+    marginTop: 2,
   },
   switchRoleBtn: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#f0fdf4',
+    alignItems: 'center',
+    backgroundColor: '#ecfdf5',
     borderWidth: 1,
-    borderColor: '#bbf7d0',
-    borderRadius: 12,
+    borderColor: '#a7f3d0',
     paddingVertical: 12,
+    borderRadius: 10,
+    marginBottom: 10,
   },
   switchRoleBtnText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#065f46',
+  },
+  supportCallCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  supportCallCardTitle: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  supportCallCardSub: {
+    fontSize: 10.5,
+    color: '#64748b',
+    marginTop: 2,
+  },
+  logoutBtnFull: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#fee2e2',
+    paddingVertical: 12,
+    borderRadius: 10,
+    marginTop: 6,
+  },
+  logoutBtnFullText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#dc2626',
+  },
+
+  // Bottom Navigation Bar (Screenshots 1, 2, 3, 4, 5)
+  bottomNavContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderTopWidth: 1,
+    borderTopColor: '#e2e8f0',
+    paddingVertical: 6,
+    paddingBottom: 10,
+  },
+  navTabItem: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    flex: 1,
+  },
+  navTabItemActive: {},
+  navTabLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#64748b',
+    marginTop: 3,
+  },
+  navTabLabelActive: {
     color: '#15803d',
+    fontWeight: '900',
+  },
+  navOrderBadge: {
+    position: 'absolute',
+    top: -3,
+    right: -6,
+    backgroundColor: '#dc2626',
+    borderRadius: 8,
+    minWidth: 16,
+    height: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  navOrderBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '900',
+    color: '#ffffff',
   },
 });

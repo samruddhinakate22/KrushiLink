@@ -168,7 +168,7 @@ export const LoginScreenView: React.FC<LoginScreenViewProps> = ({
       const msg = err?.message || '';
       if (msg.includes('Failed to fetch') || msg.includes('Network request failed')) {
         setErrorMessage(
-          'Connecting to KrushiLink server... Server is active at http://192.168.1.8:8000. Please check connection and try again.'
+          'Connecting to KrushiLink server... Server is active at http://192.168.1.6:8000. Please check connection and try again.'
         );
       } else {
         setErrorMessage(

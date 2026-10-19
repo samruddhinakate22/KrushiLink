@@ -4,6 +4,7 @@ from typing import Optional
 from app.database.database import SessionLocal
 from app.models.crop import Crop
 from app.models.nursery import Nursery
+from app.schemas.crop_schema import CropCreateRequest, CropStockUpdateRequest
 
 router = APIRouter(prefix="/api/crops", tags=["Crops & Saplings"])
 
@@ -105,3 +106,126 @@ def get_crop_details(crop_id: int, db: Session = Depends(get_db)):
         "is_certified": crop.is_certified,
         "image_url": crop.image_url
     }
+
+@router.post("")
+def create_crop_product(request: CropCreateRequest, db: Session = Depends(get_db)):
+    """
+    Creates a new agri product or sapling directly in the SQLite database.
+    """
+    new_crop = Crop(
+        crop_name=request.name,
+        name=request.name,
+        name_mr=request.name_mr or request.name,
+        variety=request.variety,
+        category=request.category or "Fertilizers & Micronutrients",
+        price_per_plant=request.price_per_plant,
+        discount_price=request.discount_price or request.price_per_plant,
+        available_quantity=request.available_quantity if request.available_quantity is not None else 100,
+        min_order_qty=request.min_order_qty or 1,
+        root_health_grade=request.root_health_grade or "Grade A+ Certified",
+        age_months=request.age_months or 1,
+        soil_compatibility=request.soil_compatibility or "All Soil Types",
+        season=request.season or "All Season",
+        climate_fit=request.climate_fit or "MahaAgri Tested",
+        description=request.description or "",
+        is_certified=request.is_certified if request.is_certified is not None else True,
+        image_url=request.image_url or "https://images.unsplash.com/photo-1592841200221-a6898f307baa?auto=format&fit=crop&w=600&q=80",
+        nursery_id=request.nursery_id
+    )
+    db.add(new_crop)
+    db.commit()
+    db.refresh(new_crop)
+    if not new_crop.id and new_crop.crop_id:
+        new_crop.id = new_crop.crop_id
+        db.commit()
+    return {
+        "success": True,
+        "message": f"Product '{new_crop.name}' registered successfully!",
+        "crop": {
+            "id": new_crop.id or new_crop.crop_id,
+            "name": new_crop.name,
+
+            "variety": new_crop.variety,
+            "category": new_crop.category,
+            "price_per_plant": new_crop.price_per_plant,
+            "available_quantity": new_crop.available_quantity,
+            "is_certified": new_crop.is_certified,
+            "image_url": new_crop.image_url
+        }
+    }
+
+@router.patch("/{crop_id}/stock")
+def update_crop_stock(crop_id: int, request: CropStockUpdateRequest, db: Session = Depends(get_db)):
+    """
+    Real-time stock adjustment with Negative Stock Prevention.
+    """
+    crop = db.query(Crop).filter((Crop.id == crop_id) | (Crop.crop_id == crop_id)).first()
+    if not crop:
+        raise HTTPException(status_code=404, detail="Product not found")
+
+    current_qty = crop.available_quantity or 0
+
+    if request.adjustment_type == "add":
+        new_qty = current_qty + request.quantity
+    elif request.adjustment_type == "reduce":
+        if current_qty < request.quantity:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Negative Stock Prevention Rule: Cannot reduce by {request.quantity} units. Current stock is only {current_qty} units."
+            )
+        new_qty = current_qty - request.quantity
+    else: # "set"
+        if request.quantity < 0:
+            raise HTTPException(status_code=400, detail="Stock cannot be negative.")
+        new_qty = request.quantity
+
+    crop.available_quantity = new_qty
+    db.commit()
+    db.refresh(crop)
+
+    return {
+        "success": True,
+        "message": f"Stock for {crop.name} updated to {crop.available_quantity} units in real time.",
+        "crop_id": crop.id or crop.crop_id,
+        "available_quantity": crop.available_quantity,
+        "reason": request.reason,
+        "batch_ref": request.batch_ref
+    }
+
+@router.patch("/{crop_id}/toggle-active")
+def toggle_crop_active(crop_id: int, db: Session = Depends(get_db)):
+    """
+    Toggles product active live state in real time.
+    """
+    crop = db.query(Crop).filter((Crop.id == crop_id) | (Crop.crop_id == crop_id)).first()
+    if not crop:
+        raise HTTPException(status_code=404, detail="Product not found")
+
+    crop.is_certified = not bool(crop.is_certified)
+    db.commit()
+    db.refresh(crop)
+
+    return {
+        "success": True,
+        "crop_id": crop.id or crop.crop_id,
+        "is_active": crop.is_certified,
+        "message": f"Product status set to {'Active Live' if crop.is_certified else 'Paused'}"
+    }
+
+@router.delete("/{crop_id}")
+def delete_crop_product(crop_id: int, db: Session = Depends(get_db)):
+    """
+    Deletes product from SQLite database.
+    """
+    crop = db.query(Crop).filter((Crop.id == crop_id) | (Crop.crop_id == crop_id)).first()
+    if not crop:
+        raise HTTPException(status_code=404, detail="Product not found")
+
+    db.delete(crop)
+    db.commit()
+
+    return {
+        "success": True,
+        "message": f"Product #{crop_id} removed from catalog."
+    }
+

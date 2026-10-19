@@ -6,7 +6,9 @@ from app.database.database import Base
 class Crop(Base):
     __tablename__ = "crops"
 
-    id = Column(Integer, primary_key=True, index=True)
+    crop_id = Column(Integer, primary_key=True, index=True)
+    id = Column(Integer, nullable=True)
+    crop_name = Column(String(100), nullable=True)
     nursery_id = Column(String(100), ForeignKey("nurseries.id"), nullable=True)
     name = Column(String(100), nullable=False) # e.g. Pomegranate, Mango, Custard Apple, Guava, Citrus
     name_mr = Column(String(100), nullable=True) # e.g. डाळिंब, आंबा, सीताफळ, पेरू

@@ -18,7 +18,12 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.KisanNurseryMobile"
+      "package": "com.anonymous.KisanNurseryMobile",
+      "config": {
+        "googleMaps": {
+          "apiKey": "AIzaSyAtjzv6i930WbB8v_hhXlvBikQi9kTrpYA"
+        }
+      }
     },
     "web": {
       "output": "static",
