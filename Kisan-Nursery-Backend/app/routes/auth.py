@@ -13,6 +13,7 @@ from app.schemas.auth_schema import (
     VerifyOTPRequest,
     UpdateProfileRequest,
     UploadAvatarBase64Request,
+    UploadImageBase64Request,
     ForgotPasswordRequest,
     VerifyResetOtpRequest,
     ResetPasswordRequest
@@ -28,6 +29,7 @@ from app.services.auth_service import (
     reset_password
 )
 from app.models.user import User
+from app.models.nursery import Nursery
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
@@ -37,6 +39,29 @@ def get_db():
         yield db
     finally:
         db.close()
+
+def format_user_dict(user: User) -> dict:
+    return {
+        "id": user.id,
+        "name": user.name or "",
+        "phone": user.phone or "",
+        "email": user.email or "",
+        "avatar_url": user.avatar_url or "",
+        "role": user.role or "farmer",
+        "language": user.language or "mr",
+        "district": user.district or "Nashik",
+        "state": user.state or "Maharashtra",
+        "village_taluka": user.village_taluka or "",
+        "pincode": user.pincode or "",
+        "farm_size_acres": user.farm_size_acres,
+        "primary_crops": user.primary_crops or "",
+        "business_name": user.business_name or "",
+        "license_no": user.license_no or "",
+        "address": user.address or "",
+        "product_categories": user.product_categories or "",
+        "is_approved": bool(user.is_approved),
+        "is_otp_verified": bool(user.is_otp_verified)
+    }
 
 @router.post("/register")
 def register(request: RegisterRequest, db: Session = Depends(get_db)):
@@ -149,7 +174,7 @@ def update_profile(user_id: int, request: UpdateProfileRequest, db: Session = De
         raise HTTPException(status_code=404, detail="User not found")
     
     if request.name is not None:
-        user.name = request.name
+        user.name = request.name.strip()
     if request.email is not None:
         user.email = request.email.strip().lower()
     if request.phone is not None:
@@ -159,38 +184,42 @@ def update_profile(user_id: int, request: UpdateProfileRequest, db: Session = De
     if request.language is not None:
         user.language = request.language
     if request.district is not None:
-        user.district = request.district
+        user.district = request.district.strip()
     if request.state is not None:
-        user.state = request.state
+        user.state = request.state.strip()
     if request.village_taluka is not None:
-        user.village_taluka = request.village_taluka
+        user.village_taluka = request.village_taluka.strip()
     if request.pincode is not None:
-        user.pincode = request.pincode
+        user.pincode = request.pincode.strip()
     if request.farm_size_acres is not None:
         user.farm_size_acres = request.farm_size_acres
     if request.primary_crops is not None:
-        user.primary_crops = request.primary_crops
+        user.primary_crops = request.primary_crops.strip()
+    if request.business_name is not None:
+        user.business_name = request.business_name.strip()
+        if user.phone:
+            nursery = db.query(Nursery).filter(Nursery.phone == user.phone).first()
+            if nursery:
+                nursery.name = request.business_name.strip()
+                nursery.name_mr = request.business_name.strip()
+    if request.license_no is not None:
+        user.license_no = request.license_no.strip()
+    if request.address is not None:
+        user.address = request.address.strip()
+        if user.phone:
+            nursery = db.query(Nursery).filter(Nursery.phone == user.phone).first()
+            if nursery:
+                nursery.address = request.address.strip()
+                nursery.address_mr = request.address.strip()
+    if request.product_categories is not None:
+        user.product_categories = request.product_categories.strip()
     
     db.commit()
     db.refresh(user)
     return {
         "success": True,
         "message": "Profile updated successfully in realtime database",
-        "user": {
-            "id": user.id,
-            "name": user.name,
-            "phone": user.phone,
-            "email": user.email,
-            "avatar_url": user.avatar_url,
-            "role": user.role,
-            "language": user.language,
-            "district": user.district,
-            "state": user.state,
-            "village_taluka": user.village_taluka,
-            "pincode": user.pincode,
-            "farm_size_acres": user.farm_size_acres,
-            "primary_crops": user.primary_crops
-        }
+        "user": format_user_dict(user)
     }
 
 @router.post("/profile/{user_id}/avatar-upload")
@@ -222,21 +251,7 @@ async def upload_avatar_file(user_id: int, file: UploadFile = File(...), db: Ses
         "success": True,
         "message": "Avatar uploaded and saved permanently to database",
         "avatar_url": avatar_url,
-        "user": {
-            "id": user.id,
-            "name": user.name,
-            "phone": user.phone,
-            "email": user.email,
-            "avatar_url": user.avatar_url,
-            "role": user.role,
-            "language": user.language,
-            "district": user.district,
-            "state": user.state,
-            "village_taluka": user.village_taluka,
-            "pincode": user.pincode,
-            "farm_size_acres": user.farm_size_acres,
-            "primary_crops": user.primary_crops
-        }
+        "user": format_user_dict(user)
     }
 
 @router.post("/profile/{user_id}/avatar-base64")
@@ -278,21 +293,7 @@ def upload_avatar_base64(user_id: int, request: UploadAvatarBase64Request, db: S
         "success": True,
         "message": "Avatar uploaded and saved permanently to database",
         "avatar_url": avatar_url,
-        "user": {
-            "id": user.id,
-            "name": user.name,
-            "phone": user.phone,
-            "email": user.email,
-            "avatar_url": user.avatar_url,
-            "role": user.role,
-            "language": user.language,
-            "district": user.district,
-            "state": user.state,
-            "village_taluka": user.village_taluka,
-            "pincode": user.pincode,
-            "farm_size_acres": user.farm_size_acres,
-            "primary_crops": user.primary_crops
-        }
+        "user": format_user_dict(user)
     }
 
 @router.post("/upload/image")
@@ -317,31 +318,45 @@ async def upload_generic_image(file: UploadFile = File(...)):
         "filename": filename
     }
 
+@router.post("/upload/image-base64")
+def upload_generic_image_base64(request: UploadImageBase64Request):
+    raw_base64 = request.image_base64
+    if "," in raw_base64:
+        raw_base64 = raw_base64.split(",")[1]
+    
+    try:
+        image_data = base64.b64decode(raw_base64)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Invalid base64 image data: {str(e)}")
+    
+    ext = ".jpg"
+    if request.content_type and "png" in request.content_type.lower():
+        ext = ".png"
+    elif request.content_type and "webp" in request.content_type.lower():
+        ext = ".webp"
+    
+    prefix = request.prefix or "img"
+    filename = f"{prefix}_{int(time.time())}_{uuid.uuid4().hex[:6]}{ext}"
+    backend_root = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+    upload_dir = os.path.join(backend_root, "uploads", "images")
+    os.makedirs(upload_dir, exist_ok=True)
+    file_path = os.path.join(upload_dir, filename)
+    
+    with open(file_path, "wb") as f:
+        f.write(image_data)
+    
+    return {
+        "success": True,
+        "url": f"/uploads/images/{filename}",
+        "filename": filename
+    }
+
 @router.get("/user/{user_id}")
 def get_user(user_id: int, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    return {
-        "id": user.id,
-        "name": user.name,
-        "phone": user.phone,
-        "email": user.email,
-        "avatar_url": user.avatar_url,
-        "role": user.role,
-        "language": user.language,
-        "district": user.district,
-        "state": user.state,
-        "village_taluka": user.village_taluka,
-        "pincode": user.pincode,
-        "farm_size_acres": user.farm_size_acres,
-        "primary_crops": user.primary_crops,
-        "business_name": user.business_name,
-        "license_no": user.license_no,
-        "address": user.address,
-        "product_categories": user.product_categories,
-        "is_approved": user.is_approved
-    }
+    return format_user_dict(user)
 
 @router.patch("/seller/{user_id}/approval")
 def update_seller_approval(user_id: int, is_approved: bool, db: Session = Depends(get_db)):

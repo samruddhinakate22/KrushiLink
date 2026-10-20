@@ -22,6 +22,10 @@ class Settings:
     BACKEND_URL: str = os.getenv("BACKEND_URL", "http://127.0.0.1:8000")
     FRONTEND_URL: str = os.getenv("FRONTEND_URL", "http://localhost:3000")
     
+    # Admin Credentials
+    ADMIN_EMAIL: str = os.getenv("ADMIN_EMAIL", "Admin@gmail.com")
+    ADMIN_PASSWORD: str = os.getenv("ADMIN_PASSWORD", "AdmiN@123")
+    
     # Security
     OTP_EXPIRY_MINUTES: int = 10
 

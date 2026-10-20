@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useCart } from '@/context/CartContext';
+import { useAuth } from '@/context/AuthContext';
 
 export type FarmerTab = 'home' | 'categories' | 'cart' | 'orders' | 'profile';
 
@@ -12,6 +13,15 @@ interface FarmerBottomNavProps {
 
 export const FarmerBottomNav: React.FC<FarmerBottomNavProps> = ({ activeTab, onNavigate }) => {
   const { totalCount } = useCart();
+  const { language } = useAuth();
+
+  const labels = {
+    home: language === 'mr' ? 'मुख्य' : language === 'hi' ? 'होम' : 'Home',
+    categories: language === 'mr' ? 'वर्गवारी' : language === 'hi' ? 'श्रेणियां' : 'Categories',
+    cart: language === 'mr' ? 'कार्ट' : language === 'hi' ? 'कार्ट' : 'Cart',
+    orders: language === 'mr' ? 'ऑर्डर्स' : language === 'hi' ? 'ऑर्डर्स' : 'Orders',
+    profile: language === 'mr' ? 'प्रोफाइल' : language === 'hi' ? 'प्रोफ़ाइल' : 'Profile',
+  };
 
   return (
     <View style={styles.container}>
@@ -29,7 +39,7 @@ export const FarmerBottomNav: React.FC<FarmerBottomNavProps> = ({ activeTab, onN
           />
         </View>
         <Text style={[styles.tabLabel, activeTab === 'home' && styles.tabLabelActive]}>
-          Home
+          {labels.home}
         </Text>
       </TouchableOpacity>
 
@@ -47,7 +57,7 @@ export const FarmerBottomNav: React.FC<FarmerBottomNavProps> = ({ activeTab, onN
           />
         </View>
         <Text style={[styles.tabLabel, activeTab === 'categories' && styles.tabLabelActive]}>
-          Categories
+          {labels.categories}
         </Text>
       </TouchableOpacity>
 
@@ -70,7 +80,7 @@ export const FarmerBottomNav: React.FC<FarmerBottomNavProps> = ({ activeTab, onN
           ) : null}
         </View>
         <Text style={[styles.tabLabel, activeTab === 'cart' && styles.tabLabelActive]}>
-          Cart
+          {labels.cart}
         </Text>
       </TouchableOpacity>
 
@@ -88,7 +98,7 @@ export const FarmerBottomNav: React.FC<FarmerBottomNavProps> = ({ activeTab, onN
           />
         </View>
         <Text style={[styles.tabLabel, activeTab === 'orders' && styles.tabLabelActive]}>
-          Orders
+          {labels.orders}
         </Text>
       </TouchableOpacity>
 
@@ -106,7 +116,7 @@ export const FarmerBottomNav: React.FC<FarmerBottomNavProps> = ({ activeTab, onN
           />
         </View>
         <Text style={[styles.tabLabel, activeTab === 'profile' && styles.tabLabelActive]}>
-          Profile
+          {labels.profile}
         </Text>
       </TouchableOpacity>
     </View>

@@ -154,20 +154,33 @@ class ApiService {
   async request(endpoint: string, options: RequestInit = {}): Promise<Response> {
     const currentBase = this.baseUrl.replace(/\/$/, '');
     const primaryUrl = `${currentBase}${endpoint}`;
+
+    const fetchWithTimeout = async (url: string, opts: RequestInit, timeoutMs = 6000): Promise<Response> => {
+      const controller = new AbortController();
+      const id = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const response = await fetch(url, { ...opts, signal: controller.signal });
+        clearTimeout(id);
+        return response;
+      } catch (err) {
+        clearTimeout(id);
+        throw err;
+      }
+    };
+
     try {
-      return await fetch(primaryUrl, options);
+      return await fetchWithTimeout(primaryUrl, options);
     } catch (primaryErr) {
       const fallbackHosts = [
         'http://192.168.1.6:8000',
-        'http://10.93.2.182:8000',
         'http://10.0.2.2:8000',
-        'http://localhost:8000',
         'http://127.0.0.1:8000',
+        'http://localhost:8000',
       ].filter((h) => !primaryUrl.startsWith(h));
 
       for (const host of fallbackHosts) {
         try {
-          const res = await fetch(`${host}${endpoint}`, options);
+          const res = await fetchWithTimeout(`${host}${endpoint}`, options, 3000);
           return res;
         } catch {
           // continue
@@ -299,7 +312,27 @@ class ApiService {
     return json;
   }
 
-  async uploadGenericImage(fileUri: string, mimeType: string = 'image/jpeg'): Promise<{ success: boolean; url: string }> {
+  async uploadGenericImage(
+    fileUri: string,
+    mimeType: string = 'image/jpeg',
+    base64Data?: string,
+    prefix: string = 'img'
+  ): Promise<{ success: boolean; url: string }> {
+    if (base64Data) {
+      const res = await this.request('/api/auth/upload/image-base64', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          image_base64: base64Data,
+          content_type: mimeType,
+          prefix,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.detail || 'Failed to upload image');
+      return json;
+    }
+
     const formData = new FormData();
     const filename = fileUri.split('/').pop() || 'image.jpg';
     (formData as any).append('file', {
@@ -671,6 +704,207 @@ class ApiService {
     } catch {
       return [];
     }
+  }
+
+  // Admin Governance Real-time API
+  async getAdminMetrics(): Promise<any> {
+    try {
+      const res = await this.request('/api/admin/metrics');
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  }
+
+  async getAdminSellers(tab: string = 'pending', search?: string, district?: string): Promise<any> {
+    try {
+      const params = new URLSearchParams();
+      if (tab) params.append('tab', tab);
+      if (search) params.append('search', search);
+      if (district) params.append('district', district);
+      const res = await this.request(`/api/admin/sellers?${params.toString()}`);
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  }
+
+  async verifyAdminSeller(
+    sellerId: string,
+    action: 'approve' | 'reject' | 'more_info' | 'request_endorsement',
+    notes?: string,
+    reason?: string
+  ): Promise<any> {
+    const res = await this.request(`/api/admin/sellers/${encodeURIComponent(sellerId)}/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, notes, reason }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.detail || 'Failed to update seller verification status');
+    return json;
+  }
+
+  async getAdminUsers(
+    role: string = 'all',
+    statusFilter: string = 'all',
+    district?: string,
+    search?: string
+  ): Promise<any> {
+    try {
+      const params = new URLSearchParams();
+      if (role) params.append('role', role);
+      if (statusFilter) params.append('status_filter', statusFilter);
+      if (district) params.append('district', district);
+      if (search) params.append('search', search);
+      const res = await this.request(`/api/admin/users?${params.toString()}`);
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  }
+
+  async getAdminProducts(tab: string = 'pending', category?: string, search?: string): Promise<any> {
+    try {
+      const params = new URLSearchParams();
+      if (tab) params.append('tab', tab);
+      if (category) params.append('category', category);
+      if (search) params.append('search', search);
+      const res = await this.request(`/api/admin/products?${params.toString()}`);
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  }
+
+  async moderateAdminProduct(
+    productId: string,
+    action: 'approve' | 'reject' | 'suspend' | 'hide',
+    reason?: string
+  ): Promise<any> {
+    const res = await this.request(`/api/admin/products/${encodeURIComponent(productId)}/moderate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, reason }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.detail || 'Failed to moderate product listing');
+    return json;
+  }
+
+  // --- 5 New Admin Governance Modules (Orders, Finance, Reports, Disputes, Settings) ---
+
+  async getAdminOrders(filterStatus: string = 'all', search?: string): Promise<any> {
+    try {
+      const params = new URLSearchParams();
+      if (filterStatus) params.append('filter_status', filterStatus);
+      if (search) params.append('search', search);
+      const res = await this.request(`/api/admin/orders?${params.toString()}`);
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  }
+
+  async takeAdminOrderAction(orderId: string, action: string, notes?: string): Promise<any> {
+    const res = await this.request(`/api/admin/orders/${encodeURIComponent(orderId)}/action`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, notes }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.detail || 'Failed to process order governance action');
+    return json;
+  }
+
+  async getAdminFinance(filterStatus: string = 'all', search?: string): Promise<any> {
+    try {
+      const params = new URLSearchParams();
+      if (filterStatus) params.append('filter_status', filterStatus);
+      if (search) params.append('search', search);
+      const res = await this.request(`/api/admin/finance?${params.toString()}`);
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  }
+
+  async takeAdminFinanceAction(txnId: string, action: string, notes?: string): Promise<any> {
+    const res = await this.request(`/api/admin/finance/${encodeURIComponent(txnId)}/action`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, notes }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.detail || 'Failed to process financial ledger action');
+    return json;
+  }
+
+  async getAdminReports(): Promise<any> {
+    try {
+      const res = await this.request('/api/admin/reports');
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  }
+
+  async getAdminDisputes(filterStatus: string = 'all', search?: string): Promise<any> {
+    try {
+      const params = new URLSearchParams();
+      if (filterStatus) params.append('filter_status', filterStatus);
+      if (search) params.append('search', search);
+      const res = await this.request(`/api/admin/disputes?${params.toString()}`);
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  }
+
+  async takeAdminDisputeAction(
+    ticketId: string,
+    action: string,
+    ruling?: string,
+    note?: string,
+    splitRuling?: string
+  ): Promise<any> {
+    const res = await this.request(`/api/admin/disputes/${encodeURIComponent(ticketId)}/action`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, ruling, note, split_ruling: splitRuling }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.detail || 'Failed to process dispute tribunal action');
+    return json;
+  }
+
+  async getAdminSettings(): Promise<any> {
+    try {
+      const res = await this.request('/api/admin/settings');
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  }
+
+  async updateAdminSettings(settings: any): Promise<any> {
+    const res = await this.request('/api/admin/settings/update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(settings),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.detail || 'Failed to update governance settings');
+    return json;
   }
 }
 

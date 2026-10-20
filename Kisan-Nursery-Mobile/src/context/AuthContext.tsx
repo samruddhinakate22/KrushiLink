@@ -8,12 +8,14 @@ import {
   NotificationItem
 } from '@/services/apiService';
 import { TRANSLATIONS, LanguageKey, Translations } from '@/constants/translations';
+import { setAppLanguage, getAppLanguage, translateText } from '@/services/translator';
 
 interface AuthContextType {
   user: UserProfile | null;
   token: string | null;
   language: LanguageKey;
   setLanguage: (lang: LanguageKey) => void;
+  translate: (text: string) => string;
   t: Translations;
   isLoading: boolean;
   register: (data: {
@@ -57,16 +59,22 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [token, setToken] = useState<string | null>(null);
-  const [language, setLanguageState] = useState<LanguageKey>('mr');
+  const [language, setLanguageState] = useState<LanguageKey>(() => (getAppLanguage() as LanguageKey) || 'mr');
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [orders, setOrders] = useState<OrderItem[]>([]);
   const [savedLocations, setSavedLocations] = useState<SavedLocationItem[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
+  useEffect(() => {
+    setAppLanguage(language);
+  }, [language]);
+
   const t = TRANSLATIONS[language] || TRANSLATIONS.mr;
+  const translate = (text: string) => translateText(text, language);
 
   const setLanguage = (lang: LanguageKey) => {
     setLanguageState(lang);
+    setAppLanguage(lang);
     if (user) {
       apiService.updateProfile(user.id, { language: lang }).catch(() => {});
     }
@@ -75,7 +83,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const syncUserData = async (u: UserProfile) => {
     setUser(u);
     if (u.language && ['mr', 'hi', 'en', 'te'].includes(u.language)) {
-      setLanguageState(u.language as LanguageKey);
+      const validLang = (u.language === 'te' ? 'mr' : u.language) as LanguageKey;
+      setLanguageState(validLang);
+      setAppLanguage(validLang);
     }
     // Fetch user's orders, locations and notifications in real time
     try {
@@ -268,6 +278,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         token,
         language,
         setLanguage,
+        translate,
         t,
         isLoading,
         register,

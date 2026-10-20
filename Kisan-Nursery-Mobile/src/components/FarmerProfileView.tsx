@@ -31,14 +31,14 @@ export const FarmerProfileView: React.FC<FarmerProfileViewProps> = ({ onNavigate
   const [isSavingProfile, setIsSavingProfile] = useState<boolean>(false);
 
   // Edit form state
-  const [editName, setEditName] = useState<string>(user?.name || 'Rahul Patil');
-  const [editPhone, setEditPhone] = useState<string>(user?.phone || '9822012345');
-  const [editAcres, setEditAcres] = useState<string>(user?.farm_size_acres?.toString() || '5.5');
-  const [editCrops, setEditCrops] = useState<string>(user?.primary_crops || 'Cotton, Onion, Grapes');
-  const [editDistrict, setEditDistrict] = useState<string>(user?.district || 'Nashik');
+  const [editName, setEditName] = useState<string>(user?.name || '');
+  const [editPhone, setEditPhone] = useState<string>(user?.phone || '');
+  const [editAcres, setEditAcres] = useState<string>(user?.farm_size_acres ? user.farm_size_acres.toString() : '');
+  const [editCrops, setEditCrops] = useState<string>(user?.primary_crops || '');
+  const [editDistrict, setEditDistrict] = useState<string>(user?.district || '');
 
-  const farmerName = user?.name || 'Rahul Patil';
-  const farmerPhone = user?.phone ? (user.phone.startsWith('+91') ? user.phone : `+91 ${user.phone}`) : '+91 98220 12345';
+  const farmerName = user?.name || 'Farmer Member';
+  const farmerPhone = user?.phone ? (user.phone.startsWith('+91') ? user.phone : `+91 ${user.phone}`) : 'Not Provided';
   const avatarUri = user?.avatar_url
     ? resolveImageUrl(user.avatar_url)
     : 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80';
@@ -208,7 +208,7 @@ export const FarmerProfileView: React.FC<FarmerProfileViewProps> = ({ onNavigate
           >
             <Ionicons name="language" size={13} color="#334155" style={{ marginRight: 3 }} />
             <Text style={styles.langToggleText}>
-              {language === 'mr' ? 'मराठी / ENG' : language === 'en' ? 'ENG / मराठी' : 'हिन्दी / ENG'}
+              {language === 'mr' ? 'मराठी' : language === 'en' ? 'ENG' : 'हिन्दी'}
             </Text>
           </TouchableOpacity>
 

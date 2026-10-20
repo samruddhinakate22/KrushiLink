@@ -157,6 +157,11 @@ export const LoginScreenView: React.FC<LoginScreenViewProps> = ({
           }
           setOtpModalVisible(true);
         } else if (res.user) {
+          // Direct navigation for Admin Console as specified in requirement
+          if (res.user.role === 'admin') {
+            onSuccessLogin('admin');
+            return;
+          }
           // Fallback if no OTP required
           setAuthenticatedUser(res.user);
           setRoleModalVisible(true);

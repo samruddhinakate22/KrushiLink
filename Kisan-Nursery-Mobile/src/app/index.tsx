@@ -1,3 +1,4 @@
+import '@/services/i18nAutoPatch';
 import React, { useState } from 'react';
 import { View, StyleSheet, StatusBar, ActivityIndicator } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -45,6 +46,7 @@ import { SavedLocationsView } from '@/components/SavedLocationsView';
 import { RateExperienceView } from '@/components/RateExperienceView';
 
 import { SellerHomeDashboardView } from '@/components/SellerHomeDashboardView';
+import { AdminHomeDashboardView } from '@/components/AdminHomeDashboardView';
 
 export type ScreenName =
   | 'splash'
@@ -53,6 +55,7 @@ export type ScreenName =
   | 'farmer_register'
   | 'seller_register'
   | 'seller_dashboard'
+  | 'admin_dashboard'
   | 'onboarding'
   | 'login'
   | 'reset_password'
@@ -80,7 +83,7 @@ export type ScreenName =
   | 'checkout';
 
 function AppNavigation() {
-  const { user } = useAuth();
+  const { user, language } = useAuth();
   const [currentScreen, setCurrentScreen] = useState<ScreenName>('splash');
   const [screenParams, setScreenParams] = useState<any>({});
 
@@ -96,7 +99,9 @@ function AppNavigation() {
           <SplashScreenView
             onFinish={() => {
               if (user) {
-                if (user.role === 'seller') {
+                if (user.role === 'admin') {
+                  navigate('admin_dashboard');
+                } else if (user.role === 'seller') {
                   navigate('seller_dashboard');
                 } else {
                   navigate('home');
@@ -147,6 +152,9 @@ function AppNavigation() {
       case 'seller_dashboard':
         return <SellerHomeDashboardView onNavigate={navigate} />;
 
+      case 'admin_dashboard':
+        return <AdminHomeDashboardView onNavigate={navigate} />;
+
       case 'onboarding':
         return (
           <OnboardingFlow
@@ -163,7 +171,9 @@ function AppNavigation() {
             onGoToSignUp={() => navigate('role_selection')}
             onGoToForgotPassword={() => navigate('reset_password')}
             onSuccessLogin={(role?: string) => {
-              if (role === 'seller') {
+              if (role === 'admin') {
+                navigate('admin_dashboard');
+              } else if (role === 'seller') {
                 navigate('seller_dashboard');
               } else {
                 navigate('home');
@@ -423,7 +433,7 @@ function AppNavigation() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+    <SafeAreaView key={language} style={styles.safeArea} edges={['top', 'left', 'right']}>
       <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
       {renderScreen()}
     </SafeAreaView>

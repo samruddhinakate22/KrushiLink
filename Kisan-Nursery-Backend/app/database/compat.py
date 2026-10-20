@@ -5,13 +5,22 @@ def ensure_compatibility():
     db_path = Path(__file__).resolve().parent.parent.parent / "kisan_nursery.db"
     if not db_path.exists():
         return
+    conn = None
     try:
-        _run_compat_migrations(db_path)
+        conn = sqlite3.connect(db_path, timeout=30)
+        cur = conn.cursor()
+        cur.execute("PRAGMA journal_mode=WAL")
+        cur.execute("PRAGMA synchronous=NORMAL")
+        conn.commit()
+        _run_compat_migrations(conn)
+        conn.commit()
     except Exception as e:
         print(f"[COMPAT NOTICE] Migration notice: {e}")
+    finally:
+        if conn:
+            conn.close()
 
-def _run_compat_migrations(db_path):
-    conn = sqlite3.connect(db_path, timeout=5)
+def _run_compat_migrations(conn):
     cur = conn.cursor()
 
     # 1. Nurseries compatibility
@@ -219,9 +228,6 @@ def _run_compat_migrations(db_path):
         """)
     except Exception:
         pass
-
-    conn.commit()
-    conn.close()
 
 if __name__ == "__main__":
     ensure_compatibility()

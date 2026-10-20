@@ -63,9 +63,18 @@ class UpdateProfileRequest(BaseModel):
     pincode: Optional[str] = None
     farm_size_acres: Optional[float] = None
     primary_crops: Optional[str] = None
+    business_name: Optional[str] = None
+    license_no: Optional[str] = None
+    address: Optional[str] = None
+    product_categories: Optional[str] = None
 
 class UploadAvatarBase64Request(BaseModel):
     user_id: int
     image_base64: str
     content_type: Optional[str] = "image/jpeg"
+
+class UploadImageBase64Request(BaseModel):
+    image_base64: str
+    content_type: Optional[str] = "image/jpeg"
+    prefix: Optional[str] = "img"
 

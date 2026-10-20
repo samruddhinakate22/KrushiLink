@@ -10,28 +10,148 @@ import {
   RefreshControl,
   Linking,
   Alert,
+  Modal,
+  Dimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
 import { apiService, CropItem, NurseryItem, resolveImageUrl } from '@/services/apiService';
 import { FarmerBottomNav } from '@/components/FarmerBottomNav';
+import { LanguageKey } from '@/constants/translations';
+
+const { width } = Dimensions.get('window');
 
 interface FarmerHomeDashboardViewProps {
   onNavigate: (screen: string, params?: any) => void;
 }
 
+// Trilingual Localization Dictionary for Farmer Home Dashboard
+const FARMER_I18N: Record<LanguageKey, Record<string, string>> = {
+  en: {
+    brandName: 'KrushiLink',
+    farmerMode: 'Farmer Mode',
+    greeting: 'Namaste,',
+    searchPlaceholder: 'Search seeds, fertilizers, pesticides...',
+    categoriesTitle: 'Categories',
+    viewAll: 'View All >',
+    festTitle: 'Monsoon Crop Protection Fest',
+    festSub: 'Up to 25% Off on Certified Organic Fertilizers & Hybrid Seeds. Kharif Special Schemes.',
+    subsidyVerified: 'Govt Subsidy Verified',
+    freeDelivery: 'Free Delivery > ₹999',
+    claimOffer: 'Claim Offer',
+    limitedStock: 'Limited Stock',
+    recommendedTitle: 'Recommended for You',
+    recommendedSub: 'High-yield seeds & crop nutrition matched for your farm',
+    inStock: 'In Stock',
+    addToCart: 'Add to Cart',
+    nearbyCenters: 'Nearby Agro Centers',
+    nearbySub: 'Authorized agricultural dealers in your district',
+    mapView: 'Map View',
+    verifiedDealer: 'Verified Dealer',
+    viewShop: 'View Shop',
+    bestSellingTitle: 'Best-Selling Products',
+    bestSellingSub: 'Top farmer-rated supplies this season',
+    recentlyViewed: 'Recently Viewed',
+    agronomistTitle: 'Need Agronomist Help?',
+    agronomistSub: 'Free telephonic advisory with senior agri-scientists',
+    callNow: 'Call Now',
+    selectLanguage: 'Select Language / भाषा निवडा',
+    close: 'Close',
+  },
+  mr: {
+    brandName: 'कृषी लिंक',
+    farmerMode: 'शेतकरी कक्ष',
+    greeting: 'रामराम,',
+    searchPlaceholder: 'बियाणे, खते, कीटकनाशके शोधा...',
+    categoriesTitle: 'वर्गवारी',
+    viewAll: 'सर्व पहा >',
+    festTitle: 'मान्सून पीक संरक्षण महोत्सव',
+    festSub: 'प्रमाणित सेंद्रिय खते आणि संकरित बियाणांवर २५% पर्यंत सवलत. खरीप विशेष योजना.',
+    subsidyVerified: 'शासकीय अनुदान प्रमाणित',
+    freeDelivery: '₹९९९ वर मोफत डिलिव्हरी',
+    claimOffer: 'ऑफर पहा',
+    limitedStock: 'मर्यादित साठा',
+    recommendedTitle: 'तुमच्या शेतासाठी शिफारस केलेली उत्पादने',
+    recommendedSub: 'तुमच्या माती व हवामानास अनुकूल प्रमाणित कृषी निविष्ठा',
+    inStock: 'उपलब्ध',
+    addToCart: 'खरेदी करा',
+    nearbyCenters: 'जवळची अधिकृत कृषी दुकाने',
+    nearbySub: 'तुमच्या परिसरातील नोंदणीकृत कृषी सेवा केंद्र',
+    mapView: 'नकाशा पहा',
+    verifiedDealer: 'अधिकृत विक्रेता',
+    viewShop: 'दुकान पहा',
+    bestSellingTitle: 'सर्वाधिक पसंतीची उत्पादने',
+    bestSellingSub: 'शेतकऱ्यांनी सर्वाधिक खरेदी केलेली उत्पादने',
+    recentlyViewed: 'अलीकडे पाहिलेले',
+    agronomistTitle: 'कृषी सल्लागाराची मदत हवी आहे?',
+    agronomistSub: 'आमच्या कृषी तज्ज्ञांशी मोफत चर्चा करा',
+    callNow: 'कॉल करा',
+    selectLanguage: 'भाषा निवडा (Select Language)',
+    close: 'बंद करा',
+  },
+  hi: {
+    brandName: 'कृषि लिंक',
+    farmerMode: 'किसान मोड',
+    greeting: 'नमस्ते,',
+    searchPlaceholder: 'बीज, उर्वरक, कीटनाशक खोजें...',
+    categoriesTitle: 'श्रेणियां',
+    viewAll: 'सभी देखें >',
+    festTitle: 'मानसून फसल सुरक्षा महोत्सव',
+    festSub: 'प्रमाणित जैविक उर्वरकों और संकर बीजों पर 25% तक की छूट। खरीफ विशेष योजना।',
+    subsidyVerified: 'सरकारी सब्सिडी सत्यापित',
+    freeDelivery: '₹999 से अधिक पर मुफ़्त डिलीवरी',
+    claimOffer: 'ऑफर देखें',
+    limitedStock: 'सीमित स्टॉक',
+    recommendedTitle: 'आपके खेत के लिए अनुशंसित',
+    recommendedSub: 'आपकी मिट्टी और जलवायु के अनुकूल प्रमाणित कृषि उत्पाद',
+    inStock: 'स्टॉक में',
+    addToCart: 'कार्ट में जोड़ें',
+    nearbyCenters: 'नजदीकी अधिकृत कृषि केंद्र',
+    nearbySub: 'आपके जिले के पंजीकृत कृषि सेवा केंद्र',
+    mapView: 'मानचित्र देखें',
+    verifiedDealer: 'सत्यापित विक्रेता',
+    viewShop: 'दुकान देखें',
+    bestSellingTitle: 'सबसे ज्यादा बिकने वाले उत्पाद',
+    bestSellingSub: 'इस मौसम के शीर्ष किसान-रेटेड उत्पाद',
+    recentlyViewed: 'हाल ही में देखे गए',
+    agronomistTitle: 'कृषि विशेषज्ञ की मदद चाहिए?',
+    agronomistSub: 'हमारे कृषि विशेषज्ञों से मुफ़्त सलाह लें',
+    callNow: 'कॉल करें',
+    selectLanguage: 'भाषा चुनें (Select Language)',
+    close: 'बंद करें',
+  },
+};
+
 export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = ({ onNavigate }) => {
   const { user, language, setLanguage } = useAuth();
   const { addToCart, totalCount } = useCart();
 
+  const [currentLang, setCurrentLang] = useState<LanguageKey>(language || 'en');
+  const [langModalVisible, setLangModalVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [liveCrops, setLiveCrops] = useState<CropItem[]>([]);
   const [liveNurseries, setLiveNurseries] = useState<NurseryItem[]>([]);
   const [addedToast, setAddedToast] = useState<string | null>(null);
 
-  const farmerName = user?.name || 'Rahul Patil';
+  useEffect(() => {
+    if (language && (language === 'en' || language === 'mr' || language === 'hi')) {
+      setCurrentLang(language);
+    }
+  }, [language]);
+
+  const t = (key: string): string => {
+    return FARMER_I18N[currentLang]?.[key] || FARMER_I18N['en']?.[key] || key;
+  };
+
+  const handleSelectLanguage = (lang: LanguageKey) => {
+    setCurrentLang(lang);
+    if (setLanguage) setLanguage(lang);
+    setLangModalVisible(false);
+  };
+
+  const farmerName = user?.name || (currentLang === 'mr' ? 'राहुल पाटील' : currentLang === 'hi' ? 'राहुल पाटिल' : 'Rahul Patil');
   const farmerInitials = farmerName
     .split(' ')
     .map((n) => n[0])
@@ -45,8 +165,8 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
         apiService.getCrops(undefined, undefined, user?.district || 'Nashik'),
         apiService.getNurseries(user?.district || 'Nashik'),
       ]);
-      setLiveCrops(cropsData);
-      setLiveNurseries(nurseriesData);
+      setLiveCrops(cropsData || []);
+      setLiveNurseries(nurseriesData || []);
     } catch (e) {
       console.log('Error loading dashboard data', e);
     } finally {
@@ -70,11 +190,6 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
     }, 2500);
   };
 
-  const handleLanguageToggle = () => {
-    const nextLang = language === 'mr' ? 'en' : language === 'en' ? 'hi' : 'mr';
-    setLanguage(nextLang);
-  };
-
   const handleCallAgronomist = () => {
     Linking.openURL('tel:1800123456').catch(() => {
       Alert.alert('Agri-Advisory Helpline', 'Calling Kisan Call Center: 1800-180-1551');
@@ -84,48 +199,54 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
   const categories = [
     {
       id: 'seeds',
-      name: 'Seeds & Seedlings',
+      name_en: 'Seeds & Seedlings',
       name_mr: 'बियाणे व रोपे',
+      name_hi: 'बीज और पौधे',
       icon: 'leaf',
       color: '#15803d',
       bg: '#dcfce7',
     },
     {
       id: 'fertilizers',
-      name: 'Fertilizers',
+      name_en: 'Fertilizers',
       name_mr: 'खते व पोषण',
+      name_hi: 'उर्वरक और पोषण',
       icon: 'flask',
       color: '#0891b2',
       bg: '#cffafe',
     },
     {
       id: 'pesticides',
-      name: 'Pesticides',
+      name_en: 'Pesticides',
       name_mr: 'कीटकनाशके',
+      name_hi: 'कीटनाशक',
       icon: 'shield',
       color: '#e11d48',
       bg: '#ffe4e6',
     },
     {
       id: 'tools',
-      name: 'Agri Tools',
+      name_en: 'Agri Tools',
       name_mr: 'शेती अवजारे',
+      name_hi: 'कृषि उपकरण',
       icon: 'construct',
       color: '#475569',
       bg: '#f1f5f9',
     },
     {
       id: 'irrigation',
-      name: 'Irrigation',
+      name_en: 'Irrigation',
       name_mr: 'सिंचन साधने',
+      name_hi: 'सिंचाई साधन',
       icon: 'water',
       color: '#0284c7',
       bg: '#e0f2fe',
     },
     {
       id: 'organic',
-      name: 'Organic',
+      name_en: 'Organic',
       name_mr: 'सेंद्रिय उत्पादने',
+      name_hi: 'जैविक उत्पाद',
       icon: 'refresh-circle',
       color: '#16a34a',
       bg: '#dcfce7',
@@ -134,7 +255,7 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
 
   return (
     <View style={styles.container}>
-      {/* Real-time Added Toast Notification */}
+      {/* Toast Notification */}
       {addedToast ? (
         <View style={styles.toastCard}>
           <Ionicons name="checkmark-circle" size={18} color="#ffffff" style={{ marginRight: 6 }} />
@@ -142,7 +263,7 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
         </View>
       ) : null}
 
-      {/* Top Brand Bar */}
+      {/* Top Header Bar */}
       <View style={styles.headerBar}>
         <View style={styles.brandRow}>
           <View style={styles.logoBadge}>
@@ -150,14 +271,14 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
           </View>
           <View>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={styles.brandName}>KrushiLink</Text>
+              <Text style={styles.brandName}>{t('brandName')}</Text>
               <View style={styles.modeBadge}>
                 <Text style={styles.modeBadgeText}>कृषिलिंक</Text>
               </View>
             </View>
             <View style={styles.subModeRow}>
               <Ionicons name="checkmark-circle" size={11} color="#15803d" />
-              <Text style={styles.subModeText}>Farmer Mode / शेतकरी</Text>
+              <Text style={styles.subModeText}>{t('farmerMode')}</Text>
             </View>
           </View>
         </View>
@@ -189,20 +310,19 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
             ) : null}
           </TouchableOpacity>
 
-          {/* Language Switcher */}
+          {/* Language Switcher Button (A/अ) */}
           <TouchableOpacity
-            style={styles.iconBtn}
-            onPress={handleLanguageToggle}
+            style={styles.langSwitchBtn}
+            onPress={() => setLangModalVisible(true)}
             activeOpacity={0.7}
           >
-            <Text style={styles.langSwitchText}>
-              {language === 'mr' ? 'मराठी' : language === 'en' ? 'EN' : 'हिन्दी'}
-            </Text>
-            <Ionicons name="language" size={16} color="#1e293b" style={{ marginLeft: 2 }} />
+            <Ionicons name="language" size={15} color="#15803d" style={{ marginRight: 3 }} />
+            <Text style={styles.langSwitchText}>{currentLang.toUpperCase()}</Text>
           </TouchableOpacity>
         </View>
       </View>
 
+      {/* Main Scroll Content */}
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
@@ -226,9 +346,10 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
               )}
             </TouchableOpacity>
             <View style={{ flex: 1 }}>
-              <Text style={styles.greetingTitle}>Namaste,</Text>
-              <Text style={styles.farmerNameText}>{farmerName}!</Text>
-
+              <Text style={styles.greetingTitle}>{t('greeting')}</Text>
+              <Text style={styles.farmerNameText} numberOfLines={1}>
+                {farmerName}!
+              </Text>
             </View>
           </View>
 
@@ -239,7 +360,7 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
           >
             <Ionicons name="location-outline" size={13} color="#15803d" />
             <Text style={styles.locationText} numberOfLines={1}>
-              {user?.district || 'Nashik'} 422303
+              {user?.district || 'Nashik'}
             </Text>
             <Ionicons name="chevron-down" size={12} color="#15803d" />
           </TouchableOpacity>
@@ -251,7 +372,7 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
             <Ionicons name="search" size={18} color="#64748b" style={{ marginRight: 8 }} />
             <TextInput
               style={styles.searchInput}
-              placeholder="Search seeds, fertilizers, pesticides..."
+              placeholder={t('searchPlaceholder')}
               placeholderTextColor="#94a3b8"
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -280,36 +401,35 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
           </TouchableOpacity>
         </View>
 
-        {/* Categories Section */}
+        {/* Categories Section (Responsive 3x2 Grid - Zero Overlap) */}
         <View style={styles.sectionHeaderRow}>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-            <Text style={styles.sectionTitle}>Categories</Text>
-            <Text style={styles.sectionSubtitleMarathi}>वर्गवारी</Text>
-          </View>
+          <Text style={styles.sectionTitle}>{t('categoriesTitle')}</Text>
           <TouchableOpacity onPress={() => onNavigate('catalog')} activeOpacity={0.7}>
-            <Text style={styles.viewAllLink}>View All &gt;</Text>
+            <Text style={styles.viewAllLink}>{t('viewAll')}</Text>
           </TouchableOpacity>
         </View>
 
         <View style={styles.categoriesGrid}>
-          {categories.map((cat) => (
-            <TouchableOpacity
-              key={cat.id}
-              style={styles.categoryCard}
-              onPress={() => onNavigate('catalog', { category: cat.name })}
-              activeOpacity={0.75}
-            >
-              <View style={[styles.catIconCircle, { backgroundColor: cat.bg }]}>
-                <Ionicons name={cat.icon as any} size={22} color={cat.color} />
-              </View>
-              <Text style={styles.catName} numberOfLines={1}>
-                {cat.name}
-              </Text>
-              <Text style={styles.catNameMr} numberOfLines={1}>
-                {cat.name_mr}
-              </Text>
-            </TouchableOpacity>
-          ))}
+          {categories.map((cat) => {
+            const catName =
+              currentLang === 'mr' ? cat.name_mr : currentLang === 'hi' ? cat.name_hi : cat.name_en;
+
+            return (
+              <TouchableOpacity
+                key={cat.id}
+                style={styles.categoryCard}
+                onPress={() => onNavigate('catalog', { category: cat.name_en })}
+                activeOpacity={0.75}
+              >
+                <View style={[styles.catIconCircle, { backgroundColor: cat.bg }]}>
+                  <Ionicons name={cat.icon as any} size={22} color={cat.color} />
+                </View>
+                <Text style={styles.catName} numberOfLines={2}>
+                  {catName}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
         {/* Featured Hero Banner: Monsoon Crop Protection Fest */}
@@ -317,17 +437,15 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
           <View style={styles.heroFestBadgesRow}>
             <View style={styles.heroWhitePill}>
               <Ionicons name="shield-checkmark" size={12} color="#15803d" />
-              <Text style={styles.heroWhitePillText}>Govt Subsidy Verified</Text>
+              <Text style={styles.heroWhitePillText}>{t('subsidyVerified')}</Text>
             </View>
             <View style={styles.heroWhitePill}>
-              <Text style={styles.heroWhitePillText}>Free Delivery &gt; ₹999</Text>
+              <Text style={styles.heroWhitePillText}>{t('freeDelivery')}</Text>
             </View>
           </View>
 
-          <Text style={styles.heroFestTitle}>Monsoon Crop Protection Fest</Text>
-          <Text style={styles.heroFestSubtitle}>
-            Up to 25% Off on Certified Organic Fertilizers & Hybrid Seeds. खरीप विशेष सवलत योजना.
-          </Text>
+          <Text style={styles.heroFestTitle}>{t('festTitle')}</Text>
+          <Text style={styles.heroFestSubtitle}>{t('festSub')}</Text>
 
           <View style={styles.heroFestActionRow}>
             <TouchableOpacity
@@ -335,25 +453,25 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
               onPress={() => onNavigate('catalog', { category: 'Fertilizers' })}
               activeOpacity={0.85}
             >
-              <Text style={styles.claimOfferBtnText}>Claim Offer / ऑफर पहा</Text>
+              <Text style={styles.claimOfferBtnText}>{t('claimOffer')}</Text>
               <Ionicons name="arrow-forward" size={14} color="#15803d" />
             </TouchableOpacity>
 
             <View style={styles.limitedStockRow}>
               <Ionicons name="time-outline" size={14} color="#ffffff" />
-              <Text style={styles.limitedStockText}>Limited Stock</Text>
+              <Text style={styles.limitedStockText}>{t('limitedStock')}</Text>
             </View>
           </View>
         </View>
 
         {/* Section: Recommended for You */}
         <View style={styles.sectionHeaderRow}>
-          <View>
-            <Text style={styles.sectionTitle}>Recommended for You</Text>
-            <Text style={styles.sectionSubtitleMarathi}>तुमच्या शेतासाठी शिफारस केलेली उत्पादने</Text>
+          <View style={{ flex: 1, marginRight: 8 }}>
+            <Text style={styles.sectionTitle}>{t('recommendedTitle')}</Text>
+            <Text style={styles.sectionSubtitle}>{t('recommendedSub')}</Text>
           </View>
           <TouchableOpacity onPress={() => onNavigate('catalog')} activeOpacity={0.7}>
-            <Text style={styles.viewAllLink}>See All &gt;</Text>
+            <Text style={styles.viewAllLink}>{t('viewAll')}</Text>
           </TouchableOpacity>
         </View>
 
@@ -384,7 +502,7 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
             <View style={styles.productInfoCol}>
               <View style={styles.stockRatingRow}>
                 <View style={styles.inStockBadge}>
-                  <Text style={styles.inStockBadgeText}>In Stock / उपलब्ध</Text>
+                  <Text style={styles.inStockBadgeText}>{t('inStock')}</Text>
                 </View>
                 <View style={styles.ratingBadge}>
                   <Ionicons name="star" size={12} color="#f59e0b" />
@@ -429,7 +547,7 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
             activeOpacity={0.8}
           >
             <Ionicons name="cart" size={16} color="#ffffff" />
-            <Text style={styles.addToCartBtnText}>Add to Cart / खरेदी करा</Text>
+            <Text style={styles.addToCartBtnText}>{t('addToCart')}</Text>
           </TouchableOpacity>
         </View>
 
@@ -448,7 +566,7 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
             <View style={styles.productImgContainer}>
               <Image
                 source={{
-                  uri: 'https://images.unsplash.com/photo-1592417817098-8f3d6eb2252a?auto=format&fit=crop&w=600&q=80',
+                  uri: 'https://images.unsplash.com/photo-1592417817098-8f3d6ef2252a?auto=format&fit=crop&w=600&q=80',
                 }}
                 style={styles.productImg}
               />
@@ -460,7 +578,7 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
             <View style={styles.productInfoCol}>
               <View style={styles.stockRatingRow}>
                 <View style={styles.inStockBadge}>
-                  <Text style={styles.inStockBadgeText}>In Stock / उपलब्ध</Text>
+                  <Text style={styles.inStockBadgeText}>{t('inStock')}</Text>
                 </View>
                 <View style={styles.ratingBadge}>
                   <Ionicons name="star" size={12} color="#f59e0b" />
@@ -481,7 +599,7 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
 
               <View style={styles.priceRow}>
                 <Text style={styles.currentPrice}>₹225</Text>
-                <Text style={styles.packUnit}>/ Bottle (Equivalent to 1 Bag)</Text>
+                <Text style={styles.packUnit}>/ Bottle (1 Bag Equiv.)</Text>
               </View>
             </View>
           </TouchableOpacity>
@@ -497,32 +615,32 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
                 pack_size: '500ml Bottle (Equivalent to 1 Bag)',
                 shop_name: 'Sahyadri Agro Center',
                 image_url:
-                  'https://images.unsplash.com/photo-1592417817098-8f3d6eb2252a?auto=format&fit=crop&w=600&q=80',
+                  'https://images.unsplash.com/photo-1592417817098-8f3d6ef2252a?auto=format&fit=crop&w=600&q=80',
               });
               showAddedNotification('IFFCO Nano Urea');
             }}
             activeOpacity={0.8}
           >
             <Ionicons name="cart" size={16} color="#ffffff" />
-            <Text style={styles.addToCartBtnText}>Add to Cart / खरेदी करा</Text>
+            <Text style={styles.addToCartBtnText}>{t('addToCart')}</Text>
           </TouchableOpacity>
         </View>
 
         {/* Section: Nearby Agro Centers */}
         <View style={styles.sectionHeaderRow}>
-          <View>
-            <Text style={styles.sectionTitle}>Nearby Agro Centers</Text>
-            <Text style={styles.sectionSubtitleMarathi}>तुमच्या परिसरातील अधिकृत कृषी दुकाने</Text>
+          <View style={{ flex: 1, marginRight: 8 }}>
+            <Text style={styles.sectionTitle}>{t('nearbyCenters')}</Text>
+            <Text style={styles.sectionSubtitle}>{t('nearbySub')}</Text>
           </View>
           <TouchableOpacity onPress={() => onNavigate('nearby_nurseries')} activeOpacity={0.7}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={styles.viewAllLink}>Map View </Text>
+              <Text style={styles.viewAllLink}>{t('mapView')} </Text>
               <Ionicons name="map-outline" size={13} color="#15803d" />
             </View>
           </TouchableOpacity>
         </View>
 
-        {/* Shop 1: Patil Krushi Seva Kendra */}
+        {/* Shop 1 */}
         <TouchableOpacity
           style={styles.shopCard}
           onPress={() => onNavigate('shop_details', { shopId: 'patil-krushi-seva-kendra' })}
@@ -538,23 +656,20 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
             <View style={styles.shopBadgesRow}>
               <View style={styles.verifiedDealerPill}>
                 <Ionicons name="shield-checkmark" size={10} color="#15803d" />
-                <Text style={styles.verifiedDealerText}>Verified Dealer</Text>
+                <Text style={styles.verifiedDealerText}>{t('verifiedDealer')}</Text>
               </View>
               <Text style={styles.shopRating}>★ 4.8</Text>
             </View>
             <Text style={styles.shopAddress} numberOfLines={1}>
-              APMC Market, Niphad • 1.4 km away
+              APMC Market, Niphad • 1.4 km
             </Text>
           </View>
-          <TouchableOpacity
-            style={styles.viewShopBtn}
-            onPress={() => onNavigate('shop_details', { shopId: 'patil-krushi-seva-kendra' })}
-          >
-            <Text style={styles.viewShopBtnText}>View Shop</Text>
-          </TouchableOpacity>
+          <View style={styles.viewShopBtn}>
+            <Text style={styles.viewShopBtnText}>{t('viewShop')}</Text>
+          </View>
         </TouchableOpacity>
 
-        {/* Shop 2: Kisan Suvidha Fertilizers */}
+        {/* Shop 2 */}
         <TouchableOpacity
           style={styles.shopCard}
           onPress={() => onNavigate('shop_details', { shopId: 'kisan-suvidha-fertilizers' })}
@@ -570,30 +685,27 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
             <View style={styles.shopBadgesRow}>
               <View style={styles.verifiedDealerPill}>
                 <Ionicons name="shield-checkmark" size={10} color="#15803d" />
-                <Text style={styles.verifiedDealerText}>Verified Dealer</Text>
+                <Text style={styles.verifiedDealerText}>{t('verifiedDealer')}</Text>
               </View>
               <Text style={styles.shopRating}>★ 4.6</Text>
             </View>
             <Text style={styles.shopAddress} numberOfLines={1}>
-              Station Road, Niphad • 2.8 km away
+              Station Road, Niphad • 2.8 km
             </Text>
           </View>
-          <TouchableOpacity
-            style={styles.viewShopBtn}
-            onPress={() => onNavigate('shop_details', { shopId: 'kisan-suvidha-fertilizers' })}
-          >
-            <Text style={styles.viewShopBtnText}>View Shop</Text>
-          </TouchableOpacity>
+          <View style={styles.viewShopBtn}>
+            <Text style={styles.viewShopBtnText}>{t('viewShop')}</Text>
+          </View>
         </TouchableOpacity>
 
-        {/* Section: Best-Selling Products */}
+        {/* Section: Best-Selling Products (2-Col Responsive Grid) */}
         <View style={styles.sectionHeaderRow}>
-          <View>
-            <Text style={styles.sectionTitle}>Best-Selling Products</Text>
-            <Text style={styles.sectionSubtitleMarathi}>सर्वाधिक पसंतीची उत्पादने</Text>
+          <View style={{ flex: 1, marginRight: 8 }}>
+            <Text style={styles.sectionTitle}>{t('bestSellingTitle')}</Text>
+            <Text style={styles.sectionSubtitle}>{t('bestSellingSub')}</Text>
           </View>
           <TouchableOpacity onPress={() => onNavigate('catalog')} activeOpacity={0.7}>
-            <Text style={styles.viewAllLink}>More &gt;</Text>
+            <Text style={styles.viewAllLink}>{t('viewAll')}</Text>
           </TouchableOpacity>
         </View>
 
@@ -623,10 +735,10 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
               <Text style={styles.bestItemTitle} numberOfLines={2}>
                 Dhanuka EM-1 Bio-fertilizer (1L)
               </Text>
-              <Text style={styles.bestItemSeller}>Gramin Agro World</Text>
+              <Text style={styles.bestItemSeller} numberOfLines={1}>Gramin Agro World</Text>
               <View style={styles.bestItemPriceRow}>
                 <Text style={styles.bestItemPrice}>₹480</Text>
-                <Text style={styles.bestItemStock}>In Stock</Text>
+                <Text style={styles.bestItemStock}>{t('inStock')}</Text>
               </View>
             </TouchableOpacity>
 
@@ -648,7 +760,7 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
               activeOpacity={0.8}
             >
               <Ionicons name="add" size={16} color="#ffffff" />
-              <Text style={styles.bestItemAddBtnText}>Add</Text>
+              <Text style={styles.bestItemAddBtnText}>{t('addToCart')}</Text>
             </TouchableOpacity>
           </View>
 
@@ -675,12 +787,12 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
                 </View>
               </View>
               <Text style={styles.bestItemTitle} numberOfLines={2}>
-                Tata Rallis Tafgor Insecticide (250ml)
+                Tata Rallis Tafgor Insecticide
               </Text>
-              <Text style={styles.bestItemSeller}>Patil Krushi Seva</Text>
+              <Text style={styles.bestItemSeller} numberOfLines={1}>Patil Krushi Seva</Text>
               <View style={styles.bestItemPriceRow}>
                 <Text style={styles.bestItemPrice}>₹320</Text>
-                <Text style={styles.bestItemStock}>In Stock</Text>
+                <Text style={styles.bestItemStock}>{t('inStock')}</Text>
               </View>
             </TouchableOpacity>
 
@@ -702,76 +814,88 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
               activeOpacity={0.8}
             >
               <Ionicons name="add" size={16} color="#ffffff" />
-              <Text style={styles.bestItemAddBtnText}>Add</Text>
+              <Text style={styles.bestItemAddBtnText}>{t('addToCart')}</Text>
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* Section: Recently Viewed */}
-        <View style={styles.sectionHeaderRow}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Ionicons name="time-outline" size={16} color="#15803d" style={{ marginRight: 6 }} />
-            <Text style={styles.sectionTitle}>Recently Viewed</Text>
-          </View>
-          <Text style={styles.sectionSubtitleMarathi}>अलीकडे पाहिलेले</Text>
-        </View>
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.recentScroll}>
-          <TouchableOpacity
-            style={styles.recentPill}
-            onPress={() =>
-              onNavigate('product_details', {
-                productId: 'prod-jain-drip-16mm',
-                productName: 'Jain Drip Lateral 16mm',
-              })
-            }
-            activeOpacity={0.8}
-          >
-            <View style={styles.recentIconSquare}>
-              <Ionicons name="water" size={18} color="#0284c7" />
-            </View>
-            <View>
-              <Text style={styles.recentTitle}>Jain Drip Lateral 16mm</Text>
-              <Text style={styles.recentPrice}>₹1,450 / Bundle</Text>
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.recentPill}
-            onPress={() => onNavigate('catalog', { search: 'Bayer' })}
-            activeOpacity={0.8}
-          >
-            <View style={[styles.recentIconSquare, { backgroundColor: '#dcfce7' }]}>
-              <Ionicons name="shield-checkmark" size={18} color="#15803d" />
-            </View>
-            <View>
-              <Text style={styles.recentTitle}>Bayer Crop Science</Text>
-              <Text style={styles.recentPrice}>₹340 / Pack</Text>
-            </View>
-          </TouchableOpacity>
-        </ScrollView>
-
         {/* Need Agronomist Help Card */}
         <View style={styles.agronomistCard}>
           <View style={styles.agronomistIconCircle}>
-            <Ionicons name="headset" size={26} color="#15803d" />
+            <Ionicons name="headset" size={24} color="#15803d" />
           </View>
           <View style={styles.agronomistInfo}>
-            <Text style={styles.agronomistTitle}>Need Agronomist Help?</Text>
-            <Text style={styles.agronomistSubtitle}>आमच्या कृषी सल्लागाराशी मोफत बोला</Text>
+            <Text style={styles.agronomistTitle}>{t('agronomistTitle')}</Text>
+            <Text style={styles.agronomistSubtitle}>{t('agronomistSub')}</Text>
           </View>
           <TouchableOpacity
             style={styles.callNowBtn}
             onPress={handleCallAgronomist}
             activeOpacity={0.8}
           >
-            <Ionicons name="call" size={15} color="#ffffff" style={{ marginRight: 4 }} />
-            <Text style={styles.callNowBtnText}>Call Now</Text>
+            <Ionicons name="call" size={14} color="#ffffff" style={{ marginRight: 4 }} />
+            <Text style={styles.callNowBtnText}>{t('callNow')}</Text>
           </TouchableOpacity>
         </View>
-
-        <View style={{ height: 20 }} />
       </ScrollView>
+
+      {/* Language Selector Modal */}
+      <Modal
+        visible={langModalVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setLangModalVisible(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalBackdrop}
+          activeOpacity={1}
+          onPress={() => setLangModalVisible(false)}
+        >
+          <View style={styles.langModalBox}>
+            <View style={styles.langModalHeader}>
+              <Ionicons name="globe-outline" size={20} color="#15803d" style={{ marginRight: 6 }} />
+              <Text style={styles.langModalTitle}>{t('selectLanguage')}</Text>
+            </View>
+
+            <TouchableOpacity
+              style={[styles.langOptionItem, currentLang === 'en' && styles.langOptionItemActive]}
+              onPress={() => handleSelectLanguage('en')}
+            >
+              <Text style={[styles.langOptionText, currentLang === 'en' && styles.langOptionTextActive]}>
+                English (English)
+              </Text>
+              {currentLang === 'en' && <Ionicons name="checkmark-circle" size={18} color="#15803d" />}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.langOptionItem, currentLang === 'mr' && styles.langOptionItemActive]}
+              onPress={() => handleSelectLanguage('mr')}
+            >
+              <Text style={[styles.langOptionText, currentLang === 'mr' && styles.langOptionTextActive]}>
+                मराठी (Marathi)
+              </Text>
+              {currentLang === 'mr' && <Ionicons name="checkmark-circle" size={18} color="#15803d" />}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.langOptionItem, currentLang === 'hi' && styles.langOptionItemActive]}
+              onPress={() => handleSelectLanguage('hi')}
+            >
+              <Text style={[styles.langOptionText, currentLang === 'hi' && styles.langOptionTextActive]}>
+                हिंदी (Hindi)
+              </Text>
+              {currentLang === 'hi' && <Ionicons name="checkmark-circle" size={18} color="#15803d" />}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.closeLangModalBtn}
+              onPress={() => setLangModalVisible(false)}
+            >
+              <Text style={styles.closeLangModalBtnText}>{t('close')}</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
 
       {/* Sticky Bottom Navigation Bar */}
       <FarmerBottomNav activeTab="home" onNavigate={onNavigate} />
@@ -786,34 +910,31 @@ const styles = StyleSheet.create({
   },
   toastCard: {
     position: 'absolute',
-    top: 55,
-    left: 20,
-    right: 20,
+    top: 50,
+    left: 16,
+    right: 16,
     backgroundColor: '#15803d',
     paddingVertical: 10,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     borderRadius: 8,
     flexDirection: 'row',
     alignItems: 'center',
     zIndex: 999,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 10,
+    elevation: 8,
   },
   toastText: {
     color: '#ffffff',
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '700',
+    flex: 1,
   },
   headerBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 10,
+    paddingHorizontal: 14,
+    paddingTop: 8,
+    paddingBottom: 8,
     backgroundColor: '#ffffff',
     borderBottomWidth: 1,
     borderBottomColor: '#f1f5f9',
@@ -823,8 +944,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   logoBadge: {
-    width: 36,
-    height: 36,
+    width: 34,
+    height: 34,
     borderRadius: 8,
     backgroundColor: '#15803d',
     alignItems: 'center',
@@ -832,19 +953,19 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   brandName: {
-    fontSize: 17,
-    fontWeight: '800',
+    fontSize: 16,
+    fontWeight: '900',
     color: '#0f172a',
     marginRight: 6,
   },
   modeBadge: {
     backgroundColor: '#dcfce7',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
     borderRadius: 4,
   },
   modeBadgeText: {
-    fontSize: 10,
+    fontSize: 9.5,
     fontWeight: '700',
     color: '#15803d',
   },
@@ -854,7 +975,7 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   subModeText: {
-    fontSize: 10,
+    fontSize: 9.5,
     color: '#15803d',
     fontWeight: '600',
     marginLeft: 3,
@@ -862,7 +983,7 @@ const styles = StyleSheet.create({
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
   iconBtn: {
     position: 'relative',
@@ -885,7 +1006,7 @@ const styles = StyleSheet.create({
   },
   notifBadgeText: {
     color: '#ffffff',
-    fontSize: 9,
+    fontSize: 8.5,
     fontWeight: '800',
   },
   cartBadge: {
@@ -903,64 +1024,69 @@ const styles = StyleSheet.create({
   },
   cartBadgeText: {
     color: '#ffffff',
-    fontSize: 9,
+    fontSize: 8.5,
     fontWeight: '800',
+  },
+  langSwitchBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f0fdf4',
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
   },
   langSwitchText: {
     fontSize: 11,
-    fontWeight: '700',
-    color: '#0f172a',
+    fontWeight: '800',
+    color: '#15803d',
   },
   scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 20,
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 90, // Leave room for persistent bottom navigation
   },
   greetingCard: {
     backgroundColor: '#ffffff',
     borderRadius: 12,
-    padding: 14,
+    padding: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    marginBottom: 12,
+    marginBottom: 10,
   },
   greetingLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
-    marginRight: 10,
+    marginRight: 8,
   },
   avatarCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: '#dcfce7',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
+    marginRight: 10,
   },
   avatarInitials: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '800',
     color: '#15803d',
   },
   greetingTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#0f172a',
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#64748b',
   },
   farmerNameText: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 15,
+    fontWeight: '900',
     color: '#0f172a',
-  },
-  greetingSub: {
-    fontSize: 11,
-    color: '#16a34a',
-    marginTop: 2,
   },
   locationPill: {
     flexDirection: 'row',
@@ -969,20 +1095,21 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#bbf7d0',
     paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 16,
+    paddingVertical: 4,
+    borderRadius: 14,
+    maxWidth: 120,
   },
   locationText: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 10.5,
+    fontWeight: '700',
     color: '#15803d',
-    marginHorizontal: 4,
-    maxWidth: 90,
+    marginHorizontal: 3,
+    flexShrink: 1,
   },
   searchBarWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 12,
     gap: 8,
   },
   searchInputBox: {
@@ -993,17 +1120,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#cbd5e1',
     borderRadius: 10,
-    paddingHorizontal: 12,
-    height: 44,
+    paddingHorizontal: 10,
+    height: 42,
   },
   searchInput: {
     flex: 1,
-    fontSize: 13,
+    fontSize: 12.5,
     color: '#0f172a',
   },
   filterBtn: {
-    width: 44,
-    height: 44,
+    width: 42,
+    height: 42,
     backgroundColor: '#ffffff',
     borderWidth: 1,
     borderColor: '#cbd5e1',
@@ -1015,80 +1142,67 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 8,
-    marginBottom: 10,
+    marginTop: 6,
+    marginBottom: 8,
   },
   sectionTitle: {
-    fontSize: 16,
+    fontSize: 14.5,
     fontWeight: '800',
     color: '#0f172a',
   },
-  sectionSubtitleMarathi: {
-    fontSize: 11,
+  sectionSubtitle: {
+    fontSize: 10,
     color: '#64748b',
-    marginLeft: 6,
+    marginTop: 1,
   },
   viewAllLink: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
     color: '#15803d',
   },
   categoriesGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
-    marginBottom: 16,
+    justifyContent: 'space-between',
+    marginBottom: 12,
   },
   categoryCard: {
-    width: '31%',
+    width: '31.5%',
     backgroundColor: '#ffffff',
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 6,
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 4,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: '#f1f5f9',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 3,
-    elevation: 2,
+    marginBottom: 8,
+    elevation: 1,
   },
   catIconCircle: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
+    marginBottom: 6,
   },
   catName: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '700',
     color: '#0f172a',
     textAlign: 'center',
   },
-  catNameMr: {
-    fontSize: 10,
-    color: '#64748b',
-    textAlign: 'center',
-    marginTop: 2,
-  },
   heroFestBanner: {
     backgroundColor: '#14532d',
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 18,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 4,
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 14,
   },
   heroFestBadgesRow: {
     flexDirection: 'row',
-    gap: 8,
-    marginBottom: 10,
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 8,
   },
   heroWhitePill: {
     flexDirection: 'row',
@@ -1096,43 +1210,45 @@ const styles = StyleSheet.create({
     backgroundColor: '#f0fdf4',
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 12,
+    borderRadius: 10,
     gap: 4,
   },
   heroWhitePillText: {
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: 9.5,
+    fontWeight: '800',
     color: '#15803d',
   },
   heroFestTitle: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '900',
     color: '#ffffff',
-    lineHeight: 24,
-    marginBottom: 6,
+    lineHeight: 22,
+    marginBottom: 4,
   },
   heroFestSubtitle: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#dcfce7',
-    lineHeight: 18,
-    marginBottom: 14,
+    lineHeight: 16,
+    marginBottom: 10,
   },
   heroFestActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   claimOfferBtn: {
     backgroundColor: '#ffffff',
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 8,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    borderRadius: 6,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
   claimOfferBtnText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '800',
     color: '#15803d',
   },
@@ -1142,29 +1258,29 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   limitedStockText: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '600',
     color: '#ffffff',
   },
   productCard: {
     backgroundColor: '#ffffff',
     borderRadius: 12,
-    padding: 12,
+    padding: 10,
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    marginBottom: 12,
+    marginBottom: 10,
   },
   productCardTop: {
     flexDirection: 'row',
-    marginBottom: 10,
+    marginBottom: 8,
   },
   productImgContainer: {
-    width: 90,
-    height: 90,
+    width: 80,
+    height: 80,
     borderRadius: 8,
     overflow: 'hidden',
     position: 'relative',
-    marginRight: 12,
+    marginRight: 10,
     backgroundColor: '#f1f5f9',
   },
   productImg: {
@@ -1173,16 +1289,16 @@ const styles = StyleSheet.create({
   },
   discountBadge: {
     position: 'absolute',
-    top: 4,
-    left: 4,
+    top: 3,
+    left: 3,
     backgroundColor: '#15803d',
     paddingHorizontal: 5,
-    paddingVertical: 2,
+    paddingVertical: 1,
     borderRadius: 4,
   },
   discountBadgeText: {
     color: '#ffffff',
-    fontSize: 9,
+    fontSize: 8.5,
     fontWeight: '800',
   },
   productInfoCol: {
@@ -1193,7 +1309,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 4,
+    marginBottom: 2,
   },
   inStockBadge: {
     backgroundColor: '#f0fdf4',
@@ -1202,8 +1318,8 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   inStockBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: 9.5,
+    fontWeight: '800',
     color: '#15803d',
   },
   ratingBadge: {
@@ -1212,51 +1328,51 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   ratingBadgeText: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '700',
     color: '#475569',
   },
   productCardTitle: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '800',
     color: '#0f172a',
-    lineHeight: 18,
-    marginBottom: 2,
+    lineHeight: 17,
   },
   sellerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginBottom: 4,
+    marginTop: 2,
   },
   sellerText: {
-    fontSize: 11,
+    fontSize: 10.5,
     color: '#64748b',
   },
   priceRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
+    marginTop: 2,
   },
   currentPrice: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '900',
     color: '#0f172a',
     marginRight: 6,
   },
   originalPrice: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#94a3b8',
     textDecorationLine: 'line-through',
     marginRight: 4,
   },
   packUnit: {
-    fontSize: 10,
+    fontSize: 9.5,
     color: '#64748b',
   },
   addToCartBtn: {
     backgroundColor: '#15803d',
     borderRadius: 8,
-    paddingVertical: 10,
+    paddingVertical: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1264,22 +1380,22 @@ const styles = StyleSheet.create({
   },
   addToCartBtnText: {
     color: '#ffffff',
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '800',
   },
   shopCard: {
     backgroundColor: '#ffffff',
     borderRadius: 12,
-    padding: 12,
+    padding: 10,
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    marginBottom: 10,
+    marginBottom: 8,
   },
   shopIconSquare: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     borderRadius: 8,
     backgroundColor: '#dcfce7',
     alignItems: 'center',
@@ -1290,7 +1406,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   shopName: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '800',
     color: '#0f172a',
   },
@@ -1298,7 +1414,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginVertical: 3,
+    marginVertical: 2,
   },
   verifiedDealerPill: {
     flexDirection: 'row',
@@ -1306,33 +1422,33 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   verifiedDealerText: {
-    fontSize: 10,
+    fontSize: 9.5,
     fontWeight: '700',
     color: '#15803d',
   },
   shopRating: {
-    fontSize: 10,
+    fontSize: 9.5,
     fontWeight: '700',
     color: '#475569',
   },
   shopAddress: {
-    fontSize: 11,
+    fontSize: 10.5,
     color: '#64748b',
   },
   viewShopBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 10,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
   },
   viewShopBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 11,
+    fontWeight: '800',
     color: '#15803d',
-    textDecorationLine: 'underline',
   },
   bestSellingGrid: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     gap: 10,
-    marginBottom: 16,
+    marginBottom: 14,
   },
   bestItemCard: {
     flex: 1,
@@ -1344,12 +1460,12 @@ const styles = StyleSheet.create({
   },
   bestItemImgWrap: {
     width: '100%',
-    height: 110,
+    height: 100,
     borderRadius: 8,
     overflow: 'hidden',
     position: 'relative',
     backgroundColor: '#f1f5f9',
-    marginBottom: 8,
+    marginBottom: 6,
   },
   bestItemImg: {
     width: '100%',
@@ -1366,18 +1482,18 @@ const styles = StyleSheet.create({
   },
   itemTagPillText: {
     color: '#ffffff',
-    fontSize: 9,
+    fontSize: 8.5,
     fontWeight: '700',
   },
   bestItemTitle: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '800',
     color: '#0f172a',
-    height: 32,
+    minHeight: 32,
     marginBottom: 2,
   },
   bestItemSeller: {
-    fontSize: 10,
+    fontSize: 9.5,
     color: '#64748b',
     marginBottom: 4,
   },
@@ -1385,22 +1501,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'baseline',
-    marginBottom: 8,
+    marginBottom: 6,
   },
   bestItemPrice: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '900',
     color: '#0f172a',
   },
   bestItemStock: {
-    fontSize: 9,
+    fontSize: 8.5,
     color: '#15803d',
     fontWeight: '700',
   },
   bestItemAddBtn: {
     backgroundColor: '#15803d',
     borderRadius: 6,
-    paddingVertical: 7,
+    paddingVertical: 6,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1408,47 +1524,13 @@ const styles = StyleSheet.create({
   },
   bestItemAddBtnText: {
     color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  recentScroll: {
-    flexDirection: 'row',
-    marginBottom: 16,
-  },
-  recentPill: {
-    backgroundColor: '#ffffff',
-    borderRadius: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    marginRight: 10,
-    gap: 8,
-  },
-  recentIconSquare: {
-    width: 32,
-    height: 32,
-    borderRadius: 6,
-    backgroundColor: '#e0f2fe',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  recentTitle: {
     fontSize: 11,
-    fontWeight: '700',
-    color: '#0f172a',
-  },
-  recentPrice: {
-    fontSize: 10,
-    color: '#64748b',
-    fontWeight: '600',
+    fontWeight: '800',
   },
   agronomistCard: {
     backgroundColor: '#f0fdf4',
     borderRadius: 12,
-    padding: 14,
+    padding: 12,
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
@@ -1456,9 +1538,9 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   agronomistIconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: '#dcfce7',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1468,26 +1550,89 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   agronomistTitle: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '800',
     color: '#0f172a',
   },
   agronomistSubtitle: {
-    fontSize: 10,
+    fontSize: 9.5,
     color: '#15803d',
     marginTop: 2,
   },
   callNowBtn: {
     backgroundColor: '#166534',
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 8,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    borderRadius: 6,
     flexDirection: 'row',
     alignItems: 'center',
   },
   callNowBtnText: {
     color: '#ffffff',
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '800',
+  },
+
+  // Modal
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  langModalBox: {
+    width: '100%',
+    maxWidth: 320,
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 16,
+    elevation: 5,
+  },
+  langModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  langModalTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  langOptionItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    marginBottom: 6,
+    backgroundColor: '#f8fafc',
+  },
+  langOptionItemActive: {
+    backgroundColor: '#f0fdf4',
+    borderWidth: 1,
+    borderColor: '#86efac',
+  },
+  langOptionText: {
+    fontSize: 13,
+    color: '#334155',
+    fontWeight: '600',
+  },
+  langOptionTextActive: {
+    color: '#15803d',
+    fontWeight: '800',
+  },
+  closeLangModalBtn: {
+    marginTop: 10,
+    paddingVertical: 10,
+    alignItems: 'center',
+    backgroundColor: '#f1f5f9',
+    borderRadius: 8,
+  },
+  closeLangModalBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#475569',
   },
 });
