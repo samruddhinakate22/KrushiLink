@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
+import { useTheme } from '@/context/ThemeContext';
 
 export type FarmerTab = 'home' | 'categories' | 'cart' | 'orders' | 'profile';
 
@@ -14,6 +15,7 @@ interface FarmerBottomNavProps {
 export const FarmerBottomNav: React.FC<FarmerBottomNavProps> = ({ activeTab, onNavigate }) => {
   const { totalCount } = useCart();
   const { language } = useAuth();
+  const { isDark, colors } = useTheme();
 
   const labels = {
     home: language === 'mr' ? 'मुख्य' : language === 'hi' ? 'होम' : 'Home',
@@ -23,22 +25,26 @@ export const FarmerBottomNav: React.FC<FarmerBottomNavProps> = ({ activeTab, onN
     profile: language === 'mr' ? 'प्रोफाइल' : language === 'hi' ? 'प्रोफ़ाइल' : 'Profile',
   };
 
+  const activeColor = '#15803d';
+  const inactiveColor = isDark ? '#94a3b8' : '#64748b';
+  const activeBg = isDark ? '#14532d' : '#bbf7d0';
+
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, isDark && { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
       {/* Home Tab */}
       <TouchableOpacity
         style={styles.tabItem}
         onPress={() => onNavigate('home')}
         activeOpacity={0.7}
       >
-        <View style={[styles.iconWrapper, activeTab === 'home' && styles.iconWrapperActive]}>
+        <View style={[styles.iconWrapper, activeTab === 'home' && { backgroundColor: activeBg }]}>
           <Ionicons
             name={activeTab === 'home' ? 'home' : 'home-outline'}
             size={22}
-            color={activeTab === 'home' ? '#15803d' : '#64748b'}
+            color={activeTab === 'home' ? activeColor : inactiveColor}
           />
         </View>
-        <Text style={[styles.tabLabel, activeTab === 'home' && styles.tabLabelActive]}>
+        <Text style={[styles.tabLabel, { color: inactiveColor }, activeTab === 'home' && styles.tabLabelActive]}>
           {labels.home}
         </Text>
       </TouchableOpacity>
@@ -49,14 +55,14 @@ export const FarmerBottomNav: React.FC<FarmerBottomNavProps> = ({ activeTab, onN
         onPress={() => onNavigate('catalog')}
         activeOpacity={0.7}
       >
-        <View style={[styles.iconWrapper, activeTab === 'categories' && styles.iconWrapperActive]}>
+        <View style={[styles.iconWrapper, activeTab === 'categories' && { backgroundColor: activeBg }]}>
           <Ionicons
             name={activeTab === 'categories' ? 'grid' : 'grid-outline'}
             size={21}
-            color={activeTab === 'categories' ? '#15803d' : '#64748b'}
+            color={activeTab === 'categories' ? activeColor : inactiveColor}
           />
         </View>
-        <Text style={[styles.tabLabel, activeTab === 'categories' && styles.tabLabelActive]}>
+        <Text style={[styles.tabLabel, { color: inactiveColor }, activeTab === 'categories' && styles.tabLabelActive]}>
           {labels.categories}
         </Text>
       </TouchableOpacity>
@@ -67,11 +73,11 @@ export const FarmerBottomNav: React.FC<FarmerBottomNavProps> = ({ activeTab, onN
         onPress={() => onNavigate('cart')}
         activeOpacity={0.7}
       >
-        <View style={[styles.iconWrapper, activeTab === 'cart' && styles.iconWrapperActive]}>
+        <View style={[styles.iconWrapper, activeTab === 'cart' && { backgroundColor: activeBg }]}>
           <Ionicons
             name={activeTab === 'cart' ? 'cart' : 'cart-outline'}
             size={22}
-            color={activeTab === 'cart' ? '#15803d' : '#64748b'}
+            color={activeTab === 'cart' ? activeColor : inactiveColor}
           />
           {totalCount > 0 ? (
             <View style={styles.badge}>
@@ -79,7 +85,7 @@ export const FarmerBottomNav: React.FC<FarmerBottomNavProps> = ({ activeTab, onN
             </View>
           ) : null}
         </View>
-        <Text style={[styles.tabLabel, activeTab === 'cart' && styles.tabLabelActive]}>
+        <Text style={[styles.tabLabel, { color: inactiveColor }, activeTab === 'cart' && styles.tabLabelActive]}>
           {labels.cart}
         </Text>
       </TouchableOpacity>
@@ -90,14 +96,14 @@ export const FarmerBottomNav: React.FC<FarmerBottomNavProps> = ({ activeTab, onN
         onPress={() => onNavigate('my_orders')}
         activeOpacity={0.7}
       >
-        <View style={[styles.iconWrapper, activeTab === 'orders' && styles.iconWrapperActive]}>
+        <View style={[styles.iconWrapper, activeTab === 'orders' && { backgroundColor: activeBg }]}>
           <Ionicons
             name={activeTab === 'orders' ? 'receipt' : 'receipt-outline'}
             size={21}
-            color={activeTab === 'orders' ? '#15803d' : '#64748b'}
+            color={activeTab === 'orders' ? activeColor : inactiveColor}
           />
         </View>
-        <Text style={[styles.tabLabel, activeTab === 'orders' && styles.tabLabelActive]}>
+        <Text style={[styles.tabLabel, { color: inactiveColor }, activeTab === 'orders' && styles.tabLabelActive]}>
           {labels.orders}
         </Text>
       </TouchableOpacity>
@@ -108,14 +114,14 @@ export const FarmerBottomNav: React.FC<FarmerBottomNavProps> = ({ activeTab, onN
         onPress={() => onNavigate('profile')}
         activeOpacity={0.7}
       >
-        <View style={[styles.iconWrapper, activeTab === 'profile' && styles.iconWrapperActive]}>
+        <View style={[styles.iconWrapper, activeTab === 'profile' && { backgroundColor: activeBg }]}>
           <Ionicons
             name={activeTab === 'profile' ? 'person' : 'person-outline'}
             size={21}
-            color={activeTab === 'profile' ? '#15803d' : '#64748b'}
+            color={activeTab === 'profile' ? activeColor : inactiveColor}
           />
         </View>
-        <Text style={[styles.tabLabel, activeTab === 'profile' && styles.tabLabelActive]}>
+        <Text style={[styles.tabLabel, { color: inactiveColor }, activeTab === 'profile' && styles.tabLabelActive]}>
           {labels.profile}
         </Text>
       </TouchableOpacity>

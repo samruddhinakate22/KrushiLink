@@ -6,6 +6,7 @@ import { useFonts } from 'expo-font';
 import { Ionicons } from '@expo/vector-icons';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { CartProvider } from '@/context/CartContext';
+import { ThemeProvider, useTheme } from '@/context/ThemeContext';
 import { CropItem } from '@/services/apiService';
 
 // Farmer Dashboard Screens (Matching modern KrushiLink farmer UI)
@@ -47,6 +48,7 @@ import { RateExperienceView } from '@/components/RateExperienceView';
 
 import { SellerHomeDashboardView } from '@/components/SellerHomeDashboardView';
 import { AdminHomeDashboardView } from '@/components/AdminHomeDashboardView';
+import { ConnectivityStatusBar } from '@/components/ConnectivityStatusBar';
 
 export type ScreenName =
   | 'splash'
@@ -432,9 +434,12 @@ function AppNavigation() {
     }
   };
 
+  const { isDark, colors } = useTheme();
+
   return (
-    <SafeAreaView key={language} style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+    <SafeAreaView key={`${language}-${isDark ? 'dark' : 'light'}`} style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={colors.surface} />
+      <ConnectivityStatusBar />
       {renderScreen()}
     </SafeAreaView>
   );
@@ -455,11 +460,13 @@ export default function RootApp() {
 
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <CartProvider>
-          <AppNavigation />
-        </CartProvider>
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <CartProvider>
+            <AppNavigation />
+          </CartProvider>
+        </AuthProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

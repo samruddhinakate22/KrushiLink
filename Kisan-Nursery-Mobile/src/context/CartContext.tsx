@@ -94,13 +94,8 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [couponDiscount, setCouponDiscount] = useState<number>(50);
   const [priceLockSeconds, setPriceLockSeconds] = useState<number>(864); // 14 min 24 sec
 
-  // Real-time ticking countdown for the 15-minute price lock banner
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setPriceLockSeconds((prev) => (prev > 0 ? prev - 1 : 900));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
+  // Static base lock time (screen-specific ticking moved to FarmerCartView to prevent app-wide re-renders)
+
 
   const addToCart = (product: Partial<CartProduct> & { name: string; price: number }) => {
     setCartItems((prev) => {

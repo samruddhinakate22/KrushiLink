@@ -16,6 +16,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
+import { useTheme } from '@/context/ThemeContext';
 import { apiService, CropItem, NurseryItem, resolveImageUrl } from '@/services/apiService';
 import { FarmerBottomNav } from '@/components/FarmerBottomNav';
 import { LanguageKey } from '@/constants/translations';
@@ -126,6 +127,7 @@ const FARMER_I18N: Record<LanguageKey, Record<string, string>> = {
 export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = ({ onNavigate }) => {
   const { user, language, setLanguage } = useAuth();
   const { addToCart, totalCount } = useCart();
+  const { isDark, colors, toggleTheme } = useTheme();
 
   const [currentLang, setCurrentLang] = useState<LanguageKey>(language || 'en');
   const [langModalVisible, setLangModalVisible] = useState(false);
@@ -254,7 +256,7 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
   ];
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, isDark && { backgroundColor: colors.background }]}>
       {/* Toast Notification */}
       {addedToast ? (
         <View style={styles.toastCard}>
@@ -264,14 +266,14 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
       ) : null}
 
       {/* Top Header Bar */}
-      <View style={styles.headerBar}>
+      <View style={[styles.headerBar, isDark && { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <View style={styles.brandRow}>
           <View style={styles.logoBadge}>
             <Ionicons name="leaf" size={20} color="#ffffff" />
           </View>
           <View>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={styles.brandName}>{t('brandName')}</Text>
+              <Text style={[styles.brandName, isDark && { color: colors.text }]}>{t('brandName')}</Text>
               <View style={styles.modeBadge}>
                 <Text style={styles.modeBadgeText}>कृषिलिंक</Text>
               </View>
@@ -284,13 +286,42 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
         </View>
 
         <View style={styles.headerActions}>
+          {/* Theme Switcher Button */}
+          <TouchableOpacity
+            style={[
+              styles.langSwitchBtn,
+              {
+                backgroundColor: isDark ? '#1e293b' : '#f1f5f9',
+                borderColor: isDark ? '#334155' : '#cbd5e1',
+                paddingHorizontal: 8,
+              },
+            ]}
+            onPress={toggleTheme}
+            activeOpacity={0.7}
+          >
+            <Ionicons
+              name={isDark ? 'sunny' : 'moon'}
+              size={13}
+              color={isDark ? '#f59e0b' : '#64748b'}
+              style={{ marginRight: 3 }}
+            />
+            <Text
+              style={[
+                styles.langSwitchText,
+                { color: isDark ? '#f8fafc' : '#334155', fontWeight: '800', fontSize: 10 },
+              ]}
+            >
+              {isDark ? 'LIGHT' : 'DARK'}
+            </Text>
+          </TouchableOpacity>
+
           {/* Notifications */}
           <TouchableOpacity
             style={styles.iconBtn}
             onPress={() => onNavigate('notifications')}
             activeOpacity={0.7}
           >
-            <Ionicons name="notifications-outline" size={22} color="#1e293b" />
+            <Ionicons name="notifications-outline" size={22} color={isDark ? colors.text : '#1e293b'} />
             <View style={styles.notifBadge}>
               <Text style={styles.notifBadgeText}>3</Text>
             </View>
@@ -302,7 +333,7 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
             onPress={() => onNavigate('cart')}
             activeOpacity={0.7}
           >
-            <Ionicons name="cart-outline" size={22} color="#1e293b" />
+            <Ionicons name="cart-outline" size={22} color={isDark ? colors.text : '#1e293b'} />
             {totalCount > 0 ? (
               <View style={styles.cartBadge}>
                 <Text style={styles.cartBadgeText}>{totalCount}</Text>

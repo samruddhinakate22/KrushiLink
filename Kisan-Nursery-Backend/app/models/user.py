@@ -11,6 +11,8 @@ class User(Base):
     email = Column(String(150), unique=True, index=True, nullable=True)
     password_hash = Column(String(255), nullable=True)
     avatar_url = Column(String(255), nullable=True)
+    banner_url = Column(String(255), nullable=True) # Landscape shop banner
+    document_url = Column(String(255), nullable=True) # Uploaded registration document/license
     role = Column(String(50), default="farmer") # farmer, seller, nursery_owner, admin
     language = Column(String(20), default="mr") # mr (Marathi), hi (Hindi), en (English)
     state = Column(String(100), default="Maharashtra")

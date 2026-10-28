@@ -5319,24 +5319,38 @@ export function translateText(input: any, targetLang: AppLanguage = currentAppLa
     return input;
   }
 
-  // 5. Intelligent Token / Phrase replacement fallback for compound sentences
-  let translatedText = trimmed;
+  // 5. High-speed O(1) Token-based dictionary lookup for compound sentences
+  const tokens = trimmed.split(/(\s+|[.,!?;:()/-]+)/);
   let replaced = false;
-
-  for (const key of SORTED_WORD_KEYS) {
-    if (translatedText.toLowerCase().includes(key)) {
-      const regex = new RegExp(`\\b${key}\\b`, 'gi');
-      if (regex.test(translatedText)) {
-        const replacement = targetLang === 'en' ? key : WORD_MAP[key][targetLang];
-        if (replacement) {
-          translatedText = translatedText.replace(regex, replacement);
-          replaced = true;
-        }
+  const translatedTokens = tokens.map((tok) => {
+    const lowerTok = tok.toLowerCase();
+    if (WORD_MAP[lowerTok]) {
+      const entry = WORD_MAP[lowerTok];
+      if (targetLang === 'mr' || targetLang === 'hi') {
+        replaced = true;
+        return entry[targetLang];
+      }
+      if (targetLang === 'en') {
+        replaced = true;
+        return tok;
       }
     }
-  }
+    if (DICTIONARY[lowerTok]) {
+      const entry = DICTIONARY[lowerTok];
+      if (targetLang === 'en') {
+        replaced = true;
+        return entry.en || tok;
+      }
+      if (targetLang === 'mr' || targetLang === 'hi') {
+        replaced = true;
+        return entry[targetLang];
+      }
+    }
+    return tok;
+  });
 
   if (replaced) {
+    const translatedText = translatedTokens.join('');
     translationCache.set(cacheKey, translatedText);
     return `${leadingSpace}${translatedText}${trailingSpace}`;
   }

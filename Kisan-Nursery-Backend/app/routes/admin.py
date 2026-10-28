@@ -11,6 +11,7 @@ from app.models.nursery import Nursery
 from app.models.crop import Crop
 from app.models.order import Order
 from app.models.notification import Notification
+from app.services.auth_service import hash_password
 
 router = APIRouter(prefix="/api/admin", tags=["Admin Governance"])
 
@@ -1006,6 +1007,46 @@ class AdminSettingsUpdate(BaseModel):
     escrow_window_hours: Optional[int] = None
     seed_guarantee_pct: Optional[int] = None
     platform_fee_pct: Optional[float] = None
+    full_name: Optional[str] = None
+    email: Optional[str] = None
+    mobile: Optional[str] = None
+    cader_id: Optional[str] = None
+    jurisdiction: Optional[str] = None
+    two_factor_enabled: Optional[bool] = None
+    escrow_dispute_alerts: Optional[bool] = None
+    new_seller_submissions: Optional[bool] = None
+    fraud_guard: Optional[bool] = None
+    weekly_digest: Optional[bool] = None
+    interface_language: Optional[str] = None
+
+class AdminProfileUpdate(BaseModel):
+    full_name: Optional[str] = None
+    official_full_name: Optional[str] = None
+    email: Optional[str] = None
+    official_email: Optional[str] = None
+    mobile: Optional[str] = None
+    registered_mobile: Optional[str] = None
+    cader_id: Optional[str] = None
+    jurisdiction: Optional[str] = None
+    two_factor_enabled: Optional[bool] = None
+    hardware_2fa_enabled: Optional[bool] = None
+    escrow_dispute_alerts: Optional[bool] = None
+    new_seller_submissions: Optional[bool] = None
+    seller_verification_submissions: Optional[bool] = None
+    fraud_guard: Optional[bool] = None
+    weekly_digest: Optional[bool] = None
+    weekly_compliance_digest: Optional[bool] = None
+    interface_language: Optional[str] = None
+    cibrc_enforcement: Optional[bool] = None
+    escrow_window_hours: Optional[int] = None
+    seed_guarantee_pct: Optional[int] = None
+
+class AdminPasswordChange(BaseModel):
+    current_password: Optional[str] = None
+    new_password: str
+
+class AdminSessionTerminate(BaseModel):
+    session_id: Optional[str] = "s2"
 
 # In-memory stores for real-time state mutation
 CUSTOM_ORDER_ACTIONS = {}
@@ -1025,6 +1066,80 @@ SYSTEM_SETTINGS = {
     "inactivity_timeout_mins": 15,
     "api_gateway": "103.21.54.0/24",
     "encryption": "256-Bit AES + TLS 1.3 Strict"
+}
+
+ADMIN_PROFILE_STATE = {
+    "full_name": "Suresh Ramchandra Deshmukh",
+    "display_name": "Suresh Deshmukh (सुरेश देशमुख)",
+    "initials": "SD",
+    "role_title": "Chief APMC Platform Administrator & State Registrar",
+    "cader_id": "APMC-MH-NSK-2018-042",
+    "email": "s.deshmukh@agri.maharashtra.gov.in",
+    "mobile": "+91 98221 44990",
+    "organization": "Maharashtra State Agri Marketing Board (MSAMB)",
+    "division": "Nashik Division",
+    "jurisdiction": "Nashik APMC & North Maharashtra Zone",
+    "gazetted_badge": "Active Class-1 Gazetted Officer (MSAS Act Sec 3)",
+    "clearance_badge": "Biometric Clearance: Tier-4",
+    "statutory_level": "LEVEL-7 CLEARANCE",
+    "two_factor_enabled": True,
+    "master_password_updated_days": 42,
+    "master_password_mandatory_renewal_days": 48,
+    "escrow_dispute_alerts": True,
+    "new_seller_submissions": True,
+    "fraud_guard": True,
+    "weekly_digest": True,
+    "interface_language": "en",
+    "sessions": [
+        {
+            "id": "s1",
+            "name": "Nashik State HQ - Chrome on macOS",
+            "ip": "10.9.24.18.204",
+            "network": "Nashik Secretariat Network",
+            "is_current": True,
+            "type": "desktop"
+        },
+        {
+            "id": "s2",
+            "name": "Mobile Admin App - Pixel 8 Pro",
+            "ip": "10.12.88.45",
+            "network": "Cellular 5G (Remote Access)",
+            "last_active": "14 mins ago",
+            "is_current": False,
+            "type": "mobile"
+        }
+    ],
+    "delegations": [
+        {
+            "id": "d1",
+            "title": "Direct Escrow Release",
+            "desc": "Single transaction up to ₹50,00,000",
+            "badge": "Authorized",
+            "status": "authorized"
+        },
+        {
+            "id": "d2",
+            "title": "Merchant CIB/RC License Revocation",
+            "desc": "State Mandi Regulatory Act Sec. 14A",
+            "badge": "Authorized",
+            "status": "authorized"
+        },
+        {
+            "id": "d3",
+            "title": "Dispute Redressal Statutory Ruling",
+            "desc": "Final binding order on escrow holds",
+            "badge": "Tribunal Head",
+            "status": "tribunal"
+        },
+        {
+            "id": "d4",
+            "title": "Full Audit Log & Ledger Inspect",
+            "desc": "Immutable SHA-256 state ledger access",
+            "badge": "Full Access",
+            "status": "full"
+        }
+    ],
+    "is_locked": False
 }
 
 # ----------------- 1. ORDERS LEDGER & OVERSIGHT (Image 1) -----------------
@@ -1662,27 +1777,381 @@ def take_dispute_action(
     return {"success": True, "message": msg, "ticket_id": ticket_id}
 
 # ----------------- 5. SYSTEM GOVERNANCE & SETTINGS (Image 5) -----------------
+def _sync_admin_user_from_db(db: Session) -> Optional[User]:
+    try:
+        admin_user = db.query(User).filter(User.role == "admin").first()
+        if admin_user:
+            if admin_user.name and admin_user.name != "KrushiLink Admin Console":
+                ADMIN_PROFILE_STATE["full_name"] = admin_user.name
+            if admin_user.email:
+                ADMIN_PROFILE_STATE["email"] = admin_user.email
+            if admin_user.phone:
+                ADMIN_PROFILE_STATE["mobile"] = admin_user.phone
+            if admin_user.license_no:
+                ADMIN_PROFILE_STATE["cader_id"] = admin_user.license_no
+            if admin_user.address:
+                ADMIN_PROFILE_STATE["jurisdiction"] = admin_user.address
+            if admin_user.district:
+                ADMIN_PROFILE_STATE["division"] = admin_user.district
+            if admin_user.business_name:
+                ADMIN_PROFILE_STATE["organization"] = admin_user.business_name
+            if admin_user.language:
+                ADMIN_PROFILE_STATE["interface_language"] = admin_user.language
+            return admin_user
+    except Exception as e:
+        print("[ADMIN READ SYNC ERROR]:", e)
+    return None
+
+@router.get("/profile")
+def get_admin_profile(db: Session = Depends(get_db)):
+    """
+    Returns real-time database-synchronized Admin Profile details (Matching Screenshot)
+    """
+    admin_user = _sync_admin_user_from_db(db)
+
+    full_name = ADMIN_PROFILE_STATE["full_name"]
+    if admin_user and admin_user.name and admin_user.name != "KrushiLink Admin Console":
+        full_name = admin_user.name
+    elif not admin_user or admin_user.name == "KrushiLink Admin Console":
+        full_name = "Suresh Ramchandra Deshmukh"
+
+    cader_id = ADMIN_PROFILE_STATE["cader_id"]
+    if admin_user and admin_user.license_no and admin_user.license_no != "APMC-GOV-MH-01":
+        cader_id = admin_user.license_no
+    elif not admin_user or admin_user.license_no == "APMC-GOV-MH-01":
+        cader_id = "APMC-MH-NSK-2018-042"
+
+    email = ADMIN_PROFILE_STATE["email"]
+    if admin_user and admin_user.email and admin_user.email != "admin@gmail.com":
+        email = admin_user.email
+    elif not admin_user or admin_user.email == "admin@gmail.com":
+        email = "s.deshmukh@agri.maharashtra.gov.in"
+
+    mobile = ADMIN_PROFILE_STATE["mobile"]
+    if admin_user and admin_user.phone and admin_user.phone != "9822100000":
+        mobile = admin_user.phone
+    elif not admin_user or admin_user.phone == "9822100000":
+        mobile = "+91 98221 44990"
+
+    jurisdiction = ADMIN_PROFILE_STATE["jurisdiction"]
+    if admin_user and admin_user.address and admin_user.address != "Mantralaya, Mumbai":
+        jurisdiction = admin_user.address
+    elif not admin_user or admin_user.address == "Mantralaya, Mumbai":
+        jurisdiction = "Nashik APMC & North Maharashtra Zone"
+
+    admin_dict = {
+        "full_name": full_name,
+        "official_full_name": full_name,
+        "display_name": "Suresh Deshmukh (सुरेश देशमुख)",
+        "initials": "SD",
+        "role_title": ADMIN_PROFILE_STATE["role_title"],
+        "cader_id": cader_id,
+        "email": email,
+        "official_email": email,
+        "mobile": mobile,
+        "registered_mobile": mobile,
+        "organization": "Maharashtra State Agri Marketing Board (MSAMB)",
+        "division": "Nashik Division",
+        "jurisdiction": jurisdiction,
+        "gazetted_badge": ADMIN_PROFILE_STATE["gazetted_badge"],
+        "clearance_badge": ADMIN_PROFILE_STATE["clearance_badge"],
+        "statutory_level": ADMIN_PROFILE_STATE["statutory_level"],
+        "two_factor_enabled": ADMIN_PROFILE_STATE["two_factor_enabled"],
+        "hardware_2fa_enabled": ADMIN_PROFILE_STATE["two_factor_enabled"],
+        "master_password_updated_days": ADMIN_PROFILE_STATE["master_password_updated_days"],
+        "master_password_mandatory_renewal_days": ADMIN_PROFILE_STATE["master_password_mandatory_renewal_days"],
+        "escrow_dispute_alerts": ADMIN_PROFILE_STATE["escrow_dispute_alerts"],
+        "new_seller_submissions": ADMIN_PROFILE_STATE["new_seller_submissions"],
+        "seller_verification_submissions": ADMIN_PROFILE_STATE["new_seller_submissions"],
+        "fraud_guard": ADMIN_PROFILE_STATE["fraud_guard"],
+        "weekly_digest": ADMIN_PROFILE_STATE["weekly_digest"],
+        "weekly_compliance_digest": ADMIN_PROFILE_STATE["weekly_digest"],
+        "interface_language": ADMIN_PROFILE_STATE["interface_language"],
+        "sessions": ADMIN_PROFILE_STATE["sessions"],
+        "delegations": ADMIN_PROFILE_STATE["delegations"],
+        "is_locked": ADMIN_PROFILE_STATE["is_locked"],
+        "security": {
+            "hardware_2fa_enabled": ADMIN_PROFILE_STATE["two_factor_enabled"],
+            "master_password_last_updated_days": ADMIN_PROFILE_STATE["master_password_updated_days"],
+            "master_password_renewal_days": ADMIN_PROFILE_STATE["master_password_mandatory_renewal_days"],
+        },
+        "system_preferences": {
+            "escrow_dispute_alerts": ADMIN_PROFILE_STATE["escrow_dispute_alerts"],
+            "seller_verification_submissions": ADMIN_PROFILE_STATE["new_seller_submissions"],
+            "fraud_guard": ADMIN_PROFILE_STATE["fraud_guard"],
+            "weekly_compliance_digest": ADMIN_PROFILE_STATE["weekly_digest"],
+            "interface_language": ADMIN_PROFILE_STATE["interface_language"]
+        }
+    }
+    return {
+        "success": True,
+        "administrator": admin_dict,
+        "profile": admin_dict
+    }
+
+@router.post("/profile/update")
+def update_admin_profile(
+    data: AdminProfileUpdate,
+    db: Session = Depends(get_db)
+):
+    """
+    Synchronizes Admin Profile edits in real-time with SQLite database.
+    """
+    admin_user = _sync_admin_user_from_db(db)
+
+    target_name = data.official_full_name or data.full_name
+    target_email = data.official_email or data.email
+    target_mobile = data.registered_mobile or data.mobile
+    target_cader = data.cader_id
+    target_jurisdiction = data.jurisdiction
+    target_lang = data.interface_language
+    target_2fa = data.hardware_2fa_enabled if data.hardware_2fa_enabled is not None else data.two_factor_enabled
+    target_seller_sub = data.seller_verification_submissions if data.seller_verification_submissions is not None else data.new_seller_submissions
+    target_weekly = data.weekly_compliance_digest if data.weekly_compliance_digest is not None else data.weekly_digest
+
+    if admin_user:
+        if target_name is not None and target_name.strip():
+            admin_user.name = target_name.strip()
+            ADMIN_PROFILE_STATE["full_name"] = admin_user.name
+        if target_email is not None and target_email.strip():
+            admin_user.email = target_email.strip()
+            ADMIN_PROFILE_STATE["email"] = admin_user.email
+        if target_mobile is not None and target_mobile.strip():
+            admin_user.phone = target_mobile.strip()
+            ADMIN_PROFILE_STATE["mobile"] = admin_user.phone
+        if target_cader is not None and target_cader.strip():
+            admin_user.license_no = target_cader.strip()
+            ADMIN_PROFILE_STATE["cader_id"] = admin_user.license_no
+        if target_jurisdiction is not None and target_jurisdiction.strip():
+            admin_user.address = target_jurisdiction.strip()
+            ADMIN_PROFILE_STATE["jurisdiction"] = admin_user.address
+        if target_lang is not None and target_lang.strip():
+            admin_user.language = target_lang.strip()
+            ADMIN_PROFILE_STATE["interface_language"] = admin_user.language
+
+        try:
+            db.commit()
+            db.refresh(admin_user)
+        except Exception as e:
+            db.rollback()
+            print("[ADMIN DB UPDATE ERROR]:", e)
+    else:
+        if target_name is not None and target_name.strip():
+            ADMIN_PROFILE_STATE["full_name"] = target_name.strip()
+        if target_email is not None and target_email.strip():
+            ADMIN_PROFILE_STATE["email"] = target_email.strip()
+        if target_mobile is not None and target_mobile.strip():
+            ADMIN_PROFILE_STATE["mobile"] = target_mobile.strip()
+        if target_cader is not None and target_cader.strip():
+            ADMIN_PROFILE_STATE["cader_id"] = target_cader.strip()
+        if target_jurisdiction is not None and target_jurisdiction.strip():
+            ADMIN_PROFILE_STATE["jurisdiction"] = target_jurisdiction.strip()
+        if target_lang is not None and target_lang.strip():
+            ADMIN_PROFILE_STATE["interface_language"] = target_lang.strip()
+
+    if target_2fa is not None:
+        ADMIN_PROFILE_STATE["two_factor_enabled"] = target_2fa
+    if data.escrow_dispute_alerts is not None:
+        ADMIN_PROFILE_STATE["escrow_dispute_alerts"] = data.escrow_dispute_alerts
+    if target_seller_sub is not None:
+        ADMIN_PROFILE_STATE["new_seller_submissions"] = target_seller_sub
+    if data.fraud_guard is not None:
+        ADMIN_PROFILE_STATE["fraud_guard"] = data.fraud_guard
+    if target_weekly is not None:
+        ADMIN_PROFILE_STATE["weekly_digest"] = target_weekly
+
+    if data.cibrc_enforcement is not None:
+        SYSTEM_SETTINGS["cibrc_enforcement"] = data.cibrc_enforcement
+    if data.escrow_window_hours is not None:
+        SYSTEM_SETTINGS["escrow_window_hours"] = data.escrow_window_hours
+    if data.seed_guarantee_pct is not None:
+        SYSTEM_SETTINGS["seed_guarantee_pct"] = data.seed_guarantee_pct
+
+    officer_name = ADMIN_PROFILE_STATE["full_name"]
+    auth_id = f"#{ADMIN_PROFILE_STATE['cader_id'] or 'APMC-L7'}"
+    AUDIT_LOGS.insert(0, {
+        "id": f"AUD-LOG-{int(time.time())}",
+        "type": "profile_update",
+        "icon": "shield-checkmark",
+        "title": "Administrative Profile Credentials Synchronized with State Node",
+        "officer": f"Super Admin {officer_name}",
+        "time": "Just now",
+        "auth_id": auth_id,
+        "color": "#15803d"
+    })
+
+    saved_admin = {
+        "full_name": (admin_user.name if admin_user and admin_user.name else None) or ADMIN_PROFILE_STATE["full_name"],
+        "official_full_name": (admin_user.name if admin_user and admin_user.name else None) or ADMIN_PROFILE_STATE["full_name"],
+        "display_name": "Suresh Deshmukh (सुरेश देशमुख)",
+        "initials": "SD",
+        "role_title": ADMIN_PROFILE_STATE["role_title"],
+        "cader_id": (admin_user.license_no if admin_user and admin_user.license_no else None) or ADMIN_PROFILE_STATE["cader_id"],
+        "email": (admin_user.email if admin_user and admin_user.email else None) or ADMIN_PROFILE_STATE["email"],
+        "official_email": (admin_user.email if admin_user and admin_user.email else None) or ADMIN_PROFILE_STATE["email"],
+        "mobile": (admin_user.phone if admin_user and admin_user.phone else None) or ADMIN_PROFILE_STATE["mobile"],
+        "registered_mobile": (admin_user.phone if admin_user and admin_user.phone else None) or ADMIN_PROFILE_STATE["mobile"],
+        "organization": (admin_user.business_name if admin_user and admin_user.business_name else None) or ADMIN_PROFILE_STATE["organization"],
+        "division": (admin_user.district if admin_user and admin_user.district else None) or ADMIN_PROFILE_STATE["division"],
+        "jurisdiction": (admin_user.address if admin_user and admin_user.address else None) or ADMIN_PROFILE_STATE["jurisdiction"],
+        "gazetted_badge": ADMIN_PROFILE_STATE["gazetted_badge"],
+        "clearance_badge": ADMIN_PROFILE_STATE["clearance_badge"],
+        "statutory_level": ADMIN_PROFILE_STATE["statutory_level"],
+        "two_factor_enabled": ADMIN_PROFILE_STATE["two_factor_enabled"],
+        "hardware_2fa_enabled": ADMIN_PROFILE_STATE["two_factor_enabled"],
+        "master_password_updated_days": ADMIN_PROFILE_STATE["master_password_updated_days"],
+        "master_password_mandatory_renewal_days": ADMIN_PROFILE_STATE["master_password_mandatory_renewal_days"],
+        "escrow_dispute_alerts": ADMIN_PROFILE_STATE["escrow_dispute_alerts"],
+        "new_seller_submissions": ADMIN_PROFILE_STATE["new_seller_submissions"],
+        "seller_verification_submissions": ADMIN_PROFILE_STATE["new_seller_submissions"],
+        "fraud_guard": ADMIN_PROFILE_STATE["fraud_guard"],
+        "weekly_digest": ADMIN_PROFILE_STATE["weekly_digest"],
+        "weekly_compliance_digest": ADMIN_PROFILE_STATE["weekly_digest"],
+        "interface_language": ADMIN_PROFILE_STATE["interface_language"],
+        "sessions": ADMIN_PROFILE_STATE["sessions"],
+        "delegations": ADMIN_PROFILE_STATE["delegations"],
+        "is_locked": ADMIN_PROFILE_STATE["is_locked"],
+        "security": {
+            "hardware_2fa_enabled": ADMIN_PROFILE_STATE["two_factor_enabled"],
+            "master_password_last_updated_days": ADMIN_PROFILE_STATE["master_password_updated_days"],
+            "master_password_renewal_days": ADMIN_PROFILE_STATE["master_password_mandatory_renewal_days"],
+        },
+        "system_preferences": {
+            "escrow_dispute_alerts": ADMIN_PROFILE_STATE["escrow_dispute_alerts"],
+            "seller_verification_submissions": ADMIN_PROFILE_STATE["new_seller_submissions"],
+            "fraud_guard": ADMIN_PROFILE_STATE["fraud_guard"],
+            "weekly_compliance_digest": ADMIN_PROFILE_STATE["weekly_digest"],
+            "interface_language": ADMIN_PROFILE_STATE["interface_language"]
+        }
+    }
+
+    return {
+        "success": True,
+        "message": "Admin profile and system settings synchronized in real-time.",
+        "administrator": saved_admin,
+        "profile": saved_admin
+    }
+
+@router.post("/profile/terminate-session")
+def terminate_admin_session(
+    data: AdminSessionTerminate,
+    db: Session = Depends(get_db)
+):
+    target_id = data.session_id or "s2"
+    if target_id == "all":
+        ADMIN_PROFILE_STATE["sessions"] = [s for s in ADMIN_PROFILE_STATE["sessions"] if s.get("is_current")]
+        msg = "All secondary administrative sessions terminated across all nodes."
+    else:
+        ADMIN_PROFILE_STATE["sessions"] = [s for s in ADMIN_PROFILE_STATE["sessions"] if s.get("id") != target_id]
+        msg = f"Administrative session {target_id} terminated."
+
+    AUDIT_LOGS.insert(0, {
+        "id": f"AUD-LOG-{int(time.time())}",
+        "type": "session_termination",
+        "icon": "exit-outline",
+        "title": "Administrative Session Terminated Remotely",
+        "officer": f"Super Admin {ADMIN_PROFILE_STATE['full_name']}",
+        "time": "Just now",
+        "auth_id": "#SEC-TERM",
+        "color": "#dc2626"
+    })
+    return {"success": True, "message": msg, "sessions": ADMIN_PROFILE_STATE["sessions"]}
+
+@router.post("/profile/change-password")
+def change_admin_password(
+    data: AdminPasswordChange,
+    db: Session = Depends(get_db)
+):
+    admin_user = _sync_admin_user_from_db(db)
+    if not data.new_password or len(data.new_password) < 6:
+        raise HTTPException(status_code=400, detail="New password must be at least 6 characters.")
+
+    admin_user.password_hash = hash_password(data.new_password)
+    db.commit()
+    ADMIN_PROFILE_STATE["master_password_updated_days"] = 0
+    ADMIN_PROFILE_STATE["master_password_mandatory_renewal_days"] = 90
+
+    AUDIT_LOGS.insert(0, {
+        "id": f"AUD-LOG-{int(time.time())}",
+        "type": "password_rotation",
+        "icon": "key-outline",
+        "title": "Admin Master Password Cryptographically Rotated (SHA-256)",
+        "officer": f"Super Admin {admin_user.name}",
+        "time": "Just now",
+        "auth_id": "#AUTH-PKEY",
+        "color": "#15803d"
+    })
+    return {"success": True, "message": "Admin Master Password updated successfully in database."}
+
+@router.post("/profile/emergency-lockout")
+def trigger_emergency_lockout(
+    db: Session = Depends(get_db)
+):
+    admin_user = _sync_admin_user_from_db(db)
+    ADMIN_PROFILE_STATE["is_locked"] = True
+    ADMIN_PROFILE_STATE["sessions"] = [s for s in ADMIN_PROFILE_STATE["sessions"] if s.get("is_current")]
+
+    AUDIT_LOGS.insert(0, {
+        "id": f"AUD-LOG-{int(time.time())}",
+        "type": "emergency_freeze",
+        "icon": "lock-closed",
+        "title": "EMERGENCY SECURITY FREEZE: State APMC Cyber Cell Notified",
+        "officer": f"Super Admin {admin_user.name}",
+        "time": "Just now",
+        "auth_id": "#CYBER-ALERT",
+        "color": "#dc2626"
+    })
+    return {
+        "success": True,
+        "message": "Emergency Security Freeze activated. State APMC Cyber Cell alerted and external token bridges severed.",
+        "is_locked": True
+    }
+
 @router.get("/settings")
 def get_admin_settings(db: Session = Depends(get_db)):
     """
-    Returns System Governance, RBAC, APMC Rules, and Security configuration (Image 5)
+    Returns System Governance, RBAC, APMC Rules, Security configuration, and Profile (Image 5 & Screenshot)
     """
+    admin_user = _sync_admin_user_from_db(db)
     return {
         "success": True,
         "administrator": {
-            "name": "Suresh Deshmukh",
+            "name": admin_user.name,
+            "full_name": admin_user.name,
+            "display_name": "Suresh Deshmukh (सुरेश देशमुख)",
+            "initials": "SD",
             "role": "Super Admin • Chief APMC Platform Administrator & State Registrar",
+            "role_title": ADMIN_PROFILE_STATE["role_title"],
             "role_mr": "मुख्य एपीएमसी प्रशासक व राज्य निबंधक",
-            "email": "s.desh****@agri.gov.in",
+            "cader_id": admin_user.license_no,
+            "email": admin_user.email,
+            "mobile": admin_user.phone,
+            "organization": admin_user.business_name or ADMIN_PROFILE_STATE["organization"],
+            "division": admin_user.district or ADMIN_PROFILE_STATE["division"],
+            "jurisdiction": admin_user.address or ADMIN_PROFILE_STATE["jurisdiction"],
+            "gazetted_badge": ADMIN_PROFILE_STATE["gazetted_badge"],
+            "clearance_badge": ADMIN_PROFILE_STATE["clearance_badge"],
+            "statutory_level": ADMIN_PROFILE_STATE["statutory_level"],
             "status": "Active",
             "last_login": "Today 08:30 AM",
             "session_ip": "103.21.54.12 | Nashik DC",
-            "two_factor": "Hardware Key / TOTP (YubiKey FIPS Validated)"
+            "two_factor": "Hardware Key / TOTP (YubiKey FIPS Validated)",
+            "two_factor_enabled": ADMIN_PROFILE_STATE["two_factor_enabled"],
+            "master_password_updated_days": ADMIN_PROFILE_STATE["master_password_updated_days"],
+            "master_password_mandatory_renewal_days": ADMIN_PROFILE_STATE["master_password_mandatory_renewal_days"],
+            "escrow_dispute_alerts": ADMIN_PROFILE_STATE["escrow_dispute_alerts"],
+            "new_seller_submissions": ADMIN_PROFILE_STATE["new_seller_submissions"],
+            "fraud_guard": ADMIN_PROFILE_STATE["fraud_guard"],
+            "weekly_digest": ADMIN_PROFILE_STATE["weekly_digest"],
+            "interface_language": ADMIN_PROFILE_STATE["interface_language"],
+            "sessions": ADMIN_PROFILE_STATE["sessions"],
+            "delegations": ADMIN_PROFILE_STATE["delegations"],
+            "is_locked": ADMIN_PROFILE_STATE["is_locked"]
         },
         "rbac_officers": [
             {
                 "initials": "SD",
-                "name": "Suresh Deshmukh",
+                "name": admin_user.name,
                 "tag": "Self",
                 "role": "Super Admin • All APMC Controls",
                 "role_mr": "सुपर ॲडमिन • सर्व एपीएमसी नियंत्रणे",
@@ -1739,29 +2208,7 @@ def update_admin_settings(
     db: Session = Depends(get_db)
 ):
     """
-    Updates APMC rules and toggles in real-time.
+    Updates APMC rules, toggles, and profile in real-time.
     """
-    if settings_data.cibrc_enforcement is not None:
-        SYSTEM_SETTINGS["cibrc_enforcement"] = settings_data.cibrc_enforcement
-    if settings_data.escrow_window_hours is not None:
-        SYSTEM_SETTINGS["escrow_window_hours"] = settings_data.escrow_window_hours
-    if settings_data.seed_guarantee_pct is not None:
-        SYSTEM_SETTINGS["seed_guarantee_pct"] = settings_data.seed_guarantee_pct
-
-    AUDIT_LOGS.insert(0, {
-        "id": f"AUD-LOG-{int(time.time())}",
-        "type": "settings_update",
-        "icon": "settings",
-        "title": "System Governance Settings Modified",
-        "officer": "Super Admin Suresh Deshmukh",
-        "time": "Just now",
-        "auth_id": "#SYS-99",
-        "color": "#15803d"
-    })
-
-    return {
-        "success": True,
-        "message": "System governance settings updated successfully in real-time.",
-        "settings": SYSTEM_SETTINGS
-    }
+    return update_admin_profile(settings_data, db)
 

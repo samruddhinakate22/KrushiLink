@@ -17,6 +17,8 @@ class RegisterRequest(BaseModel):
     license_no: Optional[str] = ""
     address: Optional[str] = ""
     product_categories: Optional[str] = ""
+    banner_url: Optional[str] = None
+    document_url: Optional[str] = None
     language: Optional[str] = "mr"
 
 class ForgotPasswordRequest(BaseModel):
@@ -67,6 +69,8 @@ class UpdateProfileRequest(BaseModel):
     license_no: Optional[str] = None
     address: Optional[str] = None
     product_categories: Optional[str] = None
+    banner_url: Optional[str] = None
+    document_url: Optional[str] = None
 
 class UploadAvatarBase64Request(BaseModel):
     user_id: int
@@ -74,7 +78,9 @@ class UploadAvatarBase64Request(BaseModel):
     content_type: Optional[str] = "image/jpeg"
 
 class UploadImageBase64Request(BaseModel):
-    image_base64: str
+    image_base64: Optional[str] = None
+    base64_data: Optional[str] = None
     content_type: Optional[str] = "image/jpeg"
+    mime_type: Optional[str] = None
     prefix: Optional[str] = "img"
 

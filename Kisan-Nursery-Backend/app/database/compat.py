@@ -218,6 +218,10 @@ def _run_compat_migrations(conn):
     u_cols = {row[1] for row in cur.fetchall()}
     if "is_otp_verified" not in u_cols:
         cur.execute("ALTER TABLE users ADD COLUMN is_otp_verified INTEGER DEFAULT 0")
+    if "banner_url" not in u_cols:
+        cur.execute("ALTER TABLE users ADD COLUMN banner_url TEXT DEFAULT ''")
+    if "document_url" not in u_cols:
+        cur.execute("ALTER TABLE users ADD COLUMN document_url TEXT DEFAULT ''")
 
     # Sync any users who already verified an OTP in otp_verifications
     try:

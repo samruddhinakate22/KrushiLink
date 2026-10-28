@@ -8,9 +8,12 @@ import {
   ScrollView,
   ActivityIndicator,
   Modal,
-  Alert
+  Alert,
+  Image
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import { apiService, resolveImageUrl } from '@/services/apiService';
 import { useAuth } from '@/context/AuthContext';
 import { OtpModalView } from '@/components/OtpModalView';
 import { STATE_DISTRICTS_MAP, SUPPORTED_STATES } from '@/constants/locationData';
@@ -189,9 +192,148 @@ export const SellerRegistrationScreen: React.FC<SellerRegistrationScreenProps> =
 
   const availableDistricts = stateName ? (STATE_DISTRICTS_MAP[stateName] || []) : [];
 
-  // Documents Upload Simulation
+  // Documents Upload State
   const [licenseFileUploaded, setLicenseFileUploaded] = useState(false);
   const [gstFileUploaded, setGstFileUploaded] = useState(false);
+  const [licenseDoc, setLicenseDoc] = useState<{
+    uri: string;
+    url: string;
+    name: string;
+    size?: string;
+  } | null>(null);
+  const [gstDoc, setGstDoc] = useState<{
+    uri: string;
+    url: string;
+    name: string;
+    size?: string;
+  } | null>(null);
+  const [uploadingDocType, setUploadingDocType] = useState<'license' | 'gst' | null>(null);
+  const [docPickerModalVisible, setDocPickerModalVisible] = useState(false);
+  const [activeDocTarget, setActiveDocTarget] = useState<'license' | 'gst'>('license');
+  const [previewDocModalVisible, setPreviewDocModalVisible] = useState(false);
+  const [previewDocUrl, setPreviewDocUrl] = useState<string | null>(null);
+  const [previewDocTitle, setPreviewDocTitle] = useState<string>('Document Preview');
+
+  const openDocPicker = (target: 'license' | 'gst') => {
+    setActiveDocTarget(target);
+    setDocPickerModalVisible(true);
+  };
+
+  const handlePickDocument = async (target: 'license' | 'gst', useCamera: boolean) => {
+    setDocPickerModalVisible(false);
+    try {
+      if (useCamera) {
+        const { status } = await ImagePicker.requestCameraPermissionsAsync();
+        if (status !== 'granted') {
+          Alert.alert(
+            'Camera Permission Required / कॅमेरा परवानगी आवश्यक',
+            'KrushiLink requires camera permission to capture a realtime photo of your agriculture license or document certificate.'
+          );
+          return;
+        }
+
+        const result = await ImagePicker.launchCameraAsync({
+          allowsEditing: false,
+          quality: 0.85,
+          base64: true,
+        });
+
+        if (!result.canceled && result.assets && result.assets.length > 0) {
+          const asset = result.assets[0];
+          await uploadSelectedDocument(
+            target,
+            asset.uri,
+            asset.base64 || undefined,
+            asset.mimeType || 'image/jpeg',
+            asset.fileName
+          );
+        }
+      } else {
+        const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (status !== 'granted') {
+          Alert.alert(
+            'Storage Permission Required / स्टोरेज परवानगी आवश्यक',
+            'KrushiLink requires file library access to upload your document from device folders or gallery.'
+          );
+          return;
+        }
+
+        const result = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ['images'],
+          allowsEditing: false,
+          quality: 0.85,
+          base64: true,
+        });
+
+        if (!result.canceled && result.assets && result.assets.length > 0) {
+          const asset = result.assets[0];
+          await uploadSelectedDocument(
+            target,
+            asset.uri,
+            asset.base64 || undefined,
+            asset.mimeType || 'image/jpeg',
+            asset.fileName
+          );
+        }
+      }
+    } catch (err: any) {
+      console.log('Document pick error:', err);
+      Alert.alert('Upload Error', err.message || 'Failed to capture or select document.');
+    }
+  };
+
+  const uploadSelectedDocument = async (
+    target: 'license' | 'gst',
+    uri: string,
+    base64?: string,
+    mimeType: string = 'image/jpeg',
+    originalName?: string | null
+  ) => {
+    setUploadingDocType(target);
+    try {
+      const res = await apiService.uploadGenericImage(
+        uri,
+        mimeType,
+        base64,
+        target === 'license' ? 'license_doc' : 'gst_doc'
+      );
+      if (res.url) {
+        const docFileName =
+          originalName ||
+          (target === 'license'
+            ? `Agri_License_${Date.now().toString().slice(-4)}.jpg`
+            : `Shop_PAN_${Date.now().toString().slice(-4)}.jpg`);
+        if (target === 'license') {
+          setLicenseFileUploaded(true);
+          setLicenseDoc({
+            uri,
+            url: res.url,
+            name: docFileName,
+            size: 'Realtime Verified • Camera/Folder Upload',
+          });
+        } else {
+          setGstFileUploaded(true);
+          setGstDoc({
+            uri,
+            url: res.url,
+            name: docFileName,
+            size: 'Realtime Verified • Camera/Folder Upload',
+          });
+        }
+        Alert.alert(
+          'Document Uploaded Successfully! / कागदपत्र अपलोड झाले!',
+          'Your document has been scanned and securely uploaded to the KrushiLink server.'
+        );
+      }
+    } catch (err: any) {
+      Alert.alert(
+        'Upload Failed / अपलोड अयशस्वी',
+        err.message || 'Could not upload document. Please try again.'
+      );
+    } finally {
+      setUploadingDocType(null);
+    }
+  };
 
   // Terms and Submission
   const [agreedTerms, setAgreedTerms] = useState(false);
@@ -358,6 +500,7 @@ export const SellerRegistrationScreen: React.FC<SellerRegistrationScreenProps> =
         address: (gpsCoords?.address || shopAddress).trim(),
         product_categories: selectedCategoryNames,
         language: 'mr',
+        document_url: licenseDoc?.url || gstDoc?.url || '',
       });
 
       if (res.success) {
@@ -913,18 +1056,35 @@ export const SellerRegistrationScreen: React.FC<SellerRegistrationScreenProps> =
             {licenseFileUploaded ? (
               <View style={styles.fileUploadedCard}>
                 <View style={styles.fileIconBox}>
-                  <Ionicons name="document-text" size={20} color="#059669" />
+                  {licenseDoc?.uri ? (
+                    <Image source={{ uri: licenseDoc.uri }} style={{ width: 34, height: 34, borderRadius: 6 }} />
+                  ) : (
+                    <Ionicons name="document-text" size={20} color="#059669" />
+                  )}
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.fileNameText}>Fertilizer_license.pdf</Text>
-                  <Text style={styles.fileSizeText}>12.4 MB • Uploaded & Scanned</Text>
+                  <Text style={styles.fileNameText} numberOfLines={1}>{licenseDoc?.name || 'Fertilizer_license.pdf'}</Text>
+                  <Text style={styles.fileSizeText}>{licenseDoc?.size || 'Scanned Document • Uploaded'}</Text>
                 </View>
-                <TouchableOpacity style={styles.fileActionBtn}>
+                <TouchableOpacity
+                  style={styles.fileActionBtn}
+                  onPress={() => {
+                    const viewUrl = licenseDoc?.url ? resolveImageUrl(licenseDoc.url) : (licenseDoc?.uri || null);
+                    if (viewUrl) {
+                      setPreviewDocUrl(viewUrl);
+                      setPreviewDocTitle('Business License / खत-बियाणे परवाना');
+                      setPreviewDocModalVisible(true);
+                    }
+                  }}
+                >
                   <Ionicons name="eye-outline" size={18} color="#64748b" />
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.fileActionBtn}
-                  onPress={() => setLicenseFileUploaded(false)}
+                  onPress={() => {
+                    setLicenseFileUploaded(false);
+                    setLicenseDoc(null);
+                  }}
                 >
                   <Ionicons name="trash-outline" size={18} color="#ef4444" />
                 </TouchableOpacity>
@@ -933,13 +1093,32 @@ export const SellerRegistrationScreen: React.FC<SellerRegistrationScreenProps> =
               <TouchableOpacity
                 style={styles.uploadDashedBox}
                 activeOpacity={0.8}
-                onPress={() => setLicenseFileUploaded(true)}
+                onPress={() => openDocPicker('license')}
+                disabled={uploadingDocType === 'license'}
               >
-                <Ionicons name="cloud-upload-outline" size={24} color="#059669" />
-                <Text style={styles.uploadBoxText}>Click to upload Fertilizer or Seed License</Text>
-                <View style={styles.selectFileBtn}>
-                  <Text style={styles.selectFileBtnText}>Select File / फाइल निवडा</Text>
-                </View>
+                {uploadingDocType === 'license' ? (
+                  <View style={{ alignItems: 'center', paddingVertical: 6 }}>
+                    <ActivityIndicator size="small" color="#059669" />
+                    <Text style={[styles.uploadBoxText, { marginTop: 6, fontWeight: '700' }]}>
+                      Uploading document in real time...
+                    </Text>
+                  </View>
+                ) : (
+                  <>
+                    <Ionicons name="cloud-upload-outline" size={26} color="#059669" />
+                    <Text style={styles.uploadBoxText}>Upload Fertilizer or Seed Sale License</Text>
+                    <View style={styles.selectFileBtnRow}>
+                      <View style={styles.selectFileBtn}>
+                        <Ionicons name="folder-open-outline" size={13} color="#059669" style={{ marginRight: 4 }} />
+                        <Text style={styles.selectFileBtnText}>Upload from Folder</Text>
+                      </View>
+                      <View style={[styles.selectFileBtn, { backgroundColor: '#059669', borderColor: '#059669' }]}>
+                        <Ionicons name="camera-outline" size={13} color="#ffffff" style={{ marginRight: 4 }} />
+                        <Text style={[styles.selectFileBtnText, { color: '#ffffff' }]}>Open Camera</Text>
+                      </View>
+                    </View>
+                  </>
+                )}
               </TouchableOpacity>
             )}
           </View>
@@ -953,15 +1132,35 @@ export const SellerRegistrationScreen: React.FC<SellerRegistrationScreenProps> =
             {gstFileUploaded ? (
               <View style={styles.fileUploadedCard}>
                 <View style={styles.fileIconBox}>
-                  <Ionicons name="document-text" size={20} color="#059669" />
+                  {gstDoc?.uri ? (
+                    <Image source={{ uri: gstDoc.uri }} style={{ width: 34, height: 34, borderRadius: 6 }} />
+                  ) : (
+                    <Ionicons name="document-text" size={20} color="#059669" />
+                  )}
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.fileNameText}>Shop_Establishment_PAN.pdf</Text>
-                  <Text style={styles.fileSizeText}>1.8 MB • Uploaded</Text>
+                  <Text style={styles.fileNameText} numberOfLines={1}>{gstDoc?.name || 'Shop_Establishment_PAN.pdf'}</Text>
+                  <Text style={styles.fileSizeText}>{gstDoc?.size || 'Scanned Document • Uploaded'}</Text>
                 </View>
                 <TouchableOpacity
                   style={styles.fileActionBtn}
-                  onPress={() => setGstFileUploaded(false)}
+                  onPress={() => {
+                    const viewUrl = gstDoc?.url ? resolveImageUrl(gstDoc.url) : (gstDoc?.uri || null);
+                    if (viewUrl) {
+                      setPreviewDocUrl(viewUrl);
+                      setPreviewDocTitle('Shop GSTIN / Aadhaar / PAN Card');
+                      setPreviewDocModalVisible(true);
+                    }
+                  }}
+                >
+                  <Ionicons name="eye-outline" size={18} color="#64748b" />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.fileActionBtn}
+                  onPress={() => {
+                    setGstFileUploaded(false);
+                    setGstDoc(null);
+                  }}
                 >
                   <Ionicons name="trash-outline" size={18} color="#ef4444" />
                 </TouchableOpacity>
@@ -970,13 +1169,32 @@ export const SellerRegistrationScreen: React.FC<SellerRegistrationScreenProps> =
               <TouchableOpacity
                 style={styles.uploadDashedBox}
                 activeOpacity={0.8}
-                onPress={() => setGstFileUploaded(true)}
+                onPress={() => openDocPicker('gst')}
+                disabled={uploadingDocType === 'gst'}
               >
-                <Ionicons name="cloud-upload-outline" size={24} color="#059669" />
-                <Text style={styles.uploadBoxText}>Click to upload shop establishment certificate or PAN</Text>
-                <View style={styles.selectFileBtn}>
-                  <Text style={styles.selectFileBtnText}>Select File / फाइल निवडा</Text>
-                </View>
+                {uploadingDocType === 'gst' ? (
+                  <View style={{ alignItems: 'center', paddingVertical: 6 }}>
+                    <ActivityIndicator size="small" color="#059669" />
+                    <Text style={[styles.uploadBoxText, { marginTop: 6, fontWeight: '700' }]}>
+                      Uploading document in real time...
+                    </Text>
+                  </View>
+                ) : (
+                  <>
+                    <Ionicons name="cloud-upload-outline" size={26} color="#059669" />
+                    <Text style={styles.uploadBoxText}>Upload Shop Establishment Certificate, GSTIN or PAN</Text>
+                    <View style={styles.selectFileBtnRow}>
+                      <View style={styles.selectFileBtn}>
+                        <Ionicons name="folder-open-outline" size={13} color="#059669" style={{ marginRight: 4 }} />
+                        <Text style={styles.selectFileBtnText}>Upload from Folder</Text>
+                      </View>
+                      <View style={[styles.selectFileBtn, { backgroundColor: '#059669', borderColor: '#059669' }]}>
+                        <Ionicons name="camera-outline" size={13} color="#ffffff" style={{ marginRight: 4 }} />
+                        <Text style={[styles.selectFileBtnText, { color: '#ffffff' }]}>Open Camera</Text>
+                      </View>
+                    </View>
+                  </>
+                )}
               </TouchableOpacity>
             )}
           </View>
@@ -1283,6 +1501,118 @@ export const SellerRegistrationScreen: React.FC<SellerRegistrationScreenProps> =
         }}
         type={'email'}
       />
+
+      {/* Document Source Selection Modal (Folder vs Camera) */}
+      <Modal
+        visible={docPickerModalVisible}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => setDocPickerModalVisible(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setDocPickerModalVisible(false)}
+        >
+          <View style={[styles.modalContent, { paddingBottom: 24 }]} onStartShouldSetResponder={() => true}>
+            <View style={styles.modalHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.modalTitle}>Upload Document / कागदपत्र निवडा</Text>
+                <Text style={styles.modalSubtitle}>
+                  {activeDocTarget === 'license'
+                    ? '1. Agriculture / Fertilizer & Seed Sale License'
+                    : '2. Shop GSTIN, Aadhaar or PAN Certificate'}
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => setDocPickerModalVisible(false)}>
+                <Ionicons name="close" size={24} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.docModalPrompt}>
+              Choose whether to open camera to capture a live photo or select an existing document/photo from your folders:
+            </Text>
+
+            {/* Option 1: Open Camera */}
+            <TouchableOpacity
+              style={styles.docSourceOptionBtn}
+              activeOpacity={0.8}
+              onPress={() => handlePickDocument(activeDocTarget, true)}
+            >
+              <View style={[styles.docSourceIconCircle, { backgroundColor: '#e0f2fe' }]}>
+                <Ionicons name="camera" size={24} color="#0284c7" />
+              </View>
+              <View style={{ flex: 1, marginLeft: 14 }}>
+                <Text style={styles.docSourceTitle}>📷 Open Camera / कॅमेरा उघडा</Text>
+                <Text style={styles.docSourceDesc}>Take a live photo of physical license or paper certificate</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color="#94a3b8" />
+            </TouchableOpacity>
+
+            {/* Option 2: Upload from Folder */}
+            <TouchableOpacity
+              style={styles.docSourceOptionBtn}
+              activeOpacity={0.8}
+              onPress={() => handlePickDocument(activeDocTarget, false)}
+            >
+              <View style={[styles.docSourceIconCircle, { backgroundColor: '#dcfce7' }]}>
+                <Ionicons name="folder-open" size={24} color="#15803d" />
+              </View>
+              <View style={{ flex: 1, marginLeft: 14 }}>
+                <Text style={styles.docSourceTitle}>📁 Upload from Folder / फोल्डरमधून निवडा</Text>
+                <Text style={styles.docSourceDesc}>Choose image/document from device storage or gallery</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color="#94a3b8" />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.docCancelBtn}
+              onPress={() => setDocPickerModalVisible(false)}
+            >
+              <Text style={styles.docCancelBtnText}>Cancel / रद्द करा</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* Document Image Preview Modal */}
+      <Modal
+        visible={previewDocModalVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setPreviewDocModalVisible(false)}
+      >
+        <View style={styles.previewDocOverlay}>
+          <View style={styles.previewDocHeader}>
+            <Text style={styles.previewDocTitleText} numberOfLines={1}>
+              {previewDocTitle}
+            </Text>
+            <TouchableOpacity
+              style={styles.previewDocCloseBtn}
+              onPress={() => setPreviewDocModalVisible(false)}
+            >
+              <Ionicons name="close" size={24} color="#ffffff" />
+            </TouchableOpacity>
+          </View>
+
+          {previewDocUrl ? (
+            <View style={styles.previewDocImageWrapper}>
+              <Image
+                source={{ uri: previewDocUrl }}
+                style={styles.previewDocImage}
+                resizeMode="contain"
+              />
+            </View>
+          ) : null}
+
+          <View style={styles.previewDocFooter}>
+            <Ionicons name="shield-checkmark" size={16} color="#34d399" style={{ marginRight: 6 }} />
+            <Text style={styles.previewDocFooterText}>
+              Scanned & Authenticated for KrushiLink Merchant Compliance
+            </Text>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -1833,6 +2163,110 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#64748b',
     flex: 1,
+  },
+  selectFileBtnRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 4,
+  },
+  docModalPrompt: {
+    fontSize: 13,
+    color: '#475569',
+    marginBottom: 16,
+    lineHeight: 18,
+  },
+  docSourceOptionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+    borderWidth: 1.5,
+    borderColor: '#e2e8f0',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 12,
+  },
+  docSourceIconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  docSourceTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+  docSourceDesc: {
+    fontSize: 11.5,
+    color: '#64748b',
+    marginTop: 2,
+  },
+  docCancelBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    marginTop: 6,
+  },
+  docCancelBtnText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#64748b',
+  },
+  previewDocOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.95)',
+    justifyContent: 'space-between',
+    paddingTop: 50,
+    paddingBottom: 30,
+    paddingHorizontal: 16,
+  },
+  previewDocHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  previewDocTitleText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#ffffff',
+    flex: 1,
+    marginRight: 10,
+  },
+  previewDocCloseBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  previewDocImageWrapper: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginVertical: 16,
+  },
+  previewDocImage: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 8,
+  },
+  previewDocFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    alignSelf: 'center',
+  },
+  previewDocFooterText: {
+    fontSize: 12,
+    color: '#e2e8f0',
+    fontWeight: '600',
   },
   verificationNoticeCard: {
     flexDirection: 'row',

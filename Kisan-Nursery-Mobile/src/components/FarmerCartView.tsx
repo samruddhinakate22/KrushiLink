@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -39,6 +39,14 @@ export const FarmerCartView: React.FC<FarmerCartViewProps> = ({ onNavigate, onBa
   } = useCart();
 
   const [previewEmptyCart, setPreviewEmptyCart] = useState(false);
+  const [localSeconds, setLocalSeconds] = useState(priceLockSeconds || 864);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setLocalSeconds((prev) => (prev > 0 ? prev - 1 : 900));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   // Format price lock seconds into MM:SS
   const formatTimer = (secs: number) => {
@@ -152,7 +160,7 @@ export const FarmerCartView: React.FC<FarmerCartViewProps> = ({ onNavigate, onBa
               <Text style={styles.priceLockTitle}>15-Min Price Lock Active</Text>
             </View>
             <View style={styles.timerPill}>
-              <Text style={styles.timerText}>{formatTimer(priceLockSeconds)}</Text>
+              <Text style={styles.timerText}>{formatTimer(localSeconds)}</Text>
             </View>
           </View>
           <Text style={styles.priceLockSub}>

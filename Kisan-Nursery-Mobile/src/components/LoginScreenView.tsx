@@ -15,7 +15,7 @@ import { GoogleAuthModal } from '@/components/GoogleAuthModal';
 import { OtpModalView } from '@/components/OtpModalView';
 import { useAuth } from '@/context/AuthContext';
 import { LanguageKey } from '@/constants/translations';
-import { UserProfile } from '@/services/apiService';
+import { UserProfile, apiService } from '@/services/apiService';
 
 interface LoginScreenViewProps {
   onBack?: () => void;
@@ -171,9 +171,9 @@ export const LoginScreenView: React.FC<LoginScreenViewProps> = ({
       }
     } catch (err: any) {
       const msg = err?.message || '';
-      if (msg.includes('Failed to fetch') || msg.includes('Network request failed')) {
+      if (msg.includes('Failed to fetch') || msg.includes('Network request failed') || msg.includes('Aborted')) {
         setErrorMessage(
-          'Connecting to KrushiLink server... Server is active at http://192.168.1.6:8000. Please check connection and try again.'
+          `Cannot reach KrushiLink backend (${apiService.baseUrl}). Please ensure backend is running and your device is on the same network.`
         );
       } else {
         setErrorMessage(

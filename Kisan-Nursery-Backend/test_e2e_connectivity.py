@@ -8,8 +8,21 @@ from pathlib import Path
 if sys.stdout.encoding.lower() != 'utf-8':
     sys.stdout.reconfigure(encoding='utf-8')
 
+import socket
+
+def get_local_ip():
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(('8.8.8.8', 80))
+        ip = s.getsockname()[0]
+    except Exception:
+        ip = '127.0.0.1'
+    finally:
+        s.close()
+    return ip
+
 BASE_URL_LOCAL = "http://127.0.0.1:8000"
-BASE_URL_LAN = "http://192.168.1.8:8000"
+BASE_URL_LAN = f"http://{get_local_ip()}:8000"
 
 def run_tests():
     print("=" * 60)

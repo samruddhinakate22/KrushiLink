@@ -1,45 +1,145 @@
-import { Platform } from 'react-native';
+import { Platform, NativeModules } from 'react-native';
 import Constants from 'expo-constants';
 
-export const getApiBaseUrl = (): string => {
-  if (Platform.OS === 'web') {
-    if (typeof window !== 'undefined' && window.location && window.location.hostname) {
-      const hostname = window.location.hostname;
-      // If accessed via localhost, 127.0.0.1 or LAN IP, use that exact hostname with port 8000
-      if (hostname) {
-        return `http://${hostname}:8000`;
-      }
+/**
+ * The current active computer LAN IP discovered on the network.
+ */
+export const ACTIVE_MACHINE_LAN_IP = '10.10.117.189';
+
+let customApiUrlOverride: string | null = null;
+
+export const setCustomApiUrlOverride = (url: string | null) => {
+  customApiUrlOverride = url ? url.replace(/\/$/, '').trim() : null;
+};
+
+export const getCustomApiUrlOverride = (): string | null => customApiUrlOverride;
+
+/**
+ * Extracts a clean hostname or IP from any URL or host string.
+ */
+export function extractHost(raw?: string | null): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  try {
+    const withoutProto = raw.replace(/^(exp|http|https|ws|wss):\/\//i, '');
+    const hostWithPort = withoutProto.split('/')[0].trim();
+    const host = hostWithPort.split(':')[0].trim();
+    if (
+      host &&
+      host !== 'localhost' &&
+      host !== '127.0.0.1' &&
+      !host.includes('[') &&
+      host.length >= 7
+    ) {
+      return host;
     }
-    return 'http://127.0.0.1:8000';
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+/**
+ * Automatically discovers the computer/server IP from Metro bundler,
+ * Expo Constants, or NativeModules without manual IP configuration.
+ */
+export const getDetectedHost = (): string | null => {
+  if (Platform.OS === 'web') {
+    if (typeof window !== 'undefined' && window.location?.hostname) {
+      return window.location.hostname;
+    }
+    return '127.0.0.1';
   }
 
-  // Automatically extract the host IP where Metro is running on the local network
+  // 1. In React Native development, Metro serves the JS bundle from the computer's actual IP
+  const scriptURL = (NativeModules as any)?.SourceCode?.scriptURL;
+  if (scriptURL) {
+    const host = extractHost(scriptURL);
+    if (host) return host;
+  }
+
+  // 2. Check Expo hostUri and manifest properties
   const hostUri =
     Constants.expoConfig?.hostUri ||
     (Constants as any).manifest?.debuggerHost ||
-    (Constants as any).manifest2?.extra?.expoClient?.hostUri;
+    (Constants as any).manifest2?.extra?.expoGo?.debuggerHost ||
+    (Constants as any).manifest2?.extra?.expoClient?.hostUri ||
+    (Constants as any).linkingUri ||
+    (Constants as any).experienceUrl;
 
   if (hostUri) {
-    const metroIp = hostUri.split(':')[0];
-    if (metroIp && metroIp !== 'localhost' && metroIp !== '127.0.0.1') {
-      return `http://${metroIp}:8000`;
-    }
+    const host = extractHost(hostUri);
+    if (host) return host;
   }
 
-  // Check env variable
+  // 3. Check environment variable if valid non-localhost IP
   if (process.env.EXPO_PUBLIC_API_URL) {
-    const envUrl = process.env.EXPO_PUBLIC_API_URL;
-    if (
-      !envUrl.includes('127.0.0.1') &&
-      !envUrl.includes('localhost') &&
-      !envUrl.includes('192.168.1.8')
-    ) {
-      return envUrl;
-    }
+    const host = extractHost(process.env.EXPO_PUBLIC_API_URL);
+    if (host) return host;
   }
 
-  // Fallback to active LAN IP for physical device / emulator
-  return 'http://192.168.1.6:8000';
+  return null;
+};
+
+/**
+ * Returns prioritized list of candidate backend URLs for auto-discovery and failover.
+ */
+export const getCandidateApiUrls = (): string[] => {
+  const candidates: string[] = [];
+
+  const addCandidate = (url?: string | null) => {
+    if (!url) return;
+    const clean = url.replace(/\/$/, '').trim();
+    if (clean && !candidates.includes(clean)) {
+      candidates.push(clean);
+    }
+  };
+
+  // 0. Manual runtime override if set by developer / user
+  if (customApiUrlOverride) {
+    addCandidate(customApiUrlOverride);
+  }
+
+  // 1. Web environment
+  if (Platform.OS === 'web') {
+    if (typeof window !== 'undefined' && window.location?.hostname) {
+      addCandidate(`http://${window.location.hostname}:8000`);
+    }
+    addCandidate('http://127.0.0.1:8000');
+    addCandidate('http://localhost:8000');
+    addCandidate(`http://${ACTIVE_MACHINE_LAN_IP}:8000`);
+    return candidates;
+  }
+
+  // 2. Metro/Expo auto-detected host IP (Physical Device & Simulator)
+  const detected = getDetectedHost();
+  if (detected) {
+    addCandidate(`http://${detected}:8000`);
+  }
+
+  // 3. Environment variable if provided
+  if (process.env.EXPO_PUBLIC_API_URL) {
+    addCandidate(process.env.EXPO_PUBLIC_API_URL);
+  }
+
+  // 4. Current Machine LAN IP (Direct Wi-Fi / Hotspot testing)
+  addCandidate(`http://${ACTIVE_MACHINE_LAN_IP}:8000`);
+
+  // 5. Common Android Emulator Loopback
+  addCandidate('http://10.0.2.2:8000');
+
+  // 6. Genymotion Emulator Loopback
+  addCandidate('http://10.0.3.2:8000');
+
+  // 7. Localhost Loopbacks
+  addCandidate('http://127.0.0.1:8000');
+  addCandidate('http://localhost:8000');
+
+  return candidates;
+};
+
+export const getApiBaseUrl = (): string => {
+  const candidates = getCandidateApiUrls();
+  return candidates[0] || `http://${ACTIVE_MACHINE_LAN_IP}:8000`;
 };
 
 export const API_BASE_URL = getApiBaseUrl();

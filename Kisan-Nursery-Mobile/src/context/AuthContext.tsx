@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   apiService,
   UserProfile,
@@ -35,6 +36,8 @@ interface AuthContextType {
     address?: string;
     product_categories?: string;
     language?: string;
+    banner_url?: string;
+    document_url?: string;
   }) => Promise<AuthResponse>;
   loginPassword: (identifier: string, password: string, name?: string) => Promise<AuthResponse>;
   googleLogin: (email: string, name?: string, avatar_url?: string) => Promise<AuthResponse>;
@@ -65,6 +68,30 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [savedLocations, setSavedLocations] = useState<SavedLocationItem[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
+  // 1. Restore stored user session and token on app launch
+  useEffect(() => {
+    const restoreSession = async () => {
+      try {
+        const [savedUserStr, savedToken] = await Promise.all([
+          AsyncStorage.getItem('@krushilink_user'),
+          AsyncStorage.getItem('@krushilink_token'),
+        ]);
+        if (savedUserStr) {
+          const parsedUser: UserProfile = JSON.parse(savedUserStr);
+          setUser(parsedUser);
+          if (savedToken) {
+            setToken(savedToken);
+            apiService.setAuthToken(savedToken);
+          }
+          syncUserData(parsedUser, false);
+        }
+      } catch (err) {
+        console.warn('Failed restoring stored session', err);
+      }
+    };
+    restoreSession();
+  }, []);
+
   useEffect(() => {
     setAppLanguage(language);
   }, [language]);
@@ -80,8 +107,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const syncUserData = async (u: UserProfile) => {
+  const syncUserData = async (u: UserProfile, saveToStorage: boolean = true) => {
     setUser(u);
+    if (saveToStorage) {
+      AsyncStorage.setItem('@krushilink_user', JSON.stringify(u)).catch(() => {});
+    }
     if (u.language && ['mr', 'hi', 'en', 'te'].includes(u.language)) {
       const validLang = (u.language === 'te' ? 'mr' : u.language) as LanguageKey;
       setLanguageState(validLang);
@@ -119,12 +149,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     address?: string;
     product_categories?: string;
     language?: string;
+    banner_url?: string;
+    document_url?: string;
   }): Promise<AuthResponse> => {
     setIsLoading(true);
     try {
       const res = await apiService.register(data);
       if (res.user) {
         setUser(res.user as UserProfile);
+        AsyncStorage.setItem('@krushilink_user', JSON.stringify(res.user)).catch(() => {});
       }
       return res;
     } finally {
@@ -139,6 +172,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       // Strictly prevent login without OTP verification
       if (res.success && res.user && res.token && !res.requires_otp) {
         setToken(res.token || null);
+        apiService.setAuthToken(res.token || null);
+        AsyncStorage.setItem('@krushilink_token', res.token).catch(() => {});
         await syncUserData(res.user);
       }
       return res;
@@ -154,6 +189,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       // Strictly prevent login without OTP verification
       if (res.success && res.user && res.token && !res.requires_otp) {
         setToken(res.token || null);
+        apiService.setAuthToken(res.token || null);
+        AsyncStorage.setItem('@krushilink_token', res.token).catch(() => {});
         await syncUserData(res.user);
       }
       return res;
@@ -177,6 +214,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const res = await apiService.verifyOtp(identifier, otp, name, language);
       if (res.success && res.user) {
         setToken(res.token || null);
+        apiService.setAuthToken(res.token || null);
+        if (res.token) {
+          AsyncStorage.setItem('@krushilink_token', res.token).catch(() => {});
+        }
         await syncUserData(res.user);
       }
       return res;
@@ -192,6 +233,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const res = await apiService.updateProfile(user.id, profileData);
       if (res.user) {
         setUser(res.user);
+        AsyncStorage.setItem('@krushilink_user', JSON.stringify(res.user)).catch(() => {});
       }
       return res;
     } finally {
@@ -206,8 +248,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const res = await apiService.uploadAvatar(user.id, fileUri, base64Data, mimeType);
       if (res.user) {
         setUser(res.user);
+        AsyncStorage.setItem('@krushilink_user', JSON.stringify(res.user)).catch(() => {});
       } else if (res.avatar_url) {
-        setUser(prev => prev ? { ...prev, avatar_url: res.avatar_url } : null);
+        setUser(prev => {
+          const updated = prev ? { ...prev, avatar_url: res.avatar_url } : null;
+          if (updated) {
+            AsyncStorage.setItem('@krushilink_user', JSON.stringify(updated)).catch(() => {});
+          }
+          return updated;
+        });
       }
       return res;
     } finally {
@@ -245,6 +294,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const logout = () => {
     setUser(null);
     setToken(null);
+    apiService.setAuthToken(null);
+    AsyncStorage.multiRemove(['@krushilink_user', '@krushilink_token']).catch(() => {});
     setOrders([]);
     setSavedLocations([]);
     setNotifications([]);

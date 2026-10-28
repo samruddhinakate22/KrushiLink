@@ -1,4 +1,5 @@
-import { API_BASE_URL, getApiBaseUrl } from '@/config/api';
+import { API_BASE_URL, getApiBaseUrl, getCandidateApiUrls, ACTIVE_MACHINE_LAN_IP, setCustomApiUrlOverride } from '@/config/api';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export interface UserProfile {
   id: number;
@@ -18,6 +19,8 @@ export interface UserProfile {
   license_no?: string;
   address?: string;
   product_categories?: string;
+  banner_url?: string | null;
+  document_url?: string | null;
   is_approved?: boolean;
   is_otp_verified?: boolean;
 }
@@ -146,49 +149,284 @@ export interface AICropRecommendationResult {
   climate_status: string;
 }
 
+export type ConnectionStatus = 'connected' | 'connecting' | 'offline';
+
+export interface ConnectionInfo {
+  status: ConnectionStatus;
+  activeHost: string;
+  latencyMs: number;
+}
+
 class ApiService {
+  private activeBaseUrl: string | null = null;
+  private authToken: string | null = null;
+  private connectionStatus: ConnectionStatus = 'connecting';
+  private lastLatencyMs: number = -1;
+  private listeners = new Set<(info: ConnectionInfo) => void>();
+  private discoveryPromise: Promise<string> | null = null;
+  public cache = new Map<string, { data: any; timestamp: number }>();
+
   get baseUrl(): string {
-    return getApiBaseUrl();
+    return this.activeBaseUrl || getApiBaseUrl();
+  }
+
+  setBaseUrl(url: string) {
+    this.activeBaseUrl = url.replace(/\/$/, '').trim();
+    this.connectionStatus = 'connecting';
+    this.notifyListeners();
+  }
+
+  setAuthToken(token: string | null) {
+    this.authToken = token;
+  }
+
+  getAuthToken(): string | null {
+    return this.authToken;
+  }
+
+  getConnectionInfo(): ConnectionInfo {
+    return {
+      status: this.connectionStatus,
+      activeHost: this.baseUrl,
+      latencyMs: this.lastLatencyMs,
+    };
+  }
+
+  subscribeConnection(cb: (info: ConnectionInfo) => void): () => void {
+    this.listeners.add(cb);
+    cb(this.getConnectionInfo());
+    return () => {
+      this.listeners.delete(cb);
+    };
+  }
+
+  private notifyListeners() {
+    const info = this.getConnectionInfo();
+    this.listeners.forEach((cb) => {
+      try {
+        cb(info);
+      } catch (e) {
+        console.error('Connection listener error', e);
+      }
+    });
+  }
+
+  async testConnection(candidateUrl: string, timeoutMs = 1500): Promise<{ ok: boolean; latencyMs: number }> {
+    const startTime = Date.now();
+    try {
+      const clean = candidateUrl.replace(/\/$/, '').trim();
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      const res = await fetch(`${clean}/health`, { signal: controller.signal });
+      clearTimeout(timer);
+      const latencyMs = Date.now() - startTime;
+      return { ok: res.ok, latencyMs };
+    } catch {
+      return { ok: false, latencyMs: -1 };
+    }
+  }
+
+  /**
+   * High-speed parallel auto-discovery.
+   * Races all candidate backend hosts simultaneously, locking onto the fastest responding node.
+   */
+  async autoDiscoverWorkingHost(force = false): Promise<string> {
+    if (!force && this.activeBaseUrl && this.connectionStatus === 'connected') {
+      return this.activeBaseUrl;
+    }
+    if (this.discoveryPromise) {
+      return this.discoveryPromise;
+    }
+
+    this.discoveryPromise = (async () => {
+      this.connectionStatus = 'connecting';
+      this.notifyListeners();
+
+      const candidates = getCandidateApiUrls();
+
+      // Step 1: Instant check on primary configured host (fast path: ~15-25ms)
+      const primaryCandidate = this.activeBaseUrl || getApiBaseUrl();
+      if (primaryCandidate) {
+        const test = await this.testConnection(primaryCandidate, 600);
+        if (test.ok) {
+          this.activeBaseUrl = primaryCandidate;
+          this.lastLatencyMs = test.latencyMs;
+          this.connectionStatus = 'connected';
+          this.notifyListeners();
+          AsyncStorage.setItem('@krushilink_active_host', primaryCandidate).catch(() => {});
+          return primaryCandidate;
+        }
+      }
+
+      // Step 2: Check previously verified host from storage
+      try {
+        const savedHost = await AsyncStorage.getItem('@krushilink_active_host');
+        if (savedHost && savedHost !== primaryCandidate) {
+          const test = await this.testConnection(savedHost, 600);
+          if (test.ok) {
+            this.activeBaseUrl = savedHost;
+            this.lastLatencyMs = test.latencyMs;
+            this.connectionStatus = 'connected';
+            this.notifyListeners();
+            return savedHost;
+          }
+        }
+      } catch {
+        // ignore storage read issues
+      }
+
+      // Step 3: Only if primary and saved hosts failed, race remaining candidates concurrently
+      const otherCandidates = candidates.filter((h) => h !== primaryCandidate);
+      const racePromises = otherCandidates.map(async (host) => {
+        const test = await this.testConnection(host, 1200);
+        if (test.ok) {
+          return { host, latency: test.latencyMs };
+        }
+        throw new Error(`Host ${host} unresponsive`);
+      });
+
+      try {
+        const winner = await Promise.any(racePromises);
+        this.activeBaseUrl = winner.host;
+        this.lastLatencyMs = winner.latency;
+        this.connectionStatus = 'connected';
+        this.notifyListeners();
+        AsyncStorage.setItem('@krushilink_active_host', winner.host).catch(() => {});
+        console.log(`[KrushiLink API] Auto-connected to fastest host: ${winner.host} (${winner.latency}ms)`);
+        return winner.host;
+      } catch {
+        // If all candidates fail, fall back to current primary LAN candidate
+        const fallback = primaryCandidate || candidates[0] || `http://${ACTIVE_MACHINE_LAN_IP}:8000`;
+        this.activeBaseUrl = fallback;
+        this.connectionStatus = 'offline';
+        this.notifyListeners();
+        console.warn(`[KrushiLink API] Candidates unreachable. Operating in offline/fallback mode.`);
+        return fallback;
+      } finally {
+        this.discoveryPromise = null;
+      }
+    })();
+
+    return this.discoveryPromise;
+  }
+
+  /**
+   * Ensures that the backend connection is established before making API calls.
+   */
+  async ensureConnected(): Promise<string> {
+    if (this.activeBaseUrl && this.connectionStatus === 'connected') {
+      return this.activeBaseUrl;
+    }
+    return this.autoDiscoverWorkingHost();
+  }
+
+  /**
+   * Diagnostic probe for testing connectivity to all known candidates.
+   */
+  async diagnoseAllCandidates(): Promise<Array<{ url: string; ok: boolean; latencyMs: number }>> {
+    const candidates = getCandidateApiUrls();
+    const results = await Promise.all(
+      candidates.map(async (url) => {
+        const test = await this.testConnection(url, 2000);
+        return { url, ok: test.ok, latencyMs: test.latencyMs };
+      })
+    );
+    return results;
+  }
+
+  /**
+   * Manually switches the active backend URL with verification.
+   */
+  async switchHost(url: string): Promise<boolean> {
+    const clean = url.replace(/\/$/, '').trim();
+    const test = await this.testConnection(clean, 2000);
+    if (test.ok) {
+      setCustomApiUrlOverride(clean);
+      this.activeBaseUrl = clean;
+      this.lastLatencyMs = test.latencyMs;
+      this.connectionStatus = 'connected';
+      this.notifyListeners();
+      await AsyncStorage.setItem('@krushilink_active_host', clean);
+      return true;
+    }
+    return false;
+  }
+
+  invalidateCache(prefix?: string) {
+    if (!prefix) {
+      this.cache.clear();
+      return;
+    }
+    for (const key of this.cache.keys()) {
+      if (key.includes(prefix)) {
+        this.cache.delete(key);
+      }
+    }
+  }
+
+  private async fetchWithTimeout(url: string, opts: RequestInit, timeoutMs = 5000): Promise<Response> {
+    const controller = new AbortController();
+    const id = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(url, { ...opts, signal: controller.signal });
+      clearTimeout(id);
+      return response;
+    } catch (err) {
+      clearTimeout(id);
+      throw err;
+    }
   }
 
   async request(endpoint: string, options: RequestInit = {}): Promise<Response> {
+    // 1. Ensure connected first so requests never hit dead candidates
+    await this.ensureConnected();
+
+    // 2. Prepare headers with Bearer token & JSON defaults
+    const customHeaders = (options.headers as Record<string, string>) || {};
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      ...customHeaders,
+    };
+    if (this.authToken && !headers['Authorization'] && !headers['authorization']) {
+      headers['Authorization'] = `Bearer ${this.authToken}`;
+    }
+
     const currentBase = this.baseUrl.replace(/\/$/, '');
     const primaryUrl = `${currentBase}${endpoint}`;
 
-    const fetchWithTimeout = async (url: string, opts: RequestInit, timeoutMs = 6000): Promise<Response> => {
-      const controller = new AbortController();
-      const id = setTimeout(() => controller.abort(), timeoutMs);
-      try {
-        const response = await fetch(url, { ...opts, signal: controller.signal });
-        clearTimeout(id);
-        return response;
-      } catch (err) {
-        clearTimeout(id);
-        throw err;
-      }
-    };
-
     try {
-      return await fetchWithTimeout(primaryUrl, options);
+      const res = await this.fetchWithTimeout(primaryUrl, { ...options, headers }, 5000);
+      if (this.connectionStatus !== 'connected') {
+        this.connectionStatus = 'connected';
+        this.notifyListeners();
+      }
+      return res;
     } catch (primaryErr) {
-      const fallbackHosts = [
-        'http://192.168.1.6:8000',
-        'http://10.0.2.2:8000',
-        'http://127.0.0.1:8000',
-        'http://localhost:8000',
-      ].filter((h) => !primaryUrl.startsWith(h));
+      console.warn(`[KrushiLink API] Request to ${primaryUrl} failed. Switching to failover candidates...`);
+      this.connectionStatus = 'connecting';
+      this.notifyListeners();
 
-      for (const host of fallbackHosts) {
+      const candidates = getCandidateApiUrls().filter((h) => !primaryUrl.startsWith(h));
+
+      for (const host of candidates) {
         try {
-          const res = await fetchWithTimeout(`${host}${endpoint}`, options, 3000);
+          const res = await this.fetchWithTimeout(`${host}${endpoint}`, { ...options, headers }, 2500);
+          this.activeBaseUrl = host;
+          this.connectionStatus = 'connected';
+          this.notifyListeners();
+          AsyncStorage.setItem('@krushilink_active_host', host).catch(() => {});
+          console.log(`[KrushiLink API] Resumed on failover host: ${host}`);
           return res;
         } catch {
-          // continue
+          // continue checking other candidates
         }
       }
+      this.connectionStatus = 'offline';
+      this.notifyListeners();
       throw primaryErr;
     }
   }
+
 
   // Auth Methods
   async register(data: {
@@ -208,6 +446,8 @@ class ApiService {
     address?: string;
     product_categories?: string;
     language?: string;
+    banner_url?: string;
+    document_url?: string;
   }): Promise<AuthResponse> {
     const res = await this.request('/api/auth/register', {
       method: 'POST',
@@ -386,15 +626,35 @@ class ApiService {
 
   // Nurseries & Crops
   async getNurseries(district?: string, search?: string): Promise<NurseryItem[]> {
+    const cacheKey = `@cache_nurseries_${district || 'all'}_${search || ''}`;
+    const memoryCached = this.cache.get(cacheKey);
+    const now = Date.now();
+
+    if (memoryCached && now - memoryCached.timestamp < 60000) {
+      return memoryCached.data;
+    }
+
     try {
       const params = new URLSearchParams();
       if (district && district !== 'All') params.append('district', district);
       if (search) params.append('search', search);
       const endpoint = `/api/nurseries${params.toString() ? `?${params.toString()}` : ''}`;
       const res = await this.request(endpoint);
-      if (!res.ok) return [];
-      return await res.json();
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data: NurseryItem[] = await res.json();
+      this.cache.set(cacheKey, { data, timestamp: now });
+      AsyncStorage.setItem(cacheKey, JSON.stringify({ data, timestamp: now })).catch(() => {});
+      return data;
     } catch {
+      if (memoryCached?.data) return memoryCached.data;
+      try {
+        const stored = await AsyncStorage.getItem(cacheKey);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          this.cache.set(cacheKey, parsed);
+          return parsed.data;
+        }
+      } catch {}
       return [];
     }
   }
@@ -406,6 +666,14 @@ class ApiService {
   }
 
   async getCrops(category?: string, search?: string, district?: string): Promise<CropItem[]> {
+    const cacheKey = `@cache_crops_${category || 'all'}_${search || ''}_${district || 'all'}`;
+    const memoryCached = this.cache.get(cacheKey);
+    const now = Date.now();
+
+    if (memoryCached && now - memoryCached.timestamp < 60000) {
+      return memoryCached.data;
+    }
+
     try {
       const params = new URLSearchParams();
       if (category && category !== 'All') params.append('category', category);
@@ -413,9 +681,21 @@ class ApiService {
       if (district && district !== 'All') params.append('district', district);
       const endpoint = `/api/crops${params.toString() ? `?${params.toString()}` : ''}`;
       const res = await this.request(endpoint);
-      if (!res.ok) return [];
-      return await res.json();
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data: CropItem[] = await res.json();
+      this.cache.set(cacheKey, { data, timestamp: now });
+      AsyncStorage.setItem(cacheKey, JSON.stringify({ data, timestamp: now })).catch(() => {});
+      return data;
     } catch {
+      if (memoryCached?.data) return memoryCached.data;
+      try {
+        const stored = await AsyncStorage.getItem(cacheKey);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          this.cache.set(cacheKey, parsed);
+          return parsed.data;
+        }
+      } catch {}
       return [];
     }
   }
@@ -482,15 +762,36 @@ class ApiService {
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.detail || 'Order booking failed');
+    this.invalidateCache('orders');
     return json;
   }
 
   async getUserOrders(userId: number): Promise<OrderItem[]> {
+    const cacheKey = `@cache_user_orders_${userId}`;
+    const memoryCached = this.cache.get(cacheKey);
+    const now = Date.now();
+
+    if (memoryCached && now - memoryCached.timestamp < 30000) {
+      return memoryCached.data;
+    }
+
     try {
       const res = await this.request(`/api/orders/user/${userId}`);
-      if (!res.ok) return [];
-      return await res.json();
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data: OrderItem[] = await res.json();
+      this.cache.set(cacheKey, { data, timestamp: now });
+      AsyncStorage.setItem(cacheKey, JSON.stringify({ data, timestamp: now })).catch(() => {});
+      return data;
     } catch {
+      if (memoryCached?.data) return memoryCached.data;
+      try {
+        const stored = await AsyncStorage.getItem(cacheKey);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          this.cache.set(cacheKey, parsed);
+          return parsed.data;
+        }
+      } catch {}
       return [];
     }
   }
@@ -906,14 +1207,69 @@ class ApiService {
     if (!res.ok) throw new Error(json.detail || 'Failed to update governance settings');
     return json;
   }
+
+  async getAdminProfile(): Promise<any> {
+    try {
+      const res = await this.request('/api/admin/profile');
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  }
+
+  async updateAdminProfile(data: any): Promise<any> {
+    const res = await this.request('/api/admin/profile/update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.detail || 'Failed to update administrative profile');
+    return json;
+  }
+
+  async terminateAdminSession(sessionId?: string): Promise<any> {
+    const res = await this.request('/api/admin/profile/terminate-session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session_id: sessionId || 's2' }),
+    });
+    return await res.json();
+  }
+
+  async changeAdminPassword(newPassword: string): Promise<any> {
+    const res = await this.request('/api/admin/profile/change-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ new_password: newPassword }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.detail || 'Failed to update master password');
+    return json;
+  }
+
+  async triggerEmergencyLockout(): Promise<any> {
+    const res = await this.request('/api/admin/profile/emergency-lockout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    return await res.json();
+  }
 }
 
 export const apiService = new ApiService();
 
+// Trigger auto-discovery on module load to lock onto active backend
+setTimeout(() => {
+  apiService.autoDiscoverWorkingHost().catch(() => {});
+}, 100);
+
 export const resolveImageUrl = (url?: string | null): string => {
   if (!url) return '';
   if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) return url;
-  const baseUrl = API_BASE_URL.replace(/\/$/, '');
+  const baseUrl = apiService.baseUrl.replace(/\/$/, '');
   if (url.startsWith('/')) return `${baseUrl}${url}`;
   return `${baseUrl}/${url}`;
 };
+

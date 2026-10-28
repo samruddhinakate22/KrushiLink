@@ -17,6 +17,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '@/context/AuthContext';
+import { useTheme } from '@/context/ThemeContext';
 import { apiService, resolveImageUrl, CropItem, OrderItem } from '@/services/apiService';
 import { WebView } from 'react-native-webview';
 import { OpenStreetMapPicker, LocationCoordinates } from './OpenStreetMapPicker';
@@ -40,6 +41,7 @@ interface StockMovement {
 
 export const SellerHomeDashboardView: React.FC<SellerHomeDashboardViewProps> = ({ onNavigate }) => {
   const { user, logout, language, setLanguage, updateProfile, uploadAvatar } = useAuth();
+  const { isDark, colors, toggleTheme } = useTheme();
 
   // Core navigation tab state
   const [activeTab, setActiveTab] = useState<SellerTab>('dashboard');
@@ -169,9 +171,17 @@ export const SellerHomeDashboardView: React.FC<SellerHomeDashboardViewProps> = (
   const [isUploadingProductPhoto, setIsUploadingProductPhoto] = useState<boolean>(false);
 
   // Shop Profile Storefront Banner & Avatar Upload states
-  const [storefrontBannerUrl, setStorefrontBannerUrl] = useState<string>('');
+  const [storefrontBannerUrl, setStorefrontBannerUrl] = useState<string>((user as any)?.banner_url || '');
   const [isUploadingBanner, setIsUploadingBanner] = useState<boolean>(false);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState<boolean>(false);
+  const [photoPickerModalVisible, setPhotoPickerModalVisible] = useState<boolean>(false);
+  const [photoPickerType, setPhotoPickerType] = useState<'avatar' | 'banner'>('avatar');
+
+  useEffect(() => {
+    if ((user as any)?.banner_url && !storefrontBannerUrl) {
+      setStorefrontBannerUrl((user as any).banner_url);
+    }
+  }, [(user as any)?.banner_url]);
 
   // Edit Seller Profile Modal states
   const [isEditProfileModalVisible, setIsEditProfileModalVisible] = useState(false);
@@ -351,21 +361,8 @@ export const SellerHomeDashboardView: React.FC<SellerHomeDashboardViewProps> = (
   };
 
   const showShopAvatarOptions = () => {
-    Alert.alert(
-      'Profile Photo / विक्रेता फोटो',
-      'Upload a realtime photo using camera or choose from gallery/folders:',
-      [
-        {
-          text: '📷 Take Photo with Camera / कॅमेऱ्याने फोटो काढा',
-          onPress: () => handlePickShopAvatar(true),
-        },
-        {
-          text: '📁 Choose from Files/Gallery / फोल्डर किंवा गॅलरीतून निवडा',
-          onPress: () => handlePickShopAvatar(false),
-        },
-        { text: 'Cancel / रद्द करा', style: 'cancel' },
-      ]
-    );
+    setPhotoPickerType('avatar');
+    setPhotoPickerModalVisible(true);
   };
 
   const handlePickStorefrontBanner = async (useCamera: boolean) => {
@@ -392,7 +389,7 @@ export const SellerHomeDashboardView: React.FC<SellerHomeDashboardViewProps> = (
             const res = await apiService.uploadGenericImage(asset.uri, asset.mimeType || 'image/jpeg', asset.base64 || undefined, 'storefront');
             if (res.url) {
               setStorefrontBannerUrl(res.url);
-              await updateProfile({ avatar_url: res.url });
+              await updateProfile({ banner_url: res.url });
               Alert.alert('Storefront Photo Updated!', 'Realtime shop banner photo updated successfully.');
             }
           } finally {
@@ -422,7 +419,7 @@ export const SellerHomeDashboardView: React.FC<SellerHomeDashboardViewProps> = (
             const res = await apiService.uploadGenericImage(asset.uri, asset.mimeType || 'image/jpeg', asset.base64 || undefined, 'storefront');
             if (res.url) {
               setStorefrontBannerUrl(res.url);
-              await updateProfile({ avatar_url: res.url });
+              await updateProfile({ banner_url: res.url });
               Alert.alert('Storefront Photo Updated!', 'Realtime shop banner photo updated successfully.');
             }
           } finally {
@@ -437,21 +434,8 @@ export const SellerHomeDashboardView: React.FC<SellerHomeDashboardViewProps> = (
   };
 
   const showStorefrontPhotoOptions = () => {
-    Alert.alert(
-      'Storefront Banner / दुकानाचा फोटो',
-      'Upload a realtime photo of your APMC store premises or choose from files/gallery:',
-      [
-        {
-          text: '📷 Take Photo with Camera / कॅमेऱ्याने फोटो काढा',
-          onPress: () => handlePickStorefrontBanner(true),
-        },
-        {
-          text: '📁 Choose from Files/Gallery / फोल्डर किंवा गॅलरीतून निवडा',
-          onPress: () => handlePickStorefrontBanner(false),
-        },
-        { text: 'Cancel / रद्द करा', style: 'cancel' },
-      ]
-    );
+    setPhotoPickerType('banner');
+    setPhotoPickerModalVisible(true);
   };
 
   // Edit Seller Profile Handlers
@@ -3879,8 +3863,8 @@ export const SellerHomeDashboardView: React.FC<SellerHomeDashboardViewProps> = (
             source={{
               uri: storefrontBannerUrl
                 ? resolveImageUrl(storefrontBannerUrl)
-                : user?.avatar_url
-                ? resolveImageUrl(user.avatar_url)
+                : user?.banner_url
+                ? resolveImageUrl(user.banner_url)
                 : 'https://images.unsplash.com/photo-1595246140625-573b715d11dc?auto=format&fit=crop&w=800&q=80',
             }}
             style={styles.storefrontBannerImg}
@@ -4373,25 +4357,54 @@ export const SellerHomeDashboardView: React.FC<SellerHomeDashboardViewProps> = (
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, isDark && { backgroundColor: colors.background }]}>
       {/* Top Header Bar */}
-      <View style={styles.headerBar}>
+      <View style={[styles.headerBar, isDark && { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <View style={styles.brandRow}>
           <View style={styles.logoBadge}>
             <Ionicons name="leaf" size={18} color="#ffffff" />
           </View>
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={styles.brandName} numberOfLines={1}>{businessName}</Text>
+              <Text style={[styles.brandName, isDark && { color: colors.text }]} numberOfLines={1}>{businessName}</Text>
               <View style={styles.sellerHubBadge}>
                 <Text style={styles.sellerHubBadgeText}>Seller Hub</Text>
               </View>
             </View>
-            <Text style={styles.brandTagline}>{districtName} APMC • {user?.village_taluka || 'Main Mandi'}</Text>
+            <Text style={[styles.brandTagline, isDark && { color: colors.textSecondary }]}>{districtName} APMC • {user?.village_taluka || 'Main Mandi'}</Text>
           </View>
         </View>
 
         <View style={styles.headerRightRow}>
+          {/* Theme Toggle Button */}
+          <TouchableOpacity
+            style={[
+              styles.langPill,
+              {
+                backgroundColor: isDark ? '#1e293b' : '#f1f5f9',
+                borderColor: isDark ? '#334155' : '#cbd5e1',
+                marginRight: 6,
+              },
+            ]}
+            onPress={toggleTheme}
+            activeOpacity={0.7}
+          >
+            <Ionicons
+              name={isDark ? 'sunny' : 'moon'}
+              size={13}
+              color={isDark ? '#f59e0b' : '#64748b'}
+              style={{ marginRight: 3 }}
+            />
+            <Text
+              style={[
+                styles.langPillText,
+                { color: isDark ? '#f8fafc' : '#334155', fontWeight: '800', fontSize: 10 },
+              ]}
+            >
+              {isDark ? 'LIGHT' : 'DARK'}
+            </Text>
+          </TouchableOpacity>
+
           <TouchableOpacity
             style={styles.langPill}
             onPress={handleLanguageToggle}
@@ -4798,8 +4811,8 @@ export const SellerHomeDashboardView: React.FC<SellerHomeDashboardViewProps> = (
                     source={{
                       uri: storefrontBannerUrl
                         ? resolveImageUrl(storefrontBannerUrl)
-                        : user?.avatar_url
-                        ? resolveImageUrl(user.avatar_url)
+                        : user?.banner_url
+                        ? resolveImageUrl(user.banner_url)
                         : 'https://images.unsplash.com/photo-1595246140625-573b715d11dc?auto=format&fit=crop&w=400&q=80',
                     }}
                     style={styles.editPhotoCardThumb}
@@ -5017,8 +5030,109 @@ export const SellerHomeDashboardView: React.FC<SellerHomeDashboardViewProps> = (
         </View>
       </Modal>
 
+      {/* Realtime Profile & Storefront Photo Picker Modal (Camera vs Folder) */}
+      <Modal
+        visible={photoPickerModalVisible}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => setPhotoPickerModalVisible(false)}
+      >
+        <TouchableOpacity
+          style={styles.sheetOverlay}
+          activeOpacity={1}
+          onPress={() => setPhotoPickerModalVisible(false)}
+        >
+          <View style={styles.sheetContent} onStartShouldSetResponder={() => true}>
+            <View style={styles.sheetHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.sheetTitle}>
+                  {photoPickerType === 'avatar'
+                    ? 'Seller Profile Image / विक्रेता फोटो'
+                    : 'Shop Storefront Banner / दुकानाचा फोटो'}
+                </Text>
+                <Text style={styles.sheetSubtitle}>
+                  {photoPickerType === 'avatar'
+                    ? 'Circular image of the seller / shop proprietor'
+                    : "Landscape banner (16:9) of the seller's shop premises"}
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => setPhotoPickerModalVisible(false)}>
+                <Ionicons name="close" size={24} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.sheetPromptText}>
+              {photoPickerType === 'avatar'
+                ? 'Upload a realtime photo for your circular seller profile image:'
+                : 'Upload a landscape photo of your physical APMC store or nursery:'}
+            </Text>
+
+            {/* Option 1: Open Camera */}
+            <TouchableOpacity
+              style={styles.sheetOptionCard}
+              activeOpacity={0.8}
+              onPress={() => {
+                setPhotoPickerModalVisible(false);
+                if (photoPickerType === 'avatar') {
+                  handlePickShopAvatar(true);
+                } else {
+                  handlePickStorefrontBanner(true);
+                }
+              }}
+            >
+              <View style={[styles.sheetIconBox, { backgroundColor: '#e0f2fe' }]}>
+                <Ionicons name="camera" size={24} color="#0284c7" />
+              </View>
+              <View style={{ flex: 1, marginLeft: 14 }}>
+                <Text style={styles.sheetOptionTitle}>📷 Open Camera / कॅमेरा उघडा</Text>
+                <Text style={styles.sheetOptionDesc}>
+                  {photoPickerType === 'avatar'
+                    ? 'Capture a live portrait / selfie of the seller'
+                    : 'Capture a realtime photo of your shop premises'}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color="#94a3b8" />
+            </TouchableOpacity>
+
+            {/* Option 2: Upload from Folder */}
+            <TouchableOpacity
+              style={styles.sheetOptionCard}
+              activeOpacity={0.8}
+              onPress={() => {
+                setPhotoPickerModalVisible(false);
+                if (photoPickerType === 'avatar') {
+                  handlePickShopAvatar(false);
+                } else {
+                  handlePickStorefrontBanner(false);
+                }
+              }}
+            >
+              <View style={[styles.sheetIconBox, { backgroundColor: '#dcfce7' }]}>
+                <Ionicons name="folder-open" size={24} color="#15803d" />
+              </View>
+              <View style={{ flex: 1, marginLeft: 14 }}>
+                <Text style={styles.sheetOptionTitle}>📁 Upload from Folder / फोल्डरमधून निवडा</Text>
+                <Text style={styles.sheetOptionDesc}>
+                  {photoPickerType === 'avatar'
+                    ? 'Choose an image from files or photo gallery'
+                    : 'Select a landscape storefront image from files or gallery'}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color="#94a3b8" />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.sheetCancelBtn}
+              onPress={() => setPhotoPickerModalVisible(false)}
+            >
+              <Text style={styles.sheetCancelBtnText}>Cancel / रद्द करा</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
       {/* 6-Tab Bottom Navigation Bar (Matching Screenshots 1, 2, 3) */}
-      <View style={styles.bottomNavContainer}>
+      <View style={[styles.bottomNavContainer, isDark && { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
         {/* Tab 1: Dashboard */}
         <TouchableOpacity
           style={[styles.navTabItem, activeTab === 'dashboard' && styles.navTabItemActive]}
@@ -5028,9 +5142,9 @@ export const SellerHomeDashboardView: React.FC<SellerHomeDashboardViewProps> = (
           <Ionicons
             name={activeTab === 'dashboard' ? 'grid' : 'grid-outline'}
             size={19}
-            color={activeTab === 'dashboard' ? '#15803d' : '#64748b'}
+            color={activeTab === 'dashboard' ? '#15803d' : (isDark ? '#94a3b8' : '#64748b')}
           />
-          <Text style={[styles.navTabLabel, activeTab === 'dashboard' && styles.navTabLabelActive]}>
+          <Text style={[styles.navTabLabel, isDark && { color: '#94a3b8' }, activeTab === 'dashboard' && styles.navTabLabelActive]}>
             Dashboard
           </Text>
         </TouchableOpacity>
@@ -5044,9 +5158,9 @@ export const SellerHomeDashboardView: React.FC<SellerHomeDashboardViewProps> = (
           <Ionicons
             name={activeTab === 'products' ? 'cube' : 'cube-outline'}
             size={19}
-            color={activeTab === 'products' ? '#15803d' : '#64748b'}
+            color={activeTab === 'products' ? '#15803d' : (isDark ? '#94a3b8' : '#64748b')}
           />
-          <Text style={[styles.navTabLabel, activeTab === 'products' && styles.navTabLabelActive]}>
+          <Text style={[styles.navTabLabel, isDark && { color: '#94a3b8' }, activeTab === 'products' && styles.navTabLabelActive]}>
             Products
           </Text>
         </TouchableOpacity>
@@ -5061,7 +5175,7 @@ export const SellerHomeDashboardView: React.FC<SellerHomeDashboardViewProps> = (
             <Ionicons
               name={activeTab === 'orders' ? 'receipt' : 'receipt-outline'}
               size={19}
-              color={activeTab === 'orders' ? '#15803d' : '#64748b'}
+              color={activeTab === 'orders' ? '#15803d' : (isDark ? '#94a3b8' : '#64748b')}
             />
             {pendingOrders.length > 0 && (
               <View style={styles.navOrderBadge}>
@@ -5069,7 +5183,7 @@ export const SellerHomeDashboardView: React.FC<SellerHomeDashboardViewProps> = (
               </View>
             )}
           </View>
-          <Text style={[styles.navTabLabel, activeTab === 'orders' && styles.navTabLabelActive]}>
+          <Text style={[styles.navTabLabel, isDark && { color: '#94a3b8' }, activeTab === 'orders' && styles.navTabLabelActive]}>
             Orders
           </Text>
         </TouchableOpacity>
@@ -5083,9 +5197,9 @@ export const SellerHomeDashboardView: React.FC<SellerHomeDashboardViewProps> = (
           <Ionicons
             name={activeTab === 'inventory' ? 'file-tray-full' : 'file-tray-full-outline'}
             size={19}
-            color={activeTab === 'inventory' ? '#15803d' : '#64748b'}
+            color={activeTab === 'inventory' ? '#15803d' : (isDark ? '#94a3b8' : '#64748b')}
           />
-          <Text style={[styles.navTabLabel, activeTab === 'inventory' && styles.navTabLabelActive]}>
+          <Text style={[styles.navTabLabel, isDark && { color: '#94a3b8' }, activeTab === 'inventory' && styles.navTabLabelActive]}>
             Stock
           </Text>
         </TouchableOpacity>
@@ -5099,9 +5213,9 @@ export const SellerHomeDashboardView: React.FC<SellerHomeDashboardViewProps> = (
           <Ionicons
             name={activeTab === 'sales' ? 'wallet' : 'wallet-outline'}
             size={19}
-            color={activeTab === 'sales' ? '#15803d' : '#64748b'}
+            color={activeTab === 'sales' ? '#15803d' : (isDark ? '#94a3b8' : '#64748b')}
           />
-          <Text style={[styles.navTabLabel, activeTab === 'sales' && styles.navTabLabelActive]}>
+          <Text style={[styles.navTabLabel, isDark && { color: '#94a3b8' }, activeTab === 'sales' && styles.navTabLabelActive]}>
             Sales
           </Text>
         </TouchableOpacity>
@@ -5115,9 +5229,9 @@ export const SellerHomeDashboardView: React.FC<SellerHomeDashboardViewProps> = (
           <Ionicons
             name={activeTab === 'profile' ? 'storefront' : 'storefront-outline'}
             size={19}
-            color={activeTab === 'profile' ? '#15803d' : '#64748b'}
+            color={activeTab === 'profile' ? '#15803d' : (isDark ? '#94a3b8' : '#64748b')}
           />
-          <Text style={[styles.navTabLabel, activeTab === 'profile' && styles.navTabLabelActive]}>
+          <Text style={[styles.navTabLabel, isDark && { color: '#94a3b8' }, activeTab === 'profile' && styles.navTabLabelActive]}>
             Shop Profile
           </Text>
         </TouchableOpacity>
@@ -9407,5 +9521,83 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '800',
     color: '#ffffff',
+  },
+  sheetOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+    justifyContent: 'flex-end',
+  },
+  sheetContent: {
+    backgroundColor: '#ffffff',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    paddingBottom: 32,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    elevation: 8,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 8,
+  },
+  sheetTitle: {
+    fontSize: 16.5,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  sheetSubtitle: {
+    fontSize: 12,
+    color: '#64748b',
+    marginTop: 2,
+  },
+  sheetPromptText: {
+    fontSize: 13,
+    color: '#475569',
+    marginTop: 6,
+    marginBottom: 16,
+    lineHeight: 18,
+  },
+  sheetOptionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+    borderWidth: 1.5,
+    borderColor: '#e2e8f0',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 12,
+  },
+  sheetIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetOptionTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+  sheetOptionDesc: {
+    fontSize: 11.5,
+    color: '#64748b',
+    marginTop: 2,
+  },
+  sheetCancelBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    marginTop: 4,
+  },
+  sheetCancelBtnText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#64748b',
   },
 });

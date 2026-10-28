@@ -21,7 +21,7 @@ export const SplashScreenView: React.FC<SplashScreenViewProps> = ({ onFinish }) 
     Animated.parallel([
       Animated.timing(fadeAnim, {
         toValue: 1,
-        duration: 700,
+        duration: 500,
         useNativeDriver: true,
       }),
       Animated.spring(scaleAnim, {
@@ -30,7 +30,14 @@ export const SplashScreenView: React.FC<SplashScreenViewProps> = ({ onFinish }) 
         useNativeDriver: true,
       }),
     ]).start();
-  }, []);
+
+    // Smooth auto-transition into app after 1.2s without requiring manual tap
+    const timer = setTimeout(() => {
+      onFinish();
+    }, 1200);
+
+    return () => clearTimeout(timer);
+  }, [onFinish]);
 
   return (
     <View style={styles.container}>

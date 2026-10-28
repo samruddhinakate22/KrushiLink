@@ -52,16 +52,17 @@ def run_tests():
         "nursery_id": "1"
     }
     req = urllib.request.Request(
-        f"{BASE_URL}/api/crops/",
+        f"{BASE_URL}/api/crops",
         data=json.dumps(crop_payload).encode('utf-8'),
         headers={"Content-Type": "application/json"},
         method="POST"
     )
     with urllib.request.urlopen(req) as resp:
         crop_res = json.loads(resp.read().decode('utf-8'))
+        crop_data = crop_res.get("crop", crop_res)
 
-    print(f"  -> Product created! ID: {crop_res.get('id')}, Name: {crop_res.get('name')}")
-    assert crop_res.get("image_url") == product_img_url, "Product image_url does not match uploaded URL"
+    print(f"  -> Product created! ID: {crop_data.get('id')}, Name: {crop_data.get('name')}")
+    assert crop_data.get("image_url") == product_img_url, "Product image_url does not match uploaded URL"
 
     # 3. Test Seller Profile Edit (PUT /api/auth/profile/{user_id})
     print("\n[Step 3] Updating Seller Profile & Shop Credentials...")

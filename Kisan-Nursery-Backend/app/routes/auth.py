@@ -47,6 +47,8 @@ def format_user_dict(user: User) -> dict:
         "phone": user.phone or "",
         "email": user.email or "",
         "avatar_url": user.avatar_url or "",
+        "banner_url": getattr(user, "banner_url", "") or "",
+        "document_url": getattr(user, "document_url", "") or "",
         "role": user.role or "farmer",
         "language": user.language or "mr",
         "district": user.district or "Nashik",
@@ -83,7 +85,9 @@ def register(request: RegisterRequest, db: Session = Depends(get_db)):
             license_no=request.license_no or "",
             address=request.address or "",
             product_categories=request.product_categories or "",
-            language=request.language or "mr"
+            language=request.language or "mr",
+            banner_url=request.banner_url or "",
+            document_url=request.document_url or ""
         )
         return result
     except ValueError as ve:
@@ -213,6 +217,14 @@ def update_profile(user_id: int, request: UpdateProfileRequest, db: Session = De
                 nursery.address_mr = request.address.strip()
     if request.product_categories is not None:
         user.product_categories = request.product_categories.strip()
+    if request.banner_url is not None:
+        user.banner_url = request.banner_url.strip()
+        if user.phone:
+            nursery = db.query(Nursery).filter(Nursery.phone == user.phone).first()
+            if nursery:
+                nursery.image_url = request.banner_url.strip()
+    if request.document_url is not None:
+        user.document_url = request.document_url.strip()
     
     db.commit()
     db.refresh(user)
@@ -320,7 +332,9 @@ async def upload_generic_image(file: UploadFile = File(...)):
 
 @router.post("/upload/image-base64")
 def upload_generic_image_base64(request: UploadImageBase64Request):
-    raw_base64 = request.image_base64
+    raw_base64 = request.image_base64 or request.base64_data or ""
+    if not raw_base64:
+        raise HTTPException(status_code=400, detail="Missing base64 image data")
     if "," in raw_base64:
         raw_base64 = raw_base64.split(",")[1]
     
@@ -329,11 +343,14 @@ def upload_generic_image_base64(request: UploadImageBase64Request):
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Invalid base64 image data: {str(e)}")
     
+    c_type = (request.content_type or request.mime_type or "image/jpeg").lower()
     ext = ".jpg"
-    if request.content_type and "png" in request.content_type.lower():
+    if "png" in c_type:
         ext = ".png"
-    elif request.content_type and "webp" in request.content_type.lower():
+    elif "webp" in c_type:
         ext = ".webp"
+    elif "pdf" in c_type:
+        ext = ".pdf"
     
     prefix = request.prefix or "img"
     filename = f"{prefix}_{int(time.time())}_{uuid.uuid4().hex[:6]}{ext}"

@@ -1,0 +1,30 @@
+PROMPT 1
+Create the web application in a separate web/ folder alongside the existing React Native + Expo mobile application. Keep the mobile app and its working code unchanged. Reuse the existing backend APIs and the same database for both applications. Do not create a duplicate backend or database. First inspect the existing project structure, then implement the web app safely.
+I want you to create a fully functional web application based on the existing mobile app.
+Requirements:
+1. First inspect the existing project, its screens, navigation, dependencies, and features.
+2. Check whether the existing Expo project can support web using React Native Web.
+3. Create a responsive web version that matches the existing mobile app's design, features, colors, and workflows.
+4. Reuse existing screens and components wherever compatible.
+5. Use the same database, authentication, backend APIs, and business logic as the mobile app.
+6. Ensure farmer, nursery, seed supplier, and fertilizer supplier features work consistently across web and mobile.
+7. Support Marathi, Hindi, and English.
+8. Use Leaflet and OpenStreetMap for maps if suitable.
+9. Preserve the existing mobile app. Do not delete or overwrite working mobile features, database tables, or existing configuration unnecessarily.
+First, inspect the project and choose the safest implementation approach. Then implement the web app step by step, testing both web and mobile after relevant changes.
+Do not use dummy data where real backend data is available. Do not expose secret keys.
+At the end, tell me exactly how to run the web app and the mobile app.
+PROMPT 2
+Now test the integration between the KrushiLink web app and the existing Expo mobile app.
+Verify that both applications use the same Supabase project and compatible APIs.
+Test these workflows:
+1. User registration and login.
+2. Supplier inventory updates.
+3. Farmer nursery and product searches.
+4. Recommendation results.
+5. Seedling bookings and order status.
+6. Location and map data.
+7. Marathi, Hindi, and English language selection.
+Fix integration problems without breaking the existing mobile app.
+Do not claim that a feature works unless you have tested it. Report any remaining errors and give me the exact commands to run both applications.
+

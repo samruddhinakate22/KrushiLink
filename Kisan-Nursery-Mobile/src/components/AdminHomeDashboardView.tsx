@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons, Feather } from '@expo/vector-icons';
 import { useAuth } from '@/context/AuthContext';
+import { useTheme } from '@/context/ThemeContext';
 import { apiService } from '@/services/apiService';
 import { LanguageKey } from '@/constants/translations';
 
@@ -267,10 +268,12 @@ const ADMIN_I18N: Record<LanguageKey, Record<string, string>> = {
 
 export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
   const { user, logout, language, setLanguage } = useAuth();
+  const { isDark, colors, toggleTheme } = useTheme();
 
   // Active language state (synced with AuthContext)
   const [adminLang, setAdminLang] = useState<LanguageKey>(language || 'en');
   const [langModalVisible, setLangModalVisible] = useState<boolean>(false);
+  const [reportPeriod, setReportPeriod] = useState<string>('30d');
 
   // Sync when language changes in AuthContext
   useEffect(() => {
@@ -351,6 +354,44 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
   const [disputesData, setDisputesData] = useState<any>(null);
   const [settingsData, setSettingsData] = useState<any>(null);
 
+  // Admin Profile Settings State (Real-time DB synced)
+  const [adminProfileData, setAdminProfileData] = useState<any>(null);
+  const [adminOfficialFullName, setAdminOfficialFullName] = useState<string>('Suresh Ramchandra Deshmukh');
+  const [adminEmail, setAdminEmail] = useState<string>('s.deshmukh@agri.maharashtra.gov.in');
+  const [adminMobile, setAdminMobile] = useState<string>('+91 98221 44990');
+  const [adminCaderId, setAdminCaderId] = useState<string>('APMC-MH-NSK-2018-042');
+  const [adminJurisdiction, setAdminJurisdiction] = useState<string>('Nashik APMC & North Maharashtra Zone');
+  const [admin2FAEnabled, setAdmin2FAEnabled] = useState<boolean>(true);
+  const [escrowDisputeAlerts, setEscrowDisputeAlerts] = useState<boolean>(true);
+  const [newSellerSubmissions, setNewSellerSubmissions] = useState<boolean>(true);
+  const [fraudGuard, setFraudGuard] = useState<boolean>(true);
+  const [weeklyDigest, setWeeklyDigest] = useState<boolean>(true);
+  const [isSavingProfile, setIsSavingProfile] = useState<boolean>(false);
+  const [activeSessions, setActiveSessions] = useState<any[]>([
+    {
+      id: 's1',
+      device_name: 'Nashik State HQ - Chrome on macOS',
+      ip_address: '103.24.18.204',
+      network: 'Nashik Secretariat Network',
+      is_current: true,
+      last_active: 'Just now',
+    },
+    {
+      id: 's2',
+      device_name: 'Mobile Admin App - Pixel 8 Pro',
+      ip_address: 'Cellular 5G',
+      network: 'Baramati Node',
+      is_current: false,
+      last_active: '14 mins ago',
+    },
+  ]);
+
+  // Master Password Modal State
+  const [isPasswordModalVisible, setIsPasswordModalVisible] = useState<boolean>(false);
+  const [newMasterPassword, setNewMasterPassword] = useState<string>('');
+  const [confirmMasterPassword, setConfirmMasterPassword] = useState<string>('');
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState<boolean>(false);
+
   // Fetch all dashboard data from live endpoints
   const fetchDashboardData = useCallback(async () => {
     try {
@@ -399,9 +440,56 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
       const dRes = await apiService.getAdminDisputes(disputeFilter, disputeSearch);
       if (dRes && dRes.success) setDisputesData(dRes);
 
-      // 9. Settings (Image 5)
+      // 9. Settings & Admin Profile (Image 5 & Screenshot)
       const setRes = await apiService.getAdminSettings();
       if (setRes && setRes.success) setSettingsData(setRes);
+
+      const profRes = await apiService.getAdminProfile();
+      if (profRes && profRes.success) {
+        const p = profRes.profile || profRes.administrator;
+        if (p) {
+          setAdminProfileData(p);
+          if (p.official_full_name || p.full_name) setAdminOfficialFullName(p.official_full_name || p.full_name);
+          if (p.official_email || p.email) setAdminEmail(p.official_email || p.email);
+          if (p.registered_mobile || p.mobile) setAdminMobile(p.registered_mobile || p.mobile);
+          if (p.cader_id) setAdminCaderId(p.cader_id);
+          if (p.jurisdiction) setAdminJurisdiction(p.jurisdiction);
+          if (p.hardware_2fa_enabled !== undefined) {
+            setAdmin2FAEnabled(p.hardware_2fa_enabled);
+          } else if (p.two_factor_enabled !== undefined) {
+            setAdmin2FAEnabled(p.two_factor_enabled);
+          } else if (p.security && p.security.hardware_2fa_enabled !== undefined) {
+            setAdmin2FAEnabled(p.security.hardware_2fa_enabled);
+          }
+          if (p.sessions && Array.isArray(p.sessions)) {
+            setActiveSessions(p.sessions);
+          }
+          if (p.escrow_dispute_alerts !== undefined) {
+            setEscrowDisputeAlerts(p.escrow_dispute_alerts);
+          } else if (p.system_preferences && p.system_preferences.escrow_dispute_alerts !== undefined) {
+            setEscrowDisputeAlerts(p.system_preferences.escrow_dispute_alerts);
+          }
+          if (p.seller_verification_submissions !== undefined) {
+            setNewSellerSubmissions(p.seller_verification_submissions);
+          } else if (p.new_seller_submissions !== undefined) {
+            setNewSellerSubmissions(p.new_seller_submissions);
+          } else if (p.system_preferences && p.system_preferences.seller_verification_submissions !== undefined) {
+            setNewSellerSubmissions(p.system_preferences.seller_verification_submissions);
+          }
+          if (p.fraud_guard !== undefined) {
+            setFraudGuard(p.fraud_guard);
+          } else if (p.system_preferences && p.system_preferences.fraud_guard !== undefined) {
+            setFraudGuard(p.system_preferences.fraud_guard);
+          }
+          if (p.weekly_compliance_digest !== undefined) {
+            setWeeklyDigest(p.weekly_compliance_digest);
+          } else if (p.weekly_digest !== undefined) {
+            setWeeklyDigest(p.weekly_digest);
+          } else if (p.system_preferences && p.system_preferences.weekly_compliance_digest !== undefined) {
+            setWeeklyDigest(p.system_preferences.weekly_compliance_digest);
+          }
+        }
+      }
     } catch (err) {
       console.log('Error fetching admin live data:', err);
     }
@@ -526,6 +614,128 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
     }
   };
 
+  // Real-time Admin Profile Handlers (Screenshot & Database Sync)
+  const handleSaveAdminProfile = async () => {
+    setIsSavingProfile(true);
+    try {
+      const payload = {
+        official_full_name: adminOfficialFullName,
+        official_email: adminEmail,
+        registered_mobile: adminMobile,
+        cader_id: adminCaderId,
+        jurisdiction: adminJurisdiction,
+        hardware_2fa_enabled: admin2FAEnabled,
+        escrow_dispute_alerts: escrowDisputeAlerts,
+        seller_verification_submissions: newSellerSubmissions,
+        fraud_guard: fraudGuard,
+        weekly_compliance_digest: weeklyDigest,
+        interface_language: adminLang,
+      };
+      const res = await apiService.updateAdminProfile(payload);
+      if (res && res.success) {
+        Alert.alert(
+          adminLang === 'mr' ? 'बदल जतन झाले' : adminLang === 'hi' ? 'परिवर्तन सहेजे गए' : 'Profile Saved',
+          adminLang === 'mr'
+            ? 'प्रशासकीय तपशील आणि प्रणाली सेटिंग्ज डेटाबेसमध्ये थेट जतन केले.'
+            : 'Admin profile and system settings synchronized with database in real-time.'
+        );
+        await fetchDashboardData();
+      } else {
+        Alert.alert('Save Failed', res?.message || 'Could not save profile changes.');
+      }
+    } catch (err: any) {
+      Alert.alert('Error', err.message || 'Error updating administrative profile.');
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
+
+  const handleTerminateOtherSessions = async () => {
+    Alert.alert(
+      adminLang === 'mr' ? 'इतर सत्रे समाप्त करा?' : 'Terminate Other Sessions?',
+      'Are you sure you want to invalidate all other active administrative sessions?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Terminate',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const res = await apiService.terminateAdminSession('all_others');
+              Alert.alert('Sessions Terminated', res.message || 'Other administrative sessions terminated.');
+              await fetchDashboardData();
+            } catch (err: any) {
+              Alert.alert('Error', err.message || 'Failed to terminate sessions.');
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleTerminateSingleSession = async (sessionId: string) => {
+    try {
+      const res = await apiService.terminateAdminSession(sessionId);
+      Alert.alert('Session Terminated', res.message || 'Remote session terminated.');
+      await fetchDashboardData();
+    } catch (err: any) {
+      Alert.alert('Error', err.message || 'Failed to terminate session.');
+    }
+  };
+
+  const handleEmergencyLockout = () => {
+    Alert.alert(
+      '🚨 EMERGENCY SECURITY FREEZE',
+      'This will immediately alert State APMC Cyber Cell, revoke all session token bridges, and lock administrative access. Do you wish to execute emergency lockout?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'EXECUTE LOCKOUT',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const res = await apiService.triggerEmergencyLockout();
+              Alert.alert('ACCOUNT LOCKED', res.message || 'Emergency freeze activated.', [
+                {
+                  text: 'OK',
+                  onPress: () => {
+                    if (logout) logout();
+                  },
+                },
+              ]);
+            } catch (err: any) {
+              Alert.alert('Error', err.message || 'Failed to trigger emergency lockout.');
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleUpdateMasterPassword = async () => {
+    if (!newMasterPassword || newMasterPassword.length < 6) {
+      Alert.alert('Validation Error', 'Password must be at least 6 characters.');
+      return;
+    }
+    if (newMasterPassword !== confirmMasterPassword) {
+      Alert.alert('Validation Error', 'New passwords do not match.');
+      return;
+    }
+    setIsUpdatingPassword(true);
+    try {
+      const res = await apiService.changeAdminPassword(newMasterPassword);
+      Alert.alert('Password Updated', res.message || 'Master administrative password updated in database.');
+      setIsPasswordModalVisible(false);
+      setNewMasterPassword('');
+      setConfirmMasterPassword('');
+      await fetchDashboardData();
+    } catch (err: any) {
+      Alert.alert('Update Failed', err.message || 'Could not update master password.');
+    } finally {
+      setIsUpdatingPassword(false);
+    }
+  };
+
   // Helper for localized text
   const getLocText = (enVal?: string, mrVal?: string, hiVal?: string): string => {
     if (adminLang === 'mr' && mrVal) return mrVal;
@@ -534,133 +744,184 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
   };
 
   return (
-    <View style={styles.container}>
-      {/* ----------------- TOP PERSISTENT ADMIN HEADER ----------------- */}
-      <View style={styles.topHeader}>
-        <View style={styles.headerLeft}>
-          <View style={styles.logoBadge}>
-            <Ionicons name="leaf" size={17} color="#ffffff" />
+    <View style={[styles.container, isDark && { backgroundColor: colors.background }]}>
+      {/* ----------------- TOP PERSISTENT ADMIN HEADER / PROFILE HEADER ----------------- */}
+      {activeTab === 'settings' ? (
+        <View style={[styles.profileTopHeader, isDark && { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+          <View style={styles.profileHeaderLeft}>
+            <TouchableOpacity
+              style={styles.backBtn}
+              onPress={() => setActiveTab('overview')}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <Ionicons name="chevron-back" size={24} color={isDark ? colors.text : "#0f172a"} />
+            </TouchableOpacity>
+            <View style={styles.profileHeaderTitles}>
+              <Text style={[styles.profileHeaderTitleText, isDark && { color: colors.text }]}>Admin Profile Settings</Text>
+              <Text style={[styles.profileHeaderSubText, isDark && { color: colors.textSecondary }]}>प्रशासकीय प्रोफाइल सेटिंग्ज • State Node</Text>
+            </View>
           </View>
-          <View style={styles.titleColumn}>
-            <View style={styles.brandTitleRow}>
-              <Text style={styles.headerBrandTitle}>KrushiLink</Text>
-              <View style={styles.adminConsolePill}>
-                <Text style={styles.adminConsolePillText}>{t('adminBadge')}</Text>
+          <View style={styles.profileHeaderRight}>
+            <View style={styles.govApmcPill}>
+              <Ionicons name="shield-checkmark" size={13} color="#15803d" style={{ marginRight: 4 }} />
+              <Text style={styles.govApmcPillText}>Gov APMC</Text>
+            </View>
+            <TouchableOpacity
+              style={[styles.saveHeaderBtn, isSavingProfile && { opacity: 0.8 }]}
+              onPress={handleSaveAdminProfile}
+              disabled={isSavingProfile}
+            >
+              {isSavingProfile ? (
+                <ActivityIndicator size="small" color="#ffffff" />
+              ) : (
+                <>
+                  <Ionicons name="checkmark" size={15} color="#ffffff" style={{ marginRight: 3 }} />
+                  <Text style={styles.saveHeaderBtnText}>Save</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : (
+        <View style={[styles.topHeader, isDark && { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+          <View style={styles.headerLeft}>
+            <View style={styles.logoBadge}>
+              <Ionicons name="leaf" size={17} color="#ffffff" />
+            </View>
+            <View style={styles.titleColumn}>
+              <View style={styles.brandTitleRow}>
+                <Text style={[styles.headerBrandTitle, isDark && { color: colors.text }]}>KrushiLink</Text>
+                <View style={[styles.adminConsolePill, isDark && { backgroundColor: '#334155' }]}>
+                  <Text style={styles.adminConsolePillText}>{t('adminBadge')}</Text>
+                </View>
               </View>
+              <Text style={[styles.headerSubTitle, isDark && { color: colors.textSecondary }]} numberOfLines={1}>
+                {activeTab === 'overview'
+                  ? t('subOverview')
+                  : activeTab === 'users'
+                  ? t('subUsers')
+                  : activeTab === 'sellers'
+                  ? t('subSellers')
+                  : activeTab === 'products'
+                  ? t('subProducts')
+                  : activeTab === 'orders'
+                  ? t('subOrders')
+                  : activeTab === 'finance'
+                  ? t('subFinance')
+                  : activeTab === 'reports'
+                  ? t('subReports')
+                  : activeTab === 'disputes'
+                  ? t('subDisputes')
+                  : t('subSettings')}
+              </Text>
             </View>
-            <Text style={styles.headerSubTitle} numberOfLines={1}>
-              {activeTab === 'overview'
-                ? t('subOverview')
-                : activeTab === 'users'
-                ? t('subUsers')
-                : activeTab === 'sellers'
-                ? t('subSellers')
-                : activeTab === 'products'
-                ? t('subProducts')
-                : activeTab === 'orders'
-                ? t('subOrders')
-                : activeTab === 'finance'
-                ? t('subFinance')
-                : activeTab === 'reports'
-                ? t('subReports')
-                : activeTab === 'disputes'
-                ? t('subDisputes')
-                : t('subSettings')}
-            </Text>
+          </View>
+
+          <View style={styles.headerRight}>
+            {/* Theme Switcher Button (Light / Dark) */}
+            <TouchableOpacity
+              style={[styles.langBtn, isDark && { backgroundColor: '#1e293b', borderColor: '#334155' }]}
+              onPress={toggleTheme}
+              activeOpacity={0.7}
+            >
+              <Ionicons name={isDark ? "sunny" : "moon"} size={16} color={isDark ? "#facc15" : "#15803d"} />
+              <Text style={[styles.langBtnText, isDark && { color: "#facc15" }, { marginLeft: 3 }]}>
+                {isDark ? 'LIGHT' : 'DARK'}
+              </Text>
+            </TouchableOpacity>
+
+            {/* Language Switcher Icon (A/अ) */}
+            <TouchableOpacity
+              style={[styles.langBtn, isDark && { backgroundColor: '#1e293b', borderColor: '#334155' }]}
+              onPress={() => setLangModalVisible(true)}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="language-outline" size={18} color="#15803d" />
+              <Text style={styles.langBtnText}>{adminLang.toUpperCase()}</Text>
+            </TouchableOpacity>
+
+            {/* Notification Bell */}
+            <TouchableOpacity
+              style={[styles.bellBtn, isDark && { backgroundColor: '#1e293b', borderColor: '#334155' }]}
+              onPress={() => Alert.alert('Notifications', '7 High-Priority Escalations logged in Maharashtra APMC Gateway.')}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="notifications" size={18} color={isDark ? "#f8fafc" : "#0f172a"} />
+              <View style={styles.bellBadge}>
+                <Text style={styles.bellBadgeText}>7</Text>
+              </View>
+            </TouchableOpacity>
+
+            {/* Admin Avatar */}
+            <TouchableOpacity
+              style={styles.avatarBtn}
+              onPress={() => {
+                Alert.alert(
+                  'Admin Console Profile',
+                  `Officer: Suresh Deshmukh (SD)\nEmail: ${user?.email || 'admin@gmail.com'}\nRole: Chief State APMC Registrar`,
+                  [
+                    { text: t('logout'), style: 'destructive', onPress: () => logout() },
+                    { text: t('close'), style: 'cancel' },
+                  ]
+                );
+              }}
+            >
+              <Text style={styles.avatarText}>SD</Text>
+              <View style={styles.onlineDot} />
+            </TouchableOpacity>
           </View>
         </View>
-
-        <View style={styles.headerRight}>
-          {/* Language Switcher Icon (A/अ) */}
-          <TouchableOpacity
-            style={styles.langBtn}
-            onPress={() => setLangModalVisible(true)}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="language-outline" size={18} color="#15803d" />
-            <Text style={styles.langBtnText}>{adminLang.toUpperCase()}</Text>
-          </TouchableOpacity>
-
-          {/* Notification Bell */}
-          <TouchableOpacity
-            style={styles.bellBtn}
-            onPress={() => Alert.alert('Notifications', '7 High-Priority Escalations logged in Maharashtra APMC Gateway.')}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="notifications" size={18} color="#0f172a" />
-            <View style={styles.bellBadge}>
-              <Text style={styles.bellBadgeText}>7</Text>
-            </View>
-          </TouchableOpacity>
-
-          {/* Admin Avatar */}
-          <TouchableOpacity
-            style={styles.avatarBtn}
-            onPress={() => {
-              Alert.alert(
-                'Admin Console Profile',
-                `Officer: Suresh Deshmukh (SD)\nEmail: ${user?.email || 'admin@gmail.com'}\nRole: Chief State APMC Registrar`,
-                [
-                  { text: t('logout'), style: 'destructive', onPress: () => logout() },
-                  { text: t('close'), style: 'cancel' },
-                ]
-              );
-            }}
-          >
-            <Text style={styles.avatarText}>SD</Text>
-            <View style={styles.onlineDot} />
-          </TouchableOpacity>
-        </View>
-      </View>
+      )}
 
       {/* ----------------- TOP HORIZONTAL SCROLLABLE TAB PILLS ----------------- */}
-      <View style={styles.tabBarWrapper}>
+      {activeTab !== 'settings' && (
+        <View style={[styles.tabBarWrapper, isDark && { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.tabScrollContent}
         >
           <TouchableOpacity
-            style={[styles.tabPill, activeTab === 'overview' && styles.tabPillActive]}
+            style={[styles.tabPill, isDark && { backgroundColor: '#1e293b' }, activeTab === 'overview' && styles.tabPillActive]}
             onPress={() => setActiveTab('overview')}
           >
             <Ionicons
               name={activeTab === 'overview' ? 'grid' : 'grid-outline'}
               size={14}
-              color={activeTab === 'overview' ? '#15803d' : '#64748b'}
+              color={activeTab === 'overview' ? '#15803d' : isDark ? '#94a3b8' : '#64748b'}
               style={{ marginRight: 4 }}
             />
-            <Text style={[styles.tabPillText, activeTab === 'overview' && styles.tabPillTextActive]}>
+            <Text style={[styles.tabPillText, isDark && { color: '#94a3b8' }, activeTab === 'overview' && styles.tabPillTextActive]}>
               {t('tabOverview')}
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.tabPill, activeTab === 'users' && styles.tabPillActive]}
+            style={[styles.tabPill, isDark && { backgroundColor: '#1e293b' }, activeTab === 'users' && styles.tabPillActive]}
             onPress={() => setActiveTab('users')}
           >
             <Ionicons
               name={activeTab === 'users' ? 'people' : 'people-outline'}
               size={14}
-              color={activeTab === 'users' ? '#15803d' : '#64748b'}
+              color={activeTab === 'users' ? '#15803d' : isDark ? '#94a3b8' : '#64748b'}
               style={{ marginRight: 4 }}
             />
-            <Text style={[styles.tabPillText, activeTab === 'users' && styles.tabPillTextActive]}>
+            <Text style={[styles.tabPillText, isDark && { color: '#94a3b8' }, activeTab === 'users' && styles.tabPillTextActive]}>
               {t('tabUsers')}
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.tabPill, activeTab === 'sellers' && styles.tabPillActive]}
+            style={[styles.tabPill, isDark && { backgroundColor: '#1e293b' }, activeTab === 'sellers' && styles.tabPillActive]}
             onPress={() => setActiveTab('sellers')}
           >
             <Ionicons
               name={activeTab === 'sellers' ? 'storefront' : 'storefront-outline'}
               size={14}
-              color={activeTab === 'sellers' ? '#15803d' : '#64748b'}
+              color={activeTab === 'sellers' ? '#15803d' : isDark ? '#94a3b8' : '#64748b'}
               style={{ marginRight: 4 }}
             />
-            <Text style={[styles.tabPillText, activeTab === 'sellers' && styles.tabPillTextActive]}>
+            <Text style={[styles.tabPillText, isDark && { color: '#94a3b8' }, activeTab === 'sellers' && styles.tabPillTextActive]}>
               {t('tabSellers')}
             </Text>
             {sellersCounts.pending_review > 0 && (
@@ -671,31 +932,31 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.tabPill, activeTab === 'products' && styles.tabPillActive]}
+            style={[styles.tabPill, isDark && { backgroundColor: '#1e293b' }, activeTab === 'products' && styles.tabPillActive]}
             onPress={() => setActiveTab('products')}
           >
             <Ionicons
               name={activeTab === 'products' ? 'cube' : 'cube-outline'}
               size={14}
-              color={activeTab === 'products' ? '#15803d' : '#64748b'}
+              color={activeTab === 'products' ? '#15803d' : isDark ? '#94a3b8' : '#64748b'}
               style={{ marginRight: 4 }}
             />
-            <Text style={[styles.tabPillText, activeTab === 'products' && styles.tabPillTextActive]}>
+            <Text style={[styles.tabPillText, isDark && { color: '#94a3b8' }, activeTab === 'products' && styles.tabPillTextActive]}>
               {t('tabProducts')}
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.tabPill, activeTab === 'orders' && styles.tabPillActive]}
+            style={[styles.tabPill, isDark && { backgroundColor: '#1e293b' }, activeTab === 'orders' && styles.tabPillActive]}
             onPress={() => setActiveTab('orders')}
           >
             <Ionicons
               name={activeTab === 'orders' ? 'clipboard' : 'clipboard-outline'}
               size={14}
-              color={activeTab === 'orders' ? '#15803d' : '#64748b'}
+              color={activeTab === 'orders' ? '#15803d' : isDark ? '#94a3b8' : '#64748b'}
               style={{ marginRight: 4 }}
             />
-            <Text style={[styles.tabPillText, activeTab === 'orders' && styles.tabPillTextActive]}>
+            <Text style={[styles.tabPillText, isDark && { color: '#94a3b8' }, activeTab === 'orders' && styles.tabPillTextActive]}>
               {t('tabOrders')}
             </Text>
             <View style={[styles.tabBadgeSmall, { backgroundColor: '#dc2626' }]}>
@@ -704,46 +965,46 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.tabPill, activeTab === 'finance' && styles.tabPillActive]}
+            style={[styles.tabPill, isDark && { backgroundColor: '#1e293b' }, activeTab === 'finance' && styles.tabPillActive]}
             onPress={() => setActiveTab('finance')}
           >
             <Ionicons
               name={activeTab === 'finance' ? 'wallet' : 'wallet-outline'}
               size={14}
-              color={activeTab === 'finance' ? '#15803d' : '#64748b'}
+              color={activeTab === 'finance' ? '#15803d' : isDark ? '#94a3b8' : '#64748b'}
               style={{ marginRight: 4 }}
             />
-            <Text style={[styles.tabPillText, activeTab === 'finance' && styles.tabPillTextActive]}>
+            <Text style={[styles.tabPillText, isDark && { color: '#94a3b8' }, activeTab === 'finance' && styles.tabPillTextActive]}>
               {t('tabFinance')}
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.tabPill, activeTab === 'reports' && styles.tabPillActive]}
+            style={[styles.tabPill, isDark && { backgroundColor: '#1e293b' }, activeTab === 'reports' && styles.tabPillActive]}
             onPress={() => setActiveTab('reports')}
           >
             <Ionicons
               name={activeTab === 'reports' ? 'bar-chart' : 'bar-chart-outline'}
               size={14}
-              color={activeTab === 'reports' ? '#15803d' : '#64748b'}
+              color={activeTab === 'reports' ? '#15803d' : isDark ? '#94a3b8' : '#64748b'}
               style={{ marginRight: 4 }}
             />
-            <Text style={[styles.tabPillText, activeTab === 'reports' && styles.tabPillTextActive]}>
+            <Text style={[styles.tabPillText, isDark && { color: '#94a3b8' }, activeTab === 'reports' && styles.tabPillTextActive]}>
               {t('tabReports')}
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.tabPill, activeTab === 'disputes' && styles.tabPillActive]}
+            style={[styles.tabPill, isDark && { backgroundColor: '#1e293b' }, activeTab === 'disputes' && styles.tabPillActive]}
             onPress={() => setActiveTab('disputes')}
           >
             <Ionicons
               name={activeTab === 'disputes' ? 'shield-half' : 'shield-half-outline'}
               size={14}
-              color={activeTab === 'disputes' ? '#15803d' : '#64748b'}
+              color={activeTab === 'disputes' ? '#15803d' : isDark ? '#94a3b8' : '#64748b'}
               style={{ marginRight: 4 }}
             />
-            <Text style={[styles.tabPillText, activeTab === 'disputes' && styles.tabPillTextActive]}>
+            <Text style={[styles.tabPillText, isDark && { color: '#94a3b8' }, activeTab === 'disputes' && styles.tabPillTextActive]}>
               {t('tabDisputes')}
             </Text>
             <View style={[styles.tabBadgeSmall, { backgroundColor: '#d97706' }]}>
@@ -752,21 +1013,22 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.tabPill, activeTab === 'settings' && styles.tabPillActive]}
+            style={[styles.tabPill, isDark && { backgroundColor: '#1e293b' }, (activeTab as string) === 'settings' && styles.tabPillActive]}
             onPress={() => setActiveTab('settings')}
           >
             <Ionicons
-              name={activeTab === 'settings' ? 'settings' : 'settings-outline'}
+              name={(activeTab as string) === 'settings' ? 'settings' : 'settings-outline'}
               size={14}
-              color={activeTab === 'settings' ? '#15803d' : '#64748b'}
+              color={(activeTab as string) === 'settings' ? '#15803d' : isDark ? '#94a3b8' : '#64748b'}
               style={{ marginRight: 4 }}
             />
-            <Text style={[styles.tabPillText, activeTab === 'settings' && styles.tabPillTextActive]}>
+            <Text style={[styles.tabPillText, isDark && { color: '#94a3b8' }, (activeTab as string) === 'settings' && styles.tabPillTextActive]}>
               {t('tabSettings')}
             </Text>
           </TouchableOpacity>
         </ScrollView>
       </View>
+      )}
 
       {/* ----------------- MAIN SCROLL CONTENT AREA ----------------- */}
       <ScrollView
@@ -780,110 +1042,144 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
         {activeTab === 'overview' && (
           <View style={styles.tabContentContainer}>
             {/* Platform Summary Header Card */}
-            <View style={styles.sectionHeaderCard}>
+            <View style={[styles.sectionHeaderCard, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
               <View style={styles.sectionHeaderRow}>
                 <Ionicons name="leaf-outline" size={18} color="#15803d" style={{ marginRight: 6 }} />
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.sectionHeaderTitle}>{t('platformSummaryMetrics')}</Text>
-                  <Text style={styles.sectionHeaderSub}>{t('realTimeAggregated')}</Text>
+                  <Text style={[styles.sectionHeaderTitle, isDark && { color: colors.text }]}>{t('platformSummaryMetrics')}</Text>
+                  <Text style={[styles.sectionHeaderSub, isDark && { color: colors.textSecondary }]}>{t('realTimeAggregated')}</Text>
                 </View>
               </View>
             </View>
 
-            {/* 4 Metric Counter Cards (2x2 Grid - No Overflow) */}
+            {/* 4 Metric Counter Cards (2x2 Grid - Interactive Filter Navigation) */}
             <View style={styles.metricsTwoColGrid}>
-              {/* Card 1: Farmers */}
-              <View style={styles.metricCardBox}>
+              {/* Card 1: Farmers -> Opens Users Tab filtered by Farmers */}
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() => {
+                  setActiveTab('users');
+                  setUserRoleFilter('farmer');
+                }}
+                style={[styles.metricCardBox, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
+              >
                 <View style={styles.metricTopRow}>
-                  <Text style={styles.metricCardLabel}>{t('totalFarmers')}</Text>
+                  <Text style={[styles.metricCardLabel, isDark && { color: colors.textSecondary }]}>{t('totalFarmers')}</Text>
                   <View style={styles.metricPillGreen}>
                     <Text style={styles.metricPillGreenText}>67%</Text>
                   </View>
                 </View>
-                <Text style={styles.metricCardValue}>
+                <Text style={[styles.metricCardValue, isDark && { color: colors.text }]}>
                   {metricsData?.metrics?.total_farmers || '24,850'}
                 </Text>
-                <Text style={styles.metricCardSubText}>
-                  +18% this month | 71% 90-d active
+                <Text style={[styles.metricCardSubText, isDark && { color: colors.textSecondary }]}>
+                  +18% this month | View Farmers →
                 </Text>
-              </View>
+              </TouchableOpacity>
 
-              {/* Card 2: Sellers */}
-              <View style={styles.metricCardBox}>
+              {/* Card 2: Sellers -> Opens Sellers Tab */}
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() => {
+                  setActiveTab('sellers');
+                  setSellerSubTab('approved');
+                }}
+                style={[styles.metricCardBox, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
+              >
                 <View style={styles.metricTopRow}>
-                  <Text style={styles.metricCardLabel}>{t('registeredSellers')}</Text>
+                  <Text style={[styles.metricCardLabel, isDark && { color: colors.textSecondary }]}>{t('registeredSellers')}</Text>
                   <Ionicons name="storefront-outline" size={16} color="#15803d" />
                 </View>
-                <Text style={styles.metricCardValue}>
+                <Text style={[styles.metricCardValue, isDark && { color: colors.text }]}>
                   {metricsData?.metrics?.registered_sellers || '1,420'}
                 </Text>
                 <View style={styles.metricBadgeSmallRow}>
-                  <Text style={styles.metricCardSubText}>96.2% compliance</Text>
-                  <View style={styles.pendingActionPill}>
+                  <Text style={[styles.metricCardSubText, isDark && { color: colors.textSecondary }]}>96.2% compliance</Text>
+                  <TouchableOpacity
+                    style={styles.pendingActionPill}
+                    onPress={() => {
+                      setActiveTab('sellers');
+                      setSellerSubTab('pending');
+                    }}
+                  >
                     <Text style={styles.pendingActionPillText}>18 Pending</Text>
-                  </View>
+                  </TouchableOpacity>
                 </View>
-              </View>
+              </TouchableOpacity>
 
-              {/* Card 3: Farm Produce */}
-              <View style={styles.metricCardBox}>
+              {/* Card 3: Farm Produce -> Opens Products Tab */}
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() => {
+                  setActiveTab('products');
+                  setProductSubTab('active');
+                }}
+                style={[styles.metricCardBox, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
+              >
                 <View style={styles.metricTopRow}>
-                  <Text style={styles.metricCardLabel}>{t('farmProduce')}</Text>
+                  <Text style={[styles.metricCardLabel, isDark && { color: colors.textSecondary }]}>{t('farmProduce')}</Text>
                   <Ionicons name="file-tray-full-outline" size={16} color="#15803d" />
                 </View>
-                <Text style={styles.metricCardValue}>
+                <Text style={[styles.metricCardValue, isDark && { color: colors.text }]}>
                   {metricsData?.metrics?.produce_volume_qtl || '1,12,450'}
                 </Text>
-                <Text style={styles.metricCardSubText}>
-                  ₹9.32 Cr | 14,200 Qtl active auction
+                <Text style={[styles.metricCardSubText, isDark && { color: colors.textSecondary }]}>
+                  ₹9.32 Cr | View Products →
                 </Text>
-              </View>
+              </TouchableOpacity>
 
-              {/* Card 4: Today Transactions */}
-              <View style={styles.metricCardBox}>
+              {/* Card 4: Today Transactions -> Opens Finance / Orders Tab */}
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() => {
+                  setActiveTab('finance');
+                  setFinanceFilter('all');
+                }}
+                style={[styles.metricCardBox, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
+              >
                 <View style={styles.metricTopRow}>
-                  <Text style={styles.metricCardLabel}>{t('todayTransactions')}</Text>
+                  <Text style={[styles.metricCardLabel, isDark && { color: colors.textSecondary }]}>{t('todayTransactions')}</Text>
                   <Ionicons name="cash-outline" size={16} color="#15803d" />
                 </View>
                 <Text style={[styles.metricCardValue, { color: '#15803d' }]}>
                   {metricsData?.metrics?.todays_transactions || '₹14.65 Lakhs'}
                 </Text>
-                <Text style={styles.metricCardSubText}>
-                  Mandi: ₹61,475 | MSP: ₹88,850
+                <Text style={[styles.metricCardSubText, isDark && { color: colors.textSecondary }]}>
+                  Settlements & Escrow →
                 </Text>
-              </View>
+              </TouchableOpacity>
             </View>
 
             {/* User Registrations Over Time */}
-            <View style={styles.cardContainer}>
+            <View style={[styles.cardContainer, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
               <View style={styles.cardTitleRow}>
-                <Text style={styles.cardTitle}>{t('userRegistrationsOverTime')}</Text>
+                <Text style={[styles.cardTitle, isDark && { color: colors.text }]}>{t('userRegistrationsOverTime')}</Text>
                 <View style={styles.legendRow}>
                   <View style={[styles.legendDot, { backgroundColor: '#15803d' }]} />
-                  <Text style={styles.legendText}>Farmers</Text>
+                  <Text style={[styles.legendText, isDark && { color: colors.textSecondary }]}>Farmers</Text>
                   <View style={[styles.legendDot, { backgroundColor: '#c2410c', marginLeft: 8 }]} />
-                  <Text style={styles.legendText}>Sellers</Text>
+                  <Text style={[styles.legendText, isDark && { color: colors.textSecondary }]}>Sellers</Text>
                 </View>
               </View>
-              <Text style={styles.cardSubText}>Farmer and vendor registration growth • Jun-Oct 2024</Text>
+              <Text style={[styles.cardSubText, isDark && { color: colors.textSecondary }]}>Farmer and vendor registration growth • Jun-Oct 2024</Text>
 
               {/* Chart visualization */}
               <View style={styles.chartAreaWrap}>
                 <View style={styles.chartBarGroup}>
                   <View style={[styles.barCol, { height: 40, backgroundColor: '#86efac' }]} />
-                  <Text style={styles.chartXLabel}>June</Text>
+                  <Text style={[styles.chartXLabel, isDark && { color: colors.textSecondary }]}>June</Text>
                 </View>
                 <View style={styles.chartBarGroup}>
                   <View style={[styles.barCol, { height: 60, backgroundColor: '#86efac' }]} />
-                  <Text style={styles.chartXLabel}>July</Text>
+                  <Text style={[styles.chartXLabel, isDark && { color: colors.textSecondary }]}>July</Text>
                 </View>
                 <View style={styles.chartBarGroup}>
                   <View style={[styles.barCol, { height: 85, backgroundColor: '#4ade80' }]} />
-                  <Text style={styles.chartXLabel}>August</Text>
+                  <Text style={[styles.chartXLabel, isDark && { color: colors.textSecondary }]}>August</Text>
                 </View>
                 <View style={styles.chartBarGroup}>
                   <View style={[styles.barCol, { height: 110, backgroundColor: '#22c55e' }]} />
-                  <Text style={styles.chartXLabel}>Sept</Text>
+                  <Text style={[styles.chartXLabel, isDark && { color: colors.textSecondary }]}>Sept</Text>
                 </View>
                 <View style={styles.chartBarGroup}>
                   <View style={[styles.barCol, { height: 140, backgroundColor: '#15803d' }]} />
@@ -893,65 +1189,88 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
             </View>
 
             {/* User Distribution & Category Distribution */}
-            <View style={styles.cardContainer}>
-              <Text style={styles.cardTitle}>{t('userDistribution')}</Text>
-              <Text style={styles.cardSubText}>Farmers vs Licensed APMC Vendor Ratio</Text>
+            <View style={[styles.cardContainer, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+              <Text style={[styles.cardTitle, isDark && { color: colors.text }]}>{t('userDistribution')}</Text>
+              <Text style={[styles.cardSubText, isDark && { color: colors.textSecondary }]}>Farmers vs Licensed APMC Vendor Ratio</Text>
               <View style={styles.donutRow}>
-                <View style={styles.donutRing}>
-                  <Text style={styles.donutCount}>26,270</Text>
-                  <Text style={styles.donutSub}>Total Users</Text>
+                <View style={[styles.donutRing, isDark && { backgroundColor: '#1e293b', borderColor: '#334155' }]}>
+                  <Text style={[styles.donutCount, isDark && { color: colors.text }]}>26,270</Text>
+                  <Text style={[styles.donutSub, isDark && { color: colors.textSecondary }]}>Total Users</Text>
                 </View>
                 <View style={styles.donutLegendCol}>
-                  <View style={styles.donutLegendItem}>
+                  <TouchableOpacity
+                    style={styles.donutLegendItem}
+                    onPress={() => {
+                      setActiveTab('users');
+                      setUserRoleFilter('farmer');
+                    }}
+                    activeOpacity={0.7}
+                  >
                     <View style={[styles.legendDot, { backgroundColor: '#15803d' }]} />
-                    <Text style={styles.donutLegendLabel}>
-                      Farmers: <Text style={{ fontWeight: '700' }}>94.6% (24,850)</Text>
+                    <Text style={[styles.donutLegendLabel, isDark && { color: colors.textSecondary }]}>
+                      Farmers: <Text style={{ fontWeight: '700', color: isDark ? colors.text : undefined }}>94.6% (24,850)</Text> →
                     </Text>
-                  </View>
-                  <View style={styles.donutLegendItem}>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.donutLegendItem}
+                    onPress={() => {
+                      setActiveTab('sellers');
+                      setSellerSubTab('approved');
+                    }}
+                    activeOpacity={0.7}
+                  >
                     <View style={[styles.legendDot, { backgroundColor: '#c2410c' }]} />
-                    <Text style={styles.donutLegendLabel}>
-                      Dealers / APMC: <Text style={{ fontWeight: '700' }}>5.4% (1,420)</Text>
+                    <Text style={[styles.donutLegendLabel, isDark && { color: colors.textSecondary }]}>
+                      Dealers / APMC: <Text style={{ fontWeight: '700', color: isDark ? colors.text : undefined }}>5.4% (1,420)</Text> →
                     </Text>
-                  </View>
+                  </TouchableOpacity>
                 </View>
               </View>
             </View>
 
             {/* Catalog Category Distribution */}
-            <View style={styles.cardContainer}>
-              <Text style={styles.cardTitle}>{t('catalogCategoryDistribution')}</Text>
-              <Text style={styles.cardSubText}>Current active listings across core verticals</Text>
+            <View style={[styles.cardContainer, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+              <Text style={[styles.cardTitle, isDark && { color: colors.text }]}>{t('catalogCategoryDistribution')}</Text>
+              <Text style={[styles.cardSubText, isDark && { color: colors.textSecondary }]}>Current active listings across core verticals (Tap to view products)</Text>
               {[
-                { cat: 'Fertilizers & Soil Nutrients', pct: 38, count: '7,197 SKUs', color: '#15803d' },
-                { cat: 'Certified Seeds / HYV', pct: 33, count: '6,250 SKUs', color: '#16a34a' },
-                { cat: 'Crop Protection / Pesticides', pct: 18, count: '3,409 SKUs', color: '#ea580c' },
-                { cat: 'Micro-irrigation & Drip', pct: 12, count: '2,272 SKUs', color: '#0284c7' },
-                { cat: 'Tools & Equipment', pct: 11, count: '2,083 SKUs', color: '#475569' },
+                { cat: 'Fertilizers & Soil Nutrients', pct: 38, count: '7,197 SKUs', color: '#15803d', filterKeyword: 'Fertilizer' },
+                { cat: 'Certified Seeds / HYV', pct: 33, count: '6,250 SKUs', color: '#16a34a', filterKeyword: 'Seed' },
+                { cat: 'Crop Protection / Pesticides', pct: 18, count: '3,409 SKUs', color: '#ea580c', filterKeyword: 'Pesticide' },
+                { cat: 'Micro-irrigation & Drip', pct: 12, count: '2,272 SKUs', color: '#0284c7', filterKeyword: 'Drip' },
+                { cat: 'Tools & Equipment', pct: 11, count: '2,083 SKUs', color: '#475569', filterKeyword: 'Tool' },
               ].map((c, idx) => (
-                <View key={idx} style={styles.catProgressRow}>
+                <TouchableOpacity
+                  key={idx}
+                  style={styles.catProgressRow}
+                  activeOpacity={0.7}
+                  onPress={() => {
+                    setActiveTab('products');
+                    setProductSearch(c.filterKeyword);
+                  }}
+                >
                   <View style={styles.catLabelRow}>
-                    <Text style={styles.catNameText}>{c.cat}</Text>
-                    <Text style={styles.catPctText}>{c.pct}% ({c.count})</Text>
+                    <Text style={[styles.catNameText, isDark && { color: colors.text }]}>{c.cat}</Text>
+                    <Text style={[styles.catPctText, isDark && { color: colors.textSecondary }]}>{c.pct}% ({c.count}) →</Text>
                   </View>
-                  <View style={styles.progressBarTrack}>
+                  <View style={[styles.progressBarTrack, isDark && { backgroundColor: '#334155' }]}>
                     <View style={[styles.progressBarFill, { width: `${c.pct}%`, backgroundColor: c.color }]} />
                   </View>
-                </View>
+                </TouchableOpacity>
               ))}
             </View>
 
             {/* Action-Required Priority Queue (Screenshot 1) */}
-            <View style={styles.cardContainer}>
+            <View style={[styles.cardContainer, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
               <View style={styles.cardTitleRow}>
-                <Text style={styles.cardTitle}>{t('actionRequiredQueue')}</Text>
+                <Text style={[styles.cardTitle, isDark && { color: colors.text }]}>{t('actionRequiredQueue')}</Text>
                 <View style={styles.queueCountBadge}>
                   <Text style={styles.queueCountBadgeText}>4 Critical</Text>
                 </View>
               </View>
 
               {/* Priority Item 1: Kisan Agro */}
-              <View style={styles.priorityCardItem}>
+              <View style={[styles.priorityCardItem, isDark && { backgroundColor: '#1e293b', borderColor: '#334155' }]}>
                 <View style={styles.priorityCardTop}>
                   <View style={styles.tagPillYellow}>
                     <Text style={styles.tagPillYellowText}>Dealer License Renewal</Text>
@@ -960,12 +1279,14 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
                     style={styles.reviewPriorityBtn}
                     onPress={() => {
                       setActiveTab('sellers');
+                      setSellerSubTab('pending');
                       const kisan = sellersList.find((s: any) => s.id === '1') || {
                         id: 'TAP-MH-2024-6841',
                         shop_name: 'Kisan Agro Supplies & Seeds',
                         owner_name: 'Rameshwar Patil',
                         phone: '+91 98221 44890',
                         district: 'Pune',
+                        gstin: '27AABCK0982M1Z2',
                       };
                       setSelectedSellerForReview(kisan);
                     }}
@@ -973,36 +1294,85 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
                     <Text style={styles.reviewPriorityBtnText}>Review & Verify</Text>
                   </TouchableOpacity>
                 </View>
-                <Text style={styles.priorityItemTitle}>Kisan Agro Supplies, Baramati (Pune)</Text>
+                <Text style={[styles.priorityItemTitle, isDark && { color: colors.text }]}>Kisan Agro Supplies, Baramati (Pune)</Text>
                 <Text style={styles.priorityItemWarning}>
                   Missing Form 13 Pesticide License renewal attachment (Exp: 30 Sep).
                 </Text>
               </View>
 
               {/* Priority Item 2: Bio-Stimulant Extra Yield */}
-              <View style={styles.priorityCardItem}>
+              <View style={[styles.priorityCardItem, isDark && { backgroundColor: '#1e293b', borderColor: '#334155' }]}>
                 <View style={styles.priorityCardTop}>
                   <View style={[styles.tagPillYellow, { backgroundColor: '#fee2e2' }]}>
                     <Text style={[styles.tagPillYellowText, { color: '#dc2626' }]}>Compliance Red Flag</Text>
                   </View>
                   <TouchableOpacity
                     style={[styles.reviewPriorityBtn, { backgroundColor: '#ffffff', borderColor: '#dc2626', borderWidth: 1 }]}
-                    onPress={() => setActiveTab('products')}
+                    onPress={() => {
+                      setActiveTab('products');
+                      setProductSubTab('flagged');
+                      setProductSearch('Bio-Stimulant');
+                    }}
                   >
                     <Text style={[styles.reviewPriorityBtnText, { color: '#dc2626' }]}>Inspect Listing</Text>
                   </TouchableOpacity>
                 </View>
-                <Text style={styles.priorityItemTitle}>Bio-Stimulant Extra Yield 5L</Text>
+                <Text style={[styles.priorityItemTitle, isDark && { color: colors.text }]}>Bio-Stimulant Extra Yield 5L</Text>
                 <Text style={styles.priorityItemWarning}>
                   Unregistered active ingredient reported by APMC surveillance officer.
+                </Text>
+              </View>
+
+              {/* Priority Item 3: Consignment Logistics Delay */}
+              <View style={[styles.priorityCardItem, isDark && { backgroundColor: '#1e293b', borderColor: '#334155' }]}>
+                <View style={styles.priorityCardTop}>
+                  <View style={[styles.tagPillYellow, { backgroundColor: '#ffedd5' }]}>
+                    <Text style={[styles.tagPillYellowText, { color: '#c2410c' }]}>Logistics Breach SLA</Text>
+                  </View>
+                  <TouchableOpacity
+                    style={[styles.reviewPriorityBtn, { backgroundColor: '#c2410c', borderColor: '#c2410c' }]}
+                    onPress={() => {
+                      setActiveTab('orders');
+                      setOrdersFilter('delayed');
+                    }}
+                  >
+                    <Text style={styles.reviewPriorityBtnText}>Track Order</Text>
+                  </TouchableOpacity>
+                </View>
+                <Text style={[styles.priorityItemTitle, isDark && { color: colors.text }]}>Consignment #KL-90481 (Nashik → Pune)</Text>
+                <Text style={styles.priorityItemWarning}>
+                  Waybill delayed by 14h at Sangamner APMC checkpoint. Transporter intervention needed.
+                </Text>
+              </View>
+
+              {/* Priority Item 4: Escrow Dispute Ticket */}
+              <View style={[styles.priorityCardItem, isDark && { backgroundColor: '#1e293b', borderColor: '#334155' }]}>
+                <View style={styles.priorityCardTop}>
+                  <View style={[styles.tagPillYellow, { backgroundColor: '#fee2e2' }]}>
+                    <Text style={[styles.tagPillYellowText, { color: '#dc2626' }]}>Tribunal Arbitration</Text>
+                  </View>
+                  <TouchableOpacity
+                    style={[styles.reviewPriorityBtn, { backgroundColor: '#dc2626', borderColor: '#dc2626' }]}
+                    onPress={() => {
+                      setActiveTab('disputes');
+                      setDisputeFilter('in_progress');
+                      setExpandedDisputeId('TKT-2024-8841');
+                    }}
+                  >
+                    <Text style={styles.reviewPriorityBtnText}>Arbitrate Now</Text>
+                  </TouchableOpacity>
+                </View>
+                <Text style={[styles.priorityItemTitle, isDark && { color: colors.text }]}>Ticket #TKT-2024-8841 (Germination Failure)</Text>
+                <Text style={styles.priorityItemWarning}>
+                  Farmer claim for ₹12,400 escrow release refund awaiting judicial review.
                 </Text>
               </View>
             </View>
 
             {/* Maharashtra APMC Regional Cluster Health */}
-            <View style={styles.cardContainer}>
-              <Text style={styles.cardTitle}>{t('maharashtraClusterHealth')}</Text>
-              <Text style={styles.cardSubText}>Surveillance gateway connected to major agricultural hub mandis</Text>
+            <View style={[styles.cardContainer, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+              <Text style={[styles.cardTitle, isDark && { color: colors.text }]}>{t('maharashtraClusterHealth')}</Text>
+              <Text style={[styles.cardSubText, isDark && { color: colors.textSecondary }]}>Surveillance gateway connected to major agricultural hub mandis (Tap to filter)</Text>
               <View style={styles.clusterGrid}>
                 {[
                   { hub: 'Nashik Core', farmers: '4,650 Farmers', lat: '12ms Latency' },
@@ -1012,14 +1382,22 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
                   { hub: 'Amravati / Akola', farmers: '3,550 Farmers', lat: '18ms Latency' },
                   { hub: 'Nagpur / Wardha', farmers: '2,940 Farmers', lat: '22ms Latency' },
                 ].map((c, idx) => (
-                  <View key={idx} style={styles.clusterBox}>
-                    <Text style={styles.clusterHubName}>{c.hub}</Text>
+                  <TouchableOpacity
+                    key={idx}
+                    style={[styles.clusterBox, isDark && { backgroundColor: '#1e293b', borderColor: '#334155' }]}
+                    onPress={() => {
+                      setActiveTab('sellers');
+                      setSellerSearch(c.hub.split(' ')[0]);
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={[styles.clusterHubName, isDark && { color: colors.text }]}>{c.hub}</Text>
                     <Text style={styles.clusterFarmers}>{c.farmers}</Text>
                     <View style={styles.clusterStatusRow}>
                       <View style={styles.pulseGreenDot} />
                       <Text style={styles.clusterLatency}>{c.lat}</Text>
                     </View>
-                  </View>
+                  </TouchableOpacity>
                 ))}
               </View>
             </View>
@@ -1032,10 +1410,10 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
         {activeTab === 'users' && (
           <View style={styles.tabContentContainer}>
             {/* Search Input */}
-            <View style={styles.searchBarBox}>
+            <View style={[styles.searchBarBox, isDark && { backgroundColor: colors.inputBackground, borderColor: colors.inputBorder }]}>
               <Ionicons name="search" size={17} color="#64748b" style={{ marginRight: 6 }} />
               <TextInput
-                style={styles.searchInput}
+                style={[styles.searchInput, isDark && { color: colors.text }]}
                 placeholder="Search user by name, mobile, district..."
                 placeholderTextColor="#94a3b8"
                 value={userSearch}
@@ -1048,7 +1426,7 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
               )}
             </View>
 
-            {/* Filter Pills */}
+            {/* Role Filter Pills */}
             <View style={styles.filterPillsRow}>
               {['all', 'farmer', 'seller'].map((r) => (
                 <TouchableOpacity
@@ -1063,50 +1441,102 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
               ))}
             </View>
 
+            {/* Status Filter Pills */}
+            <View style={[styles.filterPillsRow, { marginTop: 4 }]}>
+              {[
+                { key: 'all', label: 'All Status' },
+                { key: 'verified', label: 'Verified KYC' },
+                { key: 'pending', label: 'Pending Review' },
+                { key: 'suspended', label: 'Suspended' },
+              ].map((s) => (
+                <TouchableOpacity
+                  key={s.key}
+                  style={[styles.filterChip, userStatusFilter === s.key && styles.filterChipActive]}
+                  onPress={() => setUserStatusFilter(s.key)}
+                >
+                  <Text style={[styles.filterChipText, userStatusFilter === s.key && styles.filterChipTextActive]}>
+                    {s.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
             {/* Users List */}
-            {usersList.map((usr: any) => (
-              <View key={usr.id} style={styles.userCardItem}>
-                <View style={styles.userCardHeader}>
-                  <View style={styles.userAvatarSquare}>
-                    <Text style={styles.userAvatarSquareText}>
-                      {(usr.name || 'U').charAt(0).toUpperCase()}
-                    </Text>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.userNameText}>{usr.name}</Text>
-                    <Text style={styles.userPhoneText}>{usr.phone} • {usr.district || 'Maharashtra'}</Text>
-                  </View>
-                  <View
-                    style={[
-                      styles.roleTagPill,
-                      usr.role === 'seller' ? { backgroundColor: '#fef3c7' } : { backgroundColor: '#dcfce7' },
-                    ]}
-                  >
-                    <Text
+            {usersList.length === 0 ? (
+              <View style={[styles.cardContainer, { alignItems: 'center', paddingVertical: 28 }, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+                <Ionicons name="people-outline" size={36} color="#94a3b8" style={{ marginBottom: 8 }} />
+                <Text style={[{ fontSize: 14, fontWeight: '700', color: '#0f172a' }, isDark && { color: colors.text }]}>No users found</Text>
+                <Text style={[{ fontSize: 12, color: '#64748b', marginTop: 4, textAlign: 'center' }, isDark && { color: colors.textSecondary }]}>
+                  No directory records match role "{userRoleFilter}" and status "{userStatusFilter}".
+                </Text>
+                <TouchableOpacity
+                  style={{ marginTop: 12, backgroundColor: '#15803d', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 8 }}
+                  onPress={() => {
+                    setUserRoleFilter('all');
+                    setUserStatusFilter('all');
+                    setUserSearch('');
+                  }}
+                >
+                  <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: '700' }}>Reset Filters</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              usersList.map((usr: any) => (
+                <View key={usr.id} style={[styles.userCardItem, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+                  <View style={styles.userCardHeader}>
+                    <View style={styles.userAvatarSquare}>
+                      <Text style={styles.userAvatarSquareText}>
+                        {(usr.name || 'U').charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.userNameText, isDark && { color: colors.text }]}>{usr.name}</Text>
+                      <Text style={[styles.userPhoneText, isDark && { color: colors.textSecondary }]}>{usr.phone} • {usr.district || 'Maharashtra'}</Text>
+                    </View>
+                    <View
                       style={[
-                        styles.roleTagPillText,
-                        usr.role === 'seller' ? { color: '#b45309' } : { color: '#15803d' },
+                        styles.roleTagPill,
+                        usr.role === 'seller' ? { backgroundColor: '#fef3c7' } : { backgroundColor: '#dcfce7' },
                       ]}
                     >
-                      {usr.role.toUpperCase()}
-                    </Text>
+                      <Text
+                        style={[
+                          styles.roleTagPillText,
+                          usr.role === 'seller' ? { color: '#b45309' } : { color: '#15803d' },
+                        ]}
+                      >
+                        {usr.role.toUpperCase()}
+                      </Text>
+                    </View>
                   </View>
-                </View>
 
-                <View style={styles.userCardFooter}>
-                  <View style={styles.kycStatusRow}>
-                    <Ionicons name="shield-checkmark" size={14} color="#15803d" style={{ marginRight: 4 }} />
-                    <Text style={styles.kycStatusText}>Aadhaar eKYC Verified</Text>
+                  <View style={styles.userCardFooter}>
+                    <View style={styles.kycStatusRow}>
+                      <Ionicons name="shield-checkmark" size={14} color="#15803d" style={{ marginRight: 4 }} />
+                      <Text style={[styles.kycStatusText, isDark && { color: colors.textSecondary }]}>Aadhaar eKYC Verified</Text>
+                    </View>
+                    <TouchableOpacity
+                      style={styles.manageUserBtn}
+                      onPress={() => {
+                        if (usr.role === 'seller') {
+                          setActiveTab('sellers');
+                          setSellerSearch(usr.name);
+                        } else {
+                          Alert.alert(
+                            'Farmer Profile Audit',
+                            `Farmer: ${usr.name}\nPhone: ${usr.phone}\nDistrict: ${usr.district || 'Maharashtra'}\nLand: 4.5 Acres\nCrops: Onion, Pomegranate\nAadhaar eKYC: Verified`
+                          );
+                        }
+                      }}
+                    >
+                      <Text style={styles.manageUserBtnText}>
+                        {usr.role === 'seller' ? 'View Seller Dossier →' : 'Audit Profile'}
+                      </Text>
+                    </TouchableOpacity>
                   </View>
-                  <TouchableOpacity
-                    style={styles.manageUserBtn}
-                    onPress={() => Alert.alert('User Audit', `User #${usr.id} - ${usr.name}\nStatus: Active in APMC Gateway`)}
-                  >
-                    <Text style={styles.manageUserBtnText}>Audit Profile</Text>
-                  </TouchableOpacity>
                 </View>
-              </View>
-            ))}
+              ))
+            )}
           </View>
         )}
 
@@ -1130,37 +1560,93 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
               </Text>
             </View>
 
-            {/* 5 Application Counts (Horizontal Scroll) */}
+            {/* 5 Application Counts (Horizontal Scroll - Interactive Filter Navigation) */}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.countsScroll}>
-              <View style={styles.countCardMini}>
-                <Text style={styles.countCardMiniVal}>{sellersCounts.total_applications || 1420}</Text>
-                <Text style={styles.countCardMiniLabel}>Total Applications</Text>
-              </View>
-              <View style={[styles.countCardMini, { borderColor: '#f59e0b', backgroundColor: '#fffbeb' }]}>
+              <TouchableOpacity
+                style={[styles.countCardMini, sellerSubTab === 'approved' && { borderColor: '#15803d', backgroundColor: isDark ? '#14532d' : '#f0fdf4' }, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
+                onPress={() => {
+                  setSellerSubTab('approved');
+                  setSellerSearch('');
+                }}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.countCardMiniVal, isDark && { color: colors.text }]}>{sellersCounts.total_applications || 1420}</Text>
+                <Text style={[styles.countCardMiniLabel, isDark && { color: colors.textSecondary }]}>Total Applications</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.countCardMini, { borderColor: '#f59e0b', backgroundColor: isDark ? '#451a03' : '#fffbeb' }, sellerSubTab === 'pending' && { borderWidth: 2 }]}
+                onPress={() => {
+                  setSellerSubTab('pending');
+                  setSellerSearch('');
+                }}
+                activeOpacity={0.7}
+              >
                 <Text style={[styles.countCardMiniVal, { color: '#b45309' }]}>
                   {sellersCounts.pending_review || 18}
                 </Text>
-                <Text style={styles.countCardMiniLabel}>Pending Review (Urgent)</Text>
-              </View>
-              <View style={styles.countCardMini}>
+                <Text style={[styles.countCardMiniLabel, isDark && { color: '#fde68a' }]}>Pending Review (Urgent)</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.countCardMini, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }, sellerSubTab === 'approved' && { borderColor: '#15803d', borderWidth: 2 }]}
+                onPress={() => {
+                  setSellerSubTab('approved');
+                  setSellerSearch('');
+                }}
+                activeOpacity={0.7}
+              >
                 <Text style={[styles.countCardMiniVal, { color: '#15803d' }]}>
                   {sellersCounts.approved || 1365}
                 </Text>
-                <Text style={styles.countCardMiniLabel}>Approved</Text>
-              </View>
-              <View style={styles.countCardMini}>
+                <Text style={[styles.countCardMiniLabel, isDark && { color: colors.textSecondary }]}>Approved</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.countCardMini, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }, sellerSubTab === 'more_info' && { borderColor: '#0284c7', borderWidth: 2 }]}
+                onPress={() => {
+                  setSellerSubTab('more_info');
+                  setSellerSearch('');
+                }}
+                activeOpacity={0.7}
+              >
                 <Text style={[styles.countCardMiniVal, { color: '#0284c7' }]}>
                   {sellersCounts.more_info || 23}
                 </Text>
-                <Text style={styles.countCardMiniLabel}>Action / Info</Text>
-              </View>
-              <View style={styles.countCardMini}>
+                <Text style={[styles.countCardMiniLabel, isDark && { color: colors.textSecondary }]}>Action / Info</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.countCardMini, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }, sellerSubTab === 'rejected' && { borderColor: '#dc2626', borderWidth: 2 }]}
+                onPress={() => {
+                  setSellerSubTab('rejected');
+                  setSellerSearch('');
+                }}
+                activeOpacity={0.7}
+              >
                 <Text style={[styles.countCardMiniVal, { color: '#dc2626' }]}>
                   {sellersCounts.rejected || 14}
                 </Text>
-                <Text style={styles.countCardMiniLabel}>Rejected</Text>
-              </View>
+                <Text style={[styles.countCardMiniLabel, isDark && { color: colors.textSecondary }]}>Rejected</Text>
+              </TouchableOpacity>
             </ScrollView>
+
+            {/* Seller Search Bar */}
+            <View style={[styles.searchBarBox, isDark && { backgroundColor: colors.inputBackground, borderColor: colors.inputBorder }]}>
+              <Ionicons name="search" size={17} color="#64748b" style={{ marginRight: 6 }} />
+              <TextInput
+                style={[styles.searchInput, isDark && { color: colors.text }]}
+                placeholder="Search sellers by shop name, owner, license..."
+                placeholderTextColor="#94a3b8"
+                value={sellerSearch}
+                onChangeText={setSellerSearch}
+              />
+              {sellerSearch.length > 0 && (
+                <TouchableOpacity onPress={() => setSellerSearch('')}>
+                  <Ionicons name="close-circle" size={16} color="#94a3b8" />
+                </TouchableOpacity>
+              )}
+            </View>
 
             {/* Sub-Tabs: Pending (18), Approved (1,365), More Info (23), Rejected (14) */}
             <View style={styles.filterPillsRow}>
@@ -1183,84 +1669,103 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
             </View>
 
             {/* Seller Cards in Verification Queue */}
-            {sellersList.map((seller: any) => (
-              <View key={seller.id} style={styles.sellerQueueCard}>
-                <View style={styles.sellerQueueHeader}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.sellerShopTitle}>{seller.shop_name}</Text>
-                    {seller.shop_name_mr && <Text style={styles.sellerShopTitleMr}>{seller.shop_name_mr}</Text>}
-                    <Text style={styles.sellerIdCode}>ID: {seller.id}</Text>
-                  </View>
-                  <View
-                    style={[
-                      styles.statusPillBadge,
-                      seller.status === 'approved'
-                        ? { backgroundColor: '#dcfce7' }
-                        : seller.status === 'rejected'
-                        ? { backgroundColor: '#fee2e2' }
-                        : { backgroundColor: '#fef3c7' },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.statusPillBadgeText,
-                        seller.status === 'approved'
-                          ? { color: '#15803d' }
-                          : seller.status === 'rejected'
-                          ? { color: '#dc2626' }
-                          : { color: '#b45309' },
-                      ]}
-                    >
-                      {seller.status === 'approved' ? 'Approved / मंजूर' : 'Pending Review / पडताळणी प्रलंबित'}
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Details */}
-                <View style={styles.sellerDetailRow}>
-                  <Ionicons name="person-outline" size={14} color="#64748b" style={{ marginRight: 6 }} />
-                  <Text style={styles.sellerDetailText}>
-                    {seller.owner_name} {seller.owner_name_mr ? `(${seller.owner_name_mr})` : ''} • Phone: {seller.phone}
-                  </Text>
-                </View>
-                <View style={styles.sellerDetailRow}>
-                  <Ionicons name="location-outline" size={14} color="#64748b" style={{ marginRight: 6 }} />
-                  <Text style={styles.sellerDetailText}>
-                    {seller.district || 'Baramati APMC Yard, Pune District, Maharashtra'}
-                  </Text>
-                </View>
-
-                {/* Document Verification Box */}
-                <View style={styles.docVerifyBox}>
-                  <View style={styles.docCheckRow}>
-                    <Ionicons name="checkmark-circle" size={15} color="#15803d" style={{ marginRight: 6 }} />
-                    <Text style={styles.docCheckText}>GSTIN Certificate ({seller.gstin || '27AABCK0982M1Z2'}) Verified</Text>
-                  </View>
-                  <View style={styles.docCheckRow}>
-                    <Ionicons name="checkmark-circle" size={15} color="#15803d" style={{ marginRight: 6 }} />
-                    <Text style={styles.docCheckText}>Shop Act & APMC Trade Permit Verified</Text>
-                  </View>
-                  {seller.license_needed && (
-                    <View style={[styles.docCheckRow, { backgroundColor: '#fffbeb', padding: 6, borderRadius: 6 }]}>
-                      <Ionicons name="warning" size={15} color="#d97706" style={{ marginRight: 6 }} />
-                      <Text style={[styles.docCheckText, { color: '#b45309' }]}>
-                        CIB/RC Pesticide License: Form 13 Renewal Awaiting Review
-                      </Text>
-                    </View>
-                  )}
-                </View>
-
-                {/* CTA Button (Matches Screenshot 3) */}
+            {sellersList.length === 0 ? (
+              <View style={[styles.cardContainer, { alignItems: 'center', paddingVertical: 28 }, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+                <Ionicons name="storefront-outline" size={36} color="#94a3b8" style={{ marginBottom: 8 }} />
+                <Text style={[{ fontSize: 14, fontWeight: '700', color: '#0f172a' }, isDark && { color: colors.text }]}>No sellers in this queue</Text>
+                <Text style={[{ fontSize: 12, color: '#64748b', marginTop: 4, textAlign: 'center' }, isDark && { color: colors.textSecondary }]}>
+                  No applications match sub-tab "{sellerSubTab}" {sellerSearch ? `and query "${sellerSearch}"` : ''}.
+                </Text>
                 <TouchableOpacity
-                  style={styles.reviewApplicationCta}
-                  onPress={() => setSelectedSellerForReview(seller)}
-                  activeOpacity={0.8}
+                  style={{ marginTop: 12, backgroundColor: '#15803d', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 8 }}
+                  onPress={() => {
+                    setSellerSubTab('pending');
+                    setSellerSearch('');
+                  }}
                 >
-                  <Text style={styles.reviewApplicationCtaText}>Review Application / अर्ज तपासा</Text>
-                  <Ionicons name="arrow-forward" size={16} color="#ffffff" style={{ marginLeft: 6 }} />
+                  <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: '700' }}>View Pending Queue</Text>
                 </TouchableOpacity>
               </View>
-            ))}
+            ) : (
+              sellersList.map((seller: any) => (
+                <View key={seller.id} style={[styles.sellerQueueCard, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+                  <View style={styles.sellerQueueHeader}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.sellerShopTitle, isDark && { color: colors.text }]}>{seller.shop_name}</Text>
+                      {seller.shop_name_mr && <Text style={styles.sellerShopTitleMr}>{seller.shop_name_mr}</Text>}
+                      <Text style={[styles.sellerIdCode, isDark && { color: colors.textSecondary }]}>ID: {seller.id}</Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.statusPillBadge,
+                        seller.status === 'approved'
+                          ? { backgroundColor: '#dcfce7' }
+                          : seller.status === 'rejected'
+                          ? { backgroundColor: '#fee2e2' }
+                          : { backgroundColor: '#fef3c7' },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.statusPillBadgeText,
+                          seller.status === 'approved'
+                            ? { color: '#15803d' }
+                            : seller.status === 'rejected'
+                            ? { color: '#dc2626' }
+                            : { color: '#b45309' },
+                        ]}
+                      >
+                        {seller.status === 'approved' ? 'Approved / मंजूर' : 'Pending Review / पडताळणी प्रलंबित'}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Details */}
+                  <View style={styles.sellerDetailRow}>
+                    <Ionicons name="person-outline" size={14} color="#64748b" style={{ marginRight: 6 }} />
+                    <Text style={[styles.sellerDetailText, isDark && { color: colors.textSecondary }]}>
+                      {seller.owner_name} {seller.owner_name_mr ? `(${seller.owner_name_mr})` : ''} • Phone: {seller.phone}
+                    </Text>
+                  </View>
+                  <View style={styles.sellerDetailRow}>
+                    <Ionicons name="location-outline" size={14} color="#64748b" style={{ marginRight: 6 }} />
+                    <Text style={[styles.sellerDetailText, isDark && { color: colors.textSecondary }]}>
+                      {seller.district || 'Baramati APMC Yard, Pune District, Maharashtra'}
+                    </Text>
+                  </View>
+
+                  {/* Document Verification Box */}
+                  <View style={[styles.docVerifyBox, isDark && { backgroundColor: '#1e293b', borderColor: '#334155' }]}>
+                    <View style={styles.docCheckRow}>
+                      <Ionicons name="checkmark-circle" size={15} color="#15803d" style={{ marginRight: 6 }} />
+                      <Text style={[styles.docCheckText, isDark && { color: colors.textSecondary }]}>GSTIN Certificate ({seller.gstin || '27AABCK0982M1Z2'}) Verified</Text>
+                    </View>
+                    <View style={styles.docCheckRow}>
+                      <Ionicons name="checkmark-circle" size={15} color="#15803d" style={{ marginRight: 6 }} />
+                      <Text style={[styles.docCheckText, isDark && { color: colors.textSecondary }]}>Shop Act & APMC Trade Permit Verified</Text>
+                    </View>
+                    {seller.license_needed && (
+                      <View style={[styles.docCheckRow, { backgroundColor: isDark ? '#451a03' : '#fffbeb', padding: 6, borderRadius: 6 }]}>
+                        <Ionicons name="warning" size={15} color="#d97706" style={{ marginRight: 6 }} />
+                        <Text style={[styles.docCheckText, { color: '#b45309' }]}>
+                          CIB/RC Pesticide License: Form 13 Renewal Awaiting Review
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+
+                  {/* CTA Button (Matches Screenshot 3) */}
+                  <TouchableOpacity
+                    style={styles.reviewApplicationCta}
+                    onPress={() => setSelectedSellerForReview(seller)}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.reviewApplicationCtaText}>Review Application / अर्ज तपासा</Text>
+                    <Ionicons name="arrow-forward" size={16} color="#ffffff" style={{ marginLeft: 6 }} />
+                  </TouchableOpacity>
+                </View>
+              ))
+            )}
           </View>
         )}
 
@@ -1269,31 +1774,79 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
         {/* ===================================================================== */}
         {activeTab === 'products' && (
           <View style={styles.tabContentContainer}>
-            {/* Products Metrics Row */}
+            {/* Products Metrics Row (Interactive Filter Navigation) */}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.countsScroll}>
-              <View style={styles.countCardMini}>
-                <Text style={styles.countCardMiniVal}>{productsCounts.total_listings || 18940}</Text>
-                <Text style={styles.countCardMiniLabel}>Total Listings</Text>
-              </View>
-              <View style={styles.countCardMini}>
+              <TouchableOpacity
+                style={[styles.countCardMini, productSubTab === 'active' && { borderColor: '#15803d', backgroundColor: isDark ? '#14532d' : '#f0fdf4' }, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
+                onPress={() => {
+                  setProductSubTab('active');
+                  setProductSearch('');
+                }}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.countCardMiniVal, isDark && { color: colors.text }]}>{productsCounts.total_listings || 18940}</Text>
+                <Text style={[styles.countCardMiniLabel, isDark && { color: colors.textSecondary }]}>Total Listings</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.countCardMini, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }, productSubTab === 'active' && { borderColor: '#15803d', borderWidth: 2 }]}
+                onPress={() => {
+                  setProductSubTab('active');
+                  setProductSearch('');
+                }}
+                activeOpacity={0.7}
+              >
                 <Text style={[styles.countCardMiniVal, { color: '#15803d' }]}>
                   {productsCounts.active_live || 17820}
                 </Text>
-                <Text style={styles.countCardMiniLabel}>Active / Live (94.1%)</Text>
-              </View>
-              <View style={[styles.countCardMini, { borderColor: '#f59e0b', backgroundColor: '#fffbeb' }]}>
+                <Text style={[styles.countCardMiniLabel, isDark && { color: colors.textSecondary }]}>Active / Live (94.1%)</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.countCardMini, { borderColor: '#f59e0b', backgroundColor: isDark ? '#451a03' : '#fffbeb' }, productSubTab === 'pending' && { borderWidth: 2 }]}
+                onPress={() => {
+                  setProductSubTab('pending');
+                  setProductSearch('');
+                }}
+                activeOpacity={0.7}
+              >
                 <Text style={[styles.countCardMiniVal, { color: '#b45309' }]}>
                   {productsCounts.pending_review || 42}
                 </Text>
-                <Text style={styles.countCardMiniLabel}>Pending Review</Text>
-              </View>
-              <View style={[styles.countCardMini, { borderColor: '#ef4444', backgroundColor: '#fef2f2' }]}>
+                <Text style={[styles.countCardMiniLabel, isDark && { color: '#fde68a' }]}>Pending Review</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.countCardMini, { borderColor: '#ef4444', backgroundColor: isDark ? '#450a0a' : '#fef2f2' }, productSubTab === 'flagged' && { borderWidth: 2 }]}
+                onPress={() => {
+                  setProductSubTab('flagged');
+                  setProductSearch('');
+                }}
+                activeOpacity={0.7}
+              >
                 <Text style={[styles.countCardMiniVal, { color: '#dc2626' }]}>
                   {productsCounts.flagged || 16}
                 </Text>
-                <Text style={styles.countCardMiniLabel}>Reported / Flagged</Text>
-              </View>
+                <Text style={[styles.countCardMiniLabel, isDark && { color: '#fca5a5' }]}>Reported / Flagged</Text>
+              </TouchableOpacity>
             </ScrollView>
+
+            {/* Product Search Bar */}
+            <View style={[styles.searchBarBox, isDark && { backgroundColor: colors.inputBackground, borderColor: colors.inputBorder }]}>
+              <Ionicons name="search" size={17} color="#64748b" style={{ marginRight: 6 }} />
+              <TextInput
+                style={[styles.searchInput, isDark && { color: colors.text }]}
+                placeholder="Search products by title, category, seller..."
+                placeholderTextColor="#94a3b8"
+                value={productSearch}
+                onChangeText={setProductSearch}
+              />
+              {productSearch.length > 0 && (
+                <TouchableOpacity onPress={() => setProductSearch('')}>
+                  <Ionicons name="close-circle" size={16} color="#94a3b8" />
+                </TouchableOpacity>
+              )}
+            </View>
 
             {/* Filter Pills */}
             <View style={styles.filterPillsRow}>
@@ -1301,6 +1854,7 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
                 { key: 'pending', label: 'Pending Review' },
                 { key: 'flagged', label: 'Flagged / Priority' },
                 { key: 'active', label: 'Active Listings' },
+                { key: 'rejected', label: 'Suspended (62)' },
               ].map((sub) => (
                 <TouchableOpacity
                   key={sub.key}
@@ -1315,73 +1869,92 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
             </View>
 
             {/* Product Cards */}
-            {productsList.map((prod: any) => (
-              <View key={prod.id} style={styles.productCardBox}>
-                <View style={styles.productCardTopRow}>
-                  <Image
-                    source={{
-                      uri:
-                        prod.image_url ||
-                        'https://images.unsplash.com/photo-1592417817098-8f3d6ef23992?auto=format&fit=crop&w=300&q=80',
-                    }}
-                    style={styles.productThumb}
-                  />
-                  <View style={{ flex: 1 }}>
-                    <View style={styles.badgeWrapRow}>
-                      <View
-                        style={[
-                          styles.flagBadgePill,
-                          prod.status === 'flagged' ? { backgroundColor: '#fee2e2' } : { backgroundColor: '#fef3c7' },
-                        ]}
-                      >
-                        <Text
+            {productsList.length === 0 ? (
+              <View style={[styles.cardContainer, { alignItems: 'center', paddingVertical: 28 }, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+                <Ionicons name="cube-outline" size={36} color="#94a3b8" style={{ marginBottom: 8 }} />
+                <Text style={[{ fontSize: 14, fontWeight: '700', color: '#0f172a' }, isDark && { color: colors.text }]}>No products found</Text>
+                <Text style={[{ fontSize: 12, color: '#64748b', marginTop: 4, textAlign: 'center' }, isDark && { color: colors.textSecondary }]}>
+                  No listings found under "{productSubTab}" {productSearch ? `matching "${productSearch}"` : ''}.
+                </Text>
+                <TouchableOpacity
+                  style={{ marginTop: 12, backgroundColor: '#15803d', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 8 }}
+                  onPress={() => {
+                    setProductSubTab('active');
+                    setProductSearch('');
+                  }}
+                >
+                  <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: '700' }}>View Active Listings</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              productsList.map((prod: any) => (
+                <View key={prod.id} style={[styles.productCardBox, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+                  <View style={styles.productCardTopRow}>
+                    <Image
+                      source={{
+                        uri:
+                          prod.image_url ||
+                          'https://images.unsplash.com/photo-1592417817098-8f3d6ef23992?auto=format&fit=crop&w=300&q=80',
+                      }}
+                      style={styles.productThumb}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <View style={styles.badgeWrapRow}>
+                        <View
                           style={[
-                            styles.flagBadgePillText,
-                            prod.status === 'flagged' ? { color: '#dc2626' } : { color: '#b45309' },
+                            styles.flagBadgePill,
+                            prod.status === 'flagged' ? { backgroundColor: '#fee2e2' } : { backgroundColor: '#fef3c7' },
                           ]}
                         >
-                          {prod.status === 'flagged' ? 'Flagged by APMC Officer' : 'Pending Review'}
-                        </Text>
+                          <Text
+                            style={[
+                              styles.flagBadgePillText,
+                              prod.status === 'flagged' ? { color: '#dc2626' } : { color: '#b45309' },
+                            ]}
+                          >
+                            {prod.status === 'flagged' ? 'Flagged by APMC Officer' : 'Pending Review'}
+                          </Text>
+                        </View>
                       </View>
+                      <Text style={[styles.productTitleText, isDark && { color: colors.text }]}>{prod.title}</Text>
+                      <Text style={styles.productPriceText}>
+                        {prod.price} <Text style={[styles.productMrpText, isDark && { color: colors.textSecondary }]}>{prod.original_price || ''}</Text>
+                      </Text>
+                      <Text style={[styles.productSellerText, isDark && { color: colors.textSecondary }]}>Seller: {prod.seller_name}</Text>
                     </View>
-                    <Text style={styles.productTitleText}>{prod.title}</Text>
-                    <Text style={styles.productPriceText}>
-                      {prod.price} <Text style={styles.productMrpText}>{prod.original_price || ''}</Text>
-                    </Text>
-                    <Text style={styles.productSellerText}>Seller: {prod.seller_name}</Text>
+                  </View>
+
+                  {prod.flag_reason && (
+                    <View style={[styles.flagReasonBox, isDark && { backgroundColor: '#450a0a', borderColor: '#7f1d1d' }]}>
+                      <Ionicons name="warning" size={14} color="#dc2626" style={{ marginRight: 6 }} />
+                      <Text style={[styles.flagReasonText, isDark && { color: '#fca5a5' }]}>{prod.flag_reason}</Text>
+                    </View>
+                  )}
+
+                  {/* Product Action Buttons */}
+                  <View style={styles.productActionRow}>
+                    <TouchableOpacity
+                      style={styles.prodActionGreen}
+                      onPress={() => handleProductAction(prod.id, 'approve')}
+                    >
+                      <Text style={styles.prodActionGreenText}>{t('approve')}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.prodActionRedOutline}
+                      onPress={() => handleProductAction(prod.id, 'reject', 'APMC compliance breach')}
+                    >
+                      <Text style={styles.prodActionRedOutlineText}>{t('reject')}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.prodActionRedSolid}
+                      onPress={() => handleProductAction(prod.id, 'suspend', 'Immediate suspension')}
+                    >
+                      <Text style={styles.prodActionRedSolidText}>{t('suspend')}</Text>
+                    </TouchableOpacity>
                   </View>
                 </View>
-
-                {prod.flag_reason && (
-                  <View style={styles.flagReasonBox}>
-                    <Ionicons name="warning" size={14} color="#dc2626" style={{ marginRight: 6 }} />
-                    <Text style={styles.flagReasonText}>{prod.flag_reason}</Text>
-                  </View>
-                )}
-
-                {/* Product Action Buttons */}
-                <View style={styles.productActionRow}>
-                  <TouchableOpacity
-                    style={styles.prodActionGreen}
-                    onPress={() => handleProductAction(prod.id, 'approve')}
-                  >
-                    <Text style={styles.prodActionGreenText}>{t('approve')}</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.prodActionRedOutline}
-                    onPress={() => handleProductAction(prod.id, 'reject', 'APMC compliance breach')}
-                  >
-                    <Text style={styles.prodActionRedOutlineText}>{t('reject')}</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.prodActionRedSolid}
-                    onPress={() => handleProductAction(prod.id, 'suspend', 'Immediate suspension')}
-                  >
-                    <Text style={styles.prodActionRedSolidText}>{t('suspend')}</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            ))}
+              ))
+            )}
 
             {/* Inspection Review & Enforcement Console (Case #AUD-8521) */}
             {selectedEnforcementProduct && (
@@ -1471,33 +2044,54 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
               </View>
             </View>
 
-            {/* 4 Counter Cards (Total Orders, Fulfillment Health, Attention Needed, Today's Volume) */}
+            {/* 4 Counter Cards (Interactive Filter Navigation) */}
             <View style={styles.metricsTwoColGrid}>
-              <View style={styles.metricCardBox}>
+              <TouchableOpacity
+                style={[styles.metricCardBox, ordersFilter === 'all' && { borderColor: '#15803d', backgroundColor: isDark ? '#14532d' : '#f0fdf4' }, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
+                onPress={() => {
+                  setOrdersFilter('all');
+                  setOrdersSearch('');
+                }}
+                activeOpacity={0.7}
+              >
                 <View style={styles.metricTopRow}>
-                  <Text style={styles.metricCardLabel}>
+                  <Text style={[styles.metricCardLabel, isDark && { color: colors.textSecondary }]}>
                     Total Orders / {getLocText('Total', 'एकूण', 'कुल')}
                   </Text>
                   <Ionicons name="receipt-outline" size={16} color="#15803d" />
                 </View>
-                <Text style={styles.metricCardValue}>
+                <Text style={[styles.metricCardValue, isDark && { color: colors.text }]}>
                   {ordersData?.metrics?.total_orders || '1,12,450'}
                 </Text>
-                <Text style={styles.metricCardSubText}>₹4.82 Cr GMV</Text>
-              </View>
+                <Text style={[styles.metricCardSubText, isDark && { color: colors.textSecondary }]}>₹4.82 Cr GMV</Text>
+              </TouchableOpacity>
 
-              <View style={styles.metricCardBox}>
+              <TouchableOpacity
+                style={[styles.metricCardBox, ordersFilter === 'active' && { borderColor: '#15803d', borderWidth: 2 }, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
+                onPress={() => {
+                  setOrdersFilter('active');
+                  setOrdersSearch('');
+                }}
+                activeOpacity={0.7}
+              >
                 <View style={styles.metricTopRow}>
-                  <Text style={styles.metricCardLabel}>Fulfillment Health</Text>
+                  <Text style={[styles.metricCardLabel, isDark && { color: colors.textSecondary }]}>Fulfillment Health</Text>
                   <Ionicons name="car-outline" size={16} color="#15803d" />
                 </View>
                 <Text style={[styles.metricCardValue, { color: '#15803d' }]}>
                   {ordersData?.metrics?.fulfillment_health || '98.1%'}
                 </Text>
-                <Text style={styles.metricCardSubText}>On-Time Rate (48h SLA)</Text>
-              </View>
+                <Text style={[styles.metricCardSubText, isDark && { color: colors.textSecondary }]}>On-Time Rate (48h SLA)</Text>
+              </TouchableOpacity>
 
-              <View style={[styles.metricCardBox, { borderColor: '#fca5a5', backgroundColor: '#fff5f5' }]}>
+              <TouchableOpacity
+                style={[styles.metricCardBox, { borderColor: '#fca5a5', backgroundColor: isDark ? '#450a0a' : '#fff5f5' }, ordersFilter === 'delayed' && { borderWidth: 2 }]}
+                onPress={() => {
+                  setOrdersFilter('delayed');
+                  setOrdersSearch('');
+                }}
+                activeOpacity={0.7}
+              >
                 <View style={styles.metricTopRow}>
                   <Text style={[styles.metricCardLabel, { color: '#dc2626' }]}>Attention Needed</Text>
                   <Ionicons name="warning-outline" size={16} color="#dc2626" />
@@ -1510,26 +2104,33 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
                     <Text style={styles.escalatedBadgeText}>Escalated</Text>
                   </View>
                 </View>
-                <Text style={styles.metricCardSubText}>Delayed: 14 • Disputed: 9 • Review: 5</Text>
-              </View>
+                <Text style={[styles.metricCardSubText, isDark && { color: '#fca5a5' }]}>Delayed: 14 • Disputed: 9 • Review: 5</Text>
+              </TouchableOpacity>
 
-              <View style={styles.metricCardBox}>
+              <TouchableOpacity
+                style={[styles.metricCardBox, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
+                onPress={() => {
+                  setOrdersFilter('all');
+                  setOrdersSearch('');
+                }}
+                activeOpacity={0.7}
+              >
                 <View style={styles.metricTopRow}>
-                  <Text style={styles.metricCardLabel}>Today's Volume</Text>
+                  <Text style={[styles.metricCardLabel, isDark && { color: colors.textSecondary }]}>Today's Volume</Text>
                   <Ionicons name="trending-up-outline" size={16} color="#15803d" />
                 </View>
-                <Text style={styles.metricCardValue}>
+                <Text style={[styles.metricCardValue, isDark && { color: colors.text }]}>
                   {ordersData?.metrics?.todays_volume || '1,420'}
                 </Text>
-                <Text style={styles.metricCardSubText}>₹18.6 Lakhs processed</Text>
-              </View>
+                <Text style={[styles.metricCardSubText, isDark && { color: colors.textSecondary }]}>₹18.6 Lakhs processed</Text>
+              </TouchableOpacity>
             </View>
 
             {/* Search Bar (#KL-) */}
-            <View style={styles.searchBarBox}>
+            <View style={[styles.searchBarBox, isDark && { backgroundColor: colors.inputBackground, borderColor: colors.inputBorder }]}>
               <Ionicons name="search" size={16} color="#64748b" style={{ marginRight: 6 }} />
               <TextInput
-                style={styles.searchInput}
+                style={[styles.searchInput, isDark && { color: colors.text }]}
                 placeholder="Search by #KL- or customer name..."
                 placeholderTextColor="#94a3b8"
                 value={ordersSearch}
@@ -1548,6 +2149,7 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
                 { key: 'all', label: 'All Orders (1,12,450)' },
                 { key: 'active', label: 'Active / In Transit (3,420)' },
                 { key: 'delayed', label: 'Delayed (14)' },
+                { key: 'disputed', label: 'Disputed / Hold (9)' },
               ].map((p) => (
                 <TouchableOpacity
                   key={p.key}
@@ -1561,24 +2163,28 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
               ))}
             </View>
 
-            {/* APMC SLA Escalation Alert Box */}
-            <View style={styles.slaAlertBox}>
+            {/* APMC SLA Escalation Alert Box (Interactive) */}
+            <TouchableOpacity
+              style={[styles.slaAlertBox, isDark && { backgroundColor: '#451a03', borderColor: '#78350f' }]}
+              onPress={() => setOrdersFilter('delayed')}
+              activeOpacity={0.8}
+            >
               <Ionicons name="shield-outline" size={18} color="#b45309" style={{ marginRight: 6 }} />
-              <Text style={styles.slaAlertText}>
+              <Text style={[styles.slaAlertText, isDark && { color: '#fde68a' }]}>
                 {getLocText(
-                  ordersData?.sla_escalation_alert || 'APMC SLA Escalation: 2 orders require immediate admin arbitration.',
+                  ordersData?.sla_escalation_alert || 'APMC SLA Escalation: 2 orders require immediate admin arbitration. Tap to view.',
                   ordersData?.sla_escalation_alert_mr
                 )}
               </Text>
-            </View>
+            </TouchableOpacity>
 
             {/* Critical Ledger Feed Header */}
             <View style={styles.feedHeaderRow}>
-              <Text style={styles.feedHeaderTitle}>Critical Ledger Feed</Text>
+              <Text style={[styles.feedHeaderTitle, isDark && { color: colors.text }]}>Critical Ledger Feed</Text>
               <View style={styles.feedCountBadge}>
                 <Text style={styles.feedCountBadgeText}>3 Actionable</Text>
               </View>
-              <Text style={styles.feedSortedText}>Sorted by: Urgency</Text>
+              <Text style={[styles.feedSortedText, isDark && { color: colors.textSecondary }]}>Sorted by: Urgency</Text>
             </View>
 
             {/* Order Card 1: #KL-90481 Dispute Pending */}
@@ -1755,40 +2361,61 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
               <Text style={styles.officerNameTag}>Suresh Deshmukh (APMC Auditor)</Text>
             </View>
 
-            {/* Financial Portfolio Overview (Oct 2024 Cycle) */}
-            <View style={styles.cardContainer}>
+            {/* Financial Portfolio Overview (Oct 2024 Cycle - Interactive Filter Navigation) */}
+            <View style={[styles.cardContainer, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
               <View style={styles.cardTitleRow}>
-                <Text style={styles.cardTitle}>Financial Portfolio Overview</Text>
+                <Text style={[styles.cardTitle, isDark && { color: colors.text }]}>Financial Portfolio Overview</Text>
                 <Text style={styles.cardCycleTag}>Oct 2024 Cycle</Text>
               </View>
 
               <View style={styles.metricsTwoColGrid}>
                 {/* GMV */}
-                <View style={styles.metricCardBox}>
+                <TouchableOpacity
+                  style={[styles.metricCardBox, financeFilter === 'all' && { borderColor: '#15803d', backgroundColor: isDark ? '#14532d' : '#f0fdf4' }, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
+                  onPress={() => {
+                    setFinanceFilter('all');
+                    setFinanceSearch('');
+                  }}
+                  activeOpacity={0.7}
+                >
                   <View style={styles.metricTopRow}>
-                    <Text style={styles.metricCardLabel}>Total GMV (YTD)</Text>
+                    <Text style={[styles.metricCardLabel, isDark && { color: colors.textSecondary }]}>Total GMV (YTD)</Text>
                     <Text style={styles.growthGreen}>+18.2%</Text>
                   </View>
-                  <Text style={styles.metricCardValue}>
+                  <Text style={[styles.metricCardValue, isDark && { color: colors.text }]}>
                     {financeData?.portfolio?.total_gmv || '₹4,82,40,900'}
                   </Text>
-                  <Text style={styles.metricCardSubText}>Gross Mandi Volume</Text>
-                </View>
+                  <Text style={[styles.metricCardSubText, isDark && { color: colors.textSecondary }]}>Gross Mandi Volume</Text>
+                </TouchableOpacity>
 
                 {/* Successful Payments */}
-                <View style={styles.metricCardBox}>
+                <TouchableOpacity
+                  style={[styles.metricCardBox, financeFilter === 'settled' && { borderColor: '#15803d', borderWidth: 2 }, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
+                  onPress={() => {
+                    setFinanceFilter('settled');
+                    setFinanceSearch('');
+                  }}
+                  activeOpacity={0.7}
+                >
                   <View style={styles.metricTopRow}>
-                    <Text style={styles.metricCardLabel}>Successful Pymts</Text>
+                    <Text style={[styles.metricCardLabel, isDark && { color: colors.textSecondary }]}>Successful Pymts</Text>
                     <Text style={styles.growthGreen}>97.06%</Text>
                   </View>
                   <Text style={[styles.metricCardValue, { color: '#15803d' }]}>
                     {financeData?.portfolio?.successful_payments || '₹4,68,15,400'}
                   </Text>
-                  <Text style={styles.metricCardSubText}>1,09,240 verified txns</Text>
-                </View>
+                  <Text style={[styles.metricCardSubText, isDark && { color: colors.textSecondary }]}>1,09,240 verified txns</Text>
+                </TouchableOpacity>
 
                 {/* Pending Escrow */}
-                <View style={[styles.metricCardBox, { backgroundColor: '#fffbeb', borderColor: '#fde68a' }]}>
+                <TouchableOpacity
+                  style={[styles.metricCardBox, { backgroundColor: isDark ? '#451a03' : '#fffbeb', borderColor: '#fde68a' }, financeFilter === 'escrow_held' && { borderWidth: 2, borderColor: '#f59e0b' }]}
+                  onPress={() => {
+                    setFinanceFilter('escrow_held');
+                    setFinanceSearch('');
+                  }}
+                  activeOpacity={0.7}
+                >
                   <View style={styles.metricTopRow}>
                     <Text style={[styles.metricCardLabel, { color: '#b45309' }]}>Pending Escrow</Text>
                     <Text style={styles.warnPillText}>28 Orders</Text>
@@ -1796,28 +2423,72 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
                   <Text style={[styles.metricCardValue, { color: '#b45309' }]}>
                     {financeData?.portfolio?.pending_escrow || '₹11,45,500'}
                   </Text>
-                  <Text style={styles.metricCardSubText}>Awaiting delivery sign-off</Text>
-                </View>
+                  <Text style={[styles.metricCardSubText, isDark && { color: '#fde68a' }]}>Awaiting delivery sign-off</Text>
+                </TouchableOpacity>
 
                 {/* Seller Payouts */}
-                <View style={styles.metricCardBox}>
+                <TouchableOpacity
+                  style={[styles.metricCardBox, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
+                  onPress={() => {
+                    setFinanceFilter('settled');
+                    setFinanceSearch('');
+                  }}
+                  activeOpacity={0.7}
+                >
                   <View style={styles.metricTopRow}>
-                    <Text style={styles.metricCardLabel}>Seller Payouts</Text>
+                    <Text style={[styles.metricCardLabel, isDark && { color: colors.textSecondary }]}>Seller Payouts</Text>
                     <Text style={styles.grayTag}>T+2 APMC</Text>
                   </View>
-                  <Text style={styles.metricCardValue}>
+                  <Text style={[styles.metricCardValue, isDark && { color: colors.text }]}>
                     {financeData?.portfolio?.seller_payouts || '₹4,42,80,000'}
                   </Text>
-                  <Text style={styles.metricCardSubText}>Direct Merchant NEFT</Text>
-                </View>
+                  <Text style={[styles.metricCardSubText, isDark && { color: colors.textSecondary }]}>Direct Merchant NEFT</Text>
+                </TouchableOpacity>
               </View>
+            </View>
+
+            {/* Finance Search Bar */}
+            <View style={[styles.searchBarBox, isDark && { backgroundColor: colors.inputBackground, borderColor: colors.inputBorder }]}>
+              <Ionicons name="search" size={16} color="#64748b" style={{ marginRight: 6 }} />
+              <TextInput
+                style={[styles.searchInput, isDark && { color: colors.text }]}
+                placeholder="Search transaction by #TXN, order #, or payer..."
+                placeholderTextColor="#94a3b8"
+                value={financeSearch}
+                onChangeText={setFinanceSearch}
+              />
+              {financeSearch.length > 0 && (
+                <TouchableOpacity onPress={() => setFinanceSearch('')}>
+                  <Ionicons name="close-circle" size={16} color="#94a3b8" />
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {/* Finance Filter Pills */}
+            <View style={styles.filterPillsRow}>
+              {[
+                { key: 'all', label: 'All Transactions' },
+                { key: 'escrow_held', label: 'Escrow Held (28)' },
+                { key: 'settled', label: 'Settled Payouts' },
+                { key: 'disputed', label: 'Disputed / Hold' },
+              ].map((f) => (
+                <TouchableOpacity
+                  key={f.key}
+                  style={[styles.filterChip, financeFilter === f.key && styles.filterChipActive]}
+                  onPress={() => setFinanceFilter(f.key)}
+                >
+                  <Text style={[styles.filterChipText, financeFilter === f.key && styles.filterChipTextActive]}>
+                    {f.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
             </View>
 
             {/* Live Audit Ledger Entries (Real-time sync with Banking Escrow) */}
             <View style={styles.feedHeaderRow}>
               <Ionicons name="receipt-outline" size={16} color="#15803d" style={{ marginRight: 6 }} />
-              <Text style={styles.feedHeaderTitle}>Live Audit Ledger Entries</Text>
-              <Text style={styles.feedSortedText}>Real-time Escrow Sync</Text>
+              <Text style={[styles.feedHeaderTitle, isDark && { color: colors.text }]}>Live Audit Ledger Entries</Text>
+              <Text style={[styles.feedSortedText, isDark && { color: colors.textSecondary }]}>Real-time Escrow Sync</Text>
             </View>
 
             {/* Transaction Cards */}
@@ -1931,18 +2602,24 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
         {/* ===================================================================== */}
         {activeTab === 'reports' && (
           <View style={styles.tabContentContainer}>
-            {/* Top Period Filter & Export Row */}
+            {/* Top Period Filter & Export Row (Interactive Filter Navigation) */}
             <View style={styles.reportsFilterRow}>
               <View style={styles.periodPillRow}>
-                <TouchableOpacity style={styles.periodChip}>
-                  <Text style={styles.periodChipText}>Last 7 Days</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={[styles.periodChip, styles.periodChipActive]}>
-                  <Text style={[styles.periodChipText, styles.periodChipTextActive]}>This Month (Oct 2024)</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.periodChip}>
-                  <Text style={styles.periodChipText}>Q3 FY24</Text>
-                </TouchableOpacity>
+                {[
+                  { key: '7d', label: 'Last 7 Days' },
+                  { key: '30d', label: 'This Month (Oct 2024)' },
+                  { key: 'fy24', label: 'Q3 FY24' },
+                ].map((p) => (
+                  <TouchableOpacity
+                    key={p.key}
+                    style={[styles.periodChip, reportPeriod === p.key && styles.periodChipActive, isDark && { backgroundColor: reportPeriod === p.key ? '#15803d' : '#1e293b' }]}
+                    onPress={() => setReportPeriod(p.key)}
+                  >
+                    <Text style={[styles.periodChipText, reportPeriod === p.key && styles.periodChipTextActive]}>
+                      {p.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
               </View>
 
               <TouchableOpacity
@@ -2061,39 +2738,84 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
               </View>
             </View>
 
-            {/* 4 Grievance Metrics */}
+            {/* 4 Grievance Metrics (Interactive Filter Navigation) */}
             <View style={styles.metricsTwoColGrid}>
-              <View style={styles.metricCardBox}>
-                <Text style={styles.metricCardLabel}>Total Grievances</Text>
-                <Text style={styles.metricCardValue}>
+              <TouchableOpacity
+                style={[styles.metricCardBox, disputeFilter === 'all' && { borderColor: '#15803d', backgroundColor: isDark ? '#14532d' : '#f0fdf4' }, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
+                onPress={() => {
+                  setDisputeFilter('all');
+                  setDisputeSearch('');
+                }}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.metricCardLabel, isDark && { color: colors.textSecondary }]}>Total Grievances</Text>
+                <Text style={[styles.metricCardValue, isDark && { color: colors.text }]}>
                   {disputesData?.metrics?.total_grievances || '148'}
                 </Text>
-                <Text style={styles.metricCardSubText}>+18 M/O • Monthly Load</Text>
-              </View>
+                <Text style={[styles.metricCardSubText, isDark && { color: colors.textSecondary }]}>+18 M/O • Monthly Load</Text>
+              </TouchableOpacity>
 
-              <View style={[styles.metricCardBox, { backgroundColor: '#fffbeb', borderColor: '#fde68a' }]}>
+              <TouchableOpacity
+                style={[styles.metricCardBox, { backgroundColor: isDark ? '#451a03' : '#fffbeb', borderColor: '#fde68a' }, disputeFilter === 'in_progress' && { borderWidth: 2, borderColor: '#f59e0b' }]}
+                onPress={() => {
+                  setDisputeFilter('in_progress');
+                  setDisputeSearch('');
+                }}
+                activeOpacity={0.7}
+              >
                 <Text style={[styles.metricCardLabel, { color: '#b45309' }]}>In Progress</Text>
                 <Text style={[styles.metricCardValue, { color: '#b45309' }]}>
                   {disputesData?.metrics?.in_progress || '28'}
                 </Text>
-                <Text style={styles.metricCardSubText}>Urgent Attention 16 ELM</Text>
-              </View>
+                <Text style={[styles.metricCardSubText, isDark && { color: '#fde68a' }]}>Urgent Attention 16 ELM</Text>
+              </TouchableOpacity>
 
-              <View style={styles.metricCardBox}>
-                <Text style={styles.metricCardLabel}>Avg Resolution</Text>
+              <TouchableOpacity
+                style={[styles.metricCardBox, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
+                onPress={() => {
+                  setDisputeFilter('all');
+                  setDisputeSearch('');
+                }}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.metricCardLabel, isDark && { color: colors.textSecondary }]}>Avg Resolution</Text>
                 <Text style={[styles.metricCardValue, { color: '#15803d' }]}>
                   {disputesData?.metrics?.avg_resolution || '18.4 hrs'}
                 </Text>
-                <Text style={styles.metricCardSubText}>Within 24h statutory SLA</Text>
-              </View>
+                <Text style={[styles.metricCardSubText, isDark && { color: colors.textSecondary }]}>Within 24h statutory SLA</Text>
+              </TouchableOpacity>
 
-              <View style={styles.metricCardBox}>
-                <Text style={styles.metricCardLabel}>Farmer CSAT</Text>
-                <Text style={styles.metricCardValue}>
+              <TouchableOpacity
+                style={[styles.metricCardBox, isDark && { backgroundColor: colors.card, borderColor: colors.cardBorder }]}
+                onPress={() => {
+                  setDisputeFilter('all');
+                  setDisputeSearch('');
+                }}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.metricCardLabel, isDark && { color: colors.textSecondary }]}>Farmer CSAT</Text>
+                <Text style={[styles.metricCardValue, isDark && { color: colors.text }]}>
                   {disputesData?.metrics?.farmer_csat || '96.2%'}
                 </Text>
                 <Text style={styles.growthGreen}>+1.4% Arbitration Index</Text>
-              </View>
+              </TouchableOpacity>
+            </View>
+
+            {/* Dispute Search Bar */}
+            <View style={[styles.searchBarBox, isDark && { backgroundColor: colors.inputBackground, borderColor: colors.inputBorder }]}>
+              <Ionicons name="search" size={16} color="#64748b" style={{ marginRight: 6 }} />
+              <TextInput
+                style={[styles.searchInput, isDark && { color: colors.text }]}
+                placeholder="Search dispute by ticket #, issue, or name..."
+                placeholderTextColor="#94a3b8"
+                value={disputeSearch}
+                onChangeText={setDisputeSearch}
+              />
+              {disputeSearch.length > 0 && (
+                <TouchableOpacity onPress={() => setDisputeSearch('')}>
+                  <Ionicons name="close-circle" size={16} color="#94a3b8" />
+                </TouchableOpacity>
+              )}
             </View>
 
             {/* Filter Pills */}
@@ -2102,6 +2824,7 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
                 { key: 'all', label: 'All Priorities' },
                 { key: 'urgent', label: 'Urgent / High' },
                 { key: 'in_progress', label: 'In Progress (14)' },
+                { key: 'resolved', label: 'Resolved Cases' },
               ].map((f) => (
                 <TouchableOpacity
                   key={f.key}
@@ -2265,224 +2988,597 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
         {/* ===================================================================== */}
         {/* TAB 9: SYSTEM GOVERNANCE & SETTINGS (Matching New Image 5)             */}
         {/* ===================================================================== */}
+        {/* ===================================================================== */}
+        {/* TAB 9: ADMIN PROFILE SETTINGS (Matching Screenshot 1:1)               */}
+        {/* ===================================================================== */}
         {activeTab === 'settings' && (
-          <View style={styles.tabContentContainer}>
-            {/* Super Admin Title & Badge */}
-            <View style={styles.govTitleRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.govTitleText}>System Governance</Text>
-                <Text style={styles.govSubText}>State Registrar & APMC Compliance Ledger</Text>
+          <View style={[styles.tabContentContainer, { paddingHorizontal: 4, paddingBottom: 30 }]}>
+            {/* 1. HERO PROFILE CARD */}
+            <View style={[styles.heroProfileCard, isDark && { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              {/* Circular Avatar with Overlaid Badge */}
+              <View style={styles.heroAvatarWrapper}>
+                <View style={styles.heroAvatarCircle}>
+                  <Text style={styles.heroAvatarText}>SD</Text>
+                </View>
+                <View style={styles.heroAvatarBadge}>
+                  <Ionicons name="business" size={11} color="#ffffff" />
+                </View>
               </View>
-              <View style={styles.superAdminPill}>
-                <Ionicons name="shield" size={12} color="#dc2626" style={{ marginRight: 4 }} />
-                <Text style={styles.superAdminPillText}>{t('superAdminBadge')}</Text>
+
+              {/* Full Name with Marathi Name */}
+              <Text style={[styles.heroNameText, isDark && { color: colors.text }]}>
+                {adminOfficialFullName ? adminOfficialFullName.split(' ').slice(0, 2).join(' ') : 'Suresh Deshmukh'}
+                <Text style={[styles.heroNameMarathi, isDark && { color: colors.textSecondary }]}> (सुरेश देशमुख)</Text>
+              </Text>
+
+              {/* Super Admin Level 7 Badge */}
+              <View style={styles.superAdminPillHero}>
+                <Ionicons name="star" size={11} color="#f59e0b" style={{ marginRight: 4 }} />
+                <Text style={styles.superAdminPillHeroText}>SUPER ADMIN (L7)</Text>
+              </View>
+
+              {/* Chief APMC Administrator Title */}
+              <Text style={styles.heroRoleTitle}>
+                Chief APMC Platform Administrator & State Registrar
+              </Text>
+
+              {/* Department & Division */}
+              <View style={styles.heroDeptRow}>
+                <Ionicons name="business-outline" size={12} color={isDark ? colors.textSecondary : "#64748b"} style={{ marginRight: 4 }} />
+                <Text style={[styles.heroDeptText, isDark && { color: colors.textSecondary }]}>
+                  Maharashtra State Agri Marketing Board (MSAMB)
+                </Text>
+              </View>
+              <View style={styles.heroDeptRow}>
+                <Ionicons name="location-outline" size={11} color={isDark ? colors.textSecondary : "#64748b"} style={{ marginRight: 3 }} />
+                <Text style={[styles.heroDeptText, isDark && { color: colors.textSecondary }]}>
+                  Nashik Division
+                </Text>
+              </View>
+
+              {/* Pill 1: Active Class-1 Gazetted Officer */}
+              <View style={[styles.officerStatusPill, isDark && { backgroundColor: '#14532d', borderColor: '#166534' }]}>
+                <Ionicons name="leaf" size={12} color="#15803d" style={{ marginRight: 6 }} />
+                <Text style={[styles.officerStatusPillText, isDark && { color: '#86efac' }]}>
+                  Active Class-1 Gazetted Officer (MSAS Act Sec 3)
+                </Text>
+              </View>
+
+              {/* Pill 2: Biometric Clearance Tier-4 */}
+              <View style={[styles.biometricPill, isDark && { backgroundColor: '#1e293b', borderColor: '#334155' }]}>
+                <Ionicons name="shield-outline" size={13} color={isDark ? "#94a3b8" : "#475569"} style={{ marginRight: 6 }} />
+                <Text style={[styles.biometricPillText, isDark && { color: '#cbd5e1' }]}>
+                  Biometric Clearance: Tier-4
+                </Text>
               </View>
             </View>
 
-            {/* Administrator Profile Card */}
-            <View style={styles.adminProfileCard}>
-              <View style={styles.adminProfileTop}>
-                <View style={styles.adminProfileAvatar}>
-                  <Text style={styles.adminProfileAvatarText}>SD</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <Text style={styles.adminOfficerName}>Suresh Deshmukh</Text>
-                    <View style={styles.activePillGreenMini}>
-                      <Text style={styles.activePillGreenMiniText}>Active</Text>
-                    </View>
+            {/* 2. ADMINISTRATIVE PROFILE DETAILS CARD */}
+            <View style={[styles.settingsCardBox, isDark && { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              {/* Card Header */}
+              <View style={styles.settingsCardHeaderRow}>
+                <View style={styles.settingsCardHeaderLeft}>
+                  <View style={[styles.headerIconSquare, { backgroundColor: '#f0fdf4' }]}>
+                    <Ionicons name="id-card-outline" size={18} color="#15803d" />
                   </View>
-                  <Text style={styles.adminOfficerRole}>Chief APMC Platform Administrator & State Registrar</Text>
-                  <Text style={styles.adminOfficerEmail}>s.desh****@agri.gov.in</Text>
-                </View>
-              </View>
-
-              <View style={styles.adminSessionGrid}>
-                <View style={styles.sessionGridCol}>
-                  <Text style={styles.sessionLabel}>Last Session Login</Text>
-                  <Text style={styles.sessionVal}>Today 08:30 AM</Text>
-                  <Text style={styles.sessionIp}>IP: 103.21.54.12 | Nashik DC</Text>
-                </View>
-                <View style={styles.sessionGridCol}>
-                  <Text style={styles.sessionLabel}>2FA Status</Text>
-                  <Text style={[styles.sessionVal, { color: '#15803d' }]}>Hardware Key / TOTP</Text>
-                  <Text style={styles.sessionIp}>YubiKey FIPS Validated</Text>
-                </View>
-              </View>
-
-              <View style={styles.profileBtnRow}>
-                <TouchableOpacity
-                  style={styles.profileActionBtn}
-                  onPress={() => Alert.alert('Platform Settings', 'All APMC Cluster endpoints operating within normal latency.')}
-                >
-                  <Ionicons name="options-outline" size={14} color="#0f172a" style={{ marginRight: 4 }} />
-                  <Text style={styles.profileActionBtnText}>Platform Settings</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.profileActionBtn}
-                  onPress={() => Alert.alert('Audit Trail', 'Audit Trail contains 12,480 immutable cryptographic hashes.')}
-                >
-                  <Ionicons name="document-text-outline" size={14} color="#0f172a" style={{ marginRight: 4 }} />
-                  <Text style={styles.profileActionBtnText}>Audit Trail (12,480)</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* Admin Access & RBAC Card */}
-            <View style={styles.cardContainer}>
-              <View style={styles.cardTitleRow}>
-                <Text style={styles.cardTitle}>Admin Access & RBAC</Text>
-                <View style={styles.officerCountPill}>
-                  <Text style={styles.officerCountPillText}>3 Officers</Text>
-                </View>
-              </View>
-              <Text style={styles.cardSubText}>Active personnel authorized for statutory APMC marketplace oversight.</Text>
-
-              {[
-                { name: 'Suresh Deshmukh', role: 'Super Admin • All APMC Controls', tag: 'Self', isSelf: true },
-                { name: 'Vikram Kadam', role: 'Escrow & Finance Auditor • Payouts', tag: 'Active' },
-                { name: 'Anita Shinde', role: 'Catalog & Quality Moderator • CIB/RC', tag: 'Active' },
-              ].map((off, idx) => (
-                <View key={idx} style={styles.rbacOfficerRow}>
-                  <View style={styles.rbacOfficerIcon}>
-                    <Text style={styles.rbacOfficerIconText}>
-                      {off.name.split(' ').map((n) => n[0]).join('')}
+                  <View>
+                    <Text style={[styles.settingsCardTitle, isDark && { color: colors.text }]}>
+                      Administrative Profile Details
+                    </Text>
+                    <Text style={[styles.settingsCardSub, isDark && { color: colors.textSecondary }]}>
+                      प्रशासकीय तपशील व पद प्रमाणीकरण
                     </Text>
                   </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.rbacOfficerName}>{off.name}</Text>
-                    <Text style={styles.rbacOfficerRole}>{off.role}</Text>
-                  </View>
-                  <View style={[styles.activePillGreenMini, off.isSelf ? { backgroundColor: '#dcfce7' } : {}]}>
-                    <Text style={styles.activePillGreenMiniText}>{off.tag}</Text>
+                </View>
+                <View style={styles.encryptedPill}>
+                  <Text style={styles.encryptedPillText}>Encrypted Records</Text>
+                </View>
+              </View>
+
+              {/* Field 1: Official Full Name */}
+              <View style={styles.formGroup}>
+                <View style={styles.formLabelRow}>
+                  <Text style={[styles.formLabelText, isDark && { color: colors.text }]}>Official Full Name (पूर्ण नाव)</Text>
+                  <Text style={styles.formLabelMeta}>Editable</Text>
+                </View>
+                <View style={[styles.formInputBox, isDark && { backgroundColor: '#1e293b', borderColor: '#334155' }]}>
+                  <TextInput
+                    style={[styles.formTextInput, isDark && { color: colors.text }]}
+                    value={adminOfficialFullName}
+                    onChangeText={setAdminOfficialFullName}
+                    placeholder="Suresh Ramchandra Deshmukh"
+                    placeholderTextColor={isDark ? '#64748b' : '#94a3b8'}
+                  />
+                  <Feather name="edit-2" size={14} color={isDark ? '#94a3b8' : '#64748b'} />
+                </View>
+              </View>
+
+              {/* Field 2: Official Govt Email */}
+              <View style={styles.formGroup}>
+                <View style={styles.formLabelRow}>
+                  <Text style={[styles.formLabelText, isDark && { color: colors.text }]}>Official Govt Email (शासकीय ई-मेल)</Text>
+                  <View style={styles.verifiedBadgeGreen}>
+                    <Text style={styles.verifiedBadgeGreenText}>Verified Govt ID</Text>
                   </View>
                 </View>
-              ))}
+                <View style={[styles.formInputBox, isDark && { backgroundColor: '#1e293b', borderColor: '#334155' }]}>
+                  <TextInput
+                    style={[styles.formTextInput, isDark && { color: colors.text }]}
+                    value={adminEmail}
+                    onChangeText={setAdminEmail}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    placeholder="s.deshmukh@agri.maharashtra.gov.in"
+                    placeholderTextColor={isDark ? '#64748b' : '#94a3b8'}
+                  />
+                  <Ionicons name="shield-checkmark" size={16} color="#15803d" />
+                </View>
+              </View>
 
-              <TouchableOpacity
-                style={styles.provisionOfficerBtn}
-                onPress={() => Alert.alert('RBAC Provisioning', 'Direct statutory officer invitations require Joint Director biometric clearance.')}
-              >
-                <Ionicons name="person-add-outline" size={15} color="#0f172a" style={{ marginRight: 6 }} />
-                <Text style={styles.provisionOfficerBtnText}>+ Provision New Admin Officer</Text>
-              </TouchableOpacity>
+              {/* Field 3: Registered Mobile */}
+              <View style={styles.formGroup}>
+                <View style={styles.formLabelRow}>
+                  <Text style={[styles.formLabelText, isDark && { color: colors.text }]}>Registered Mobile (नोंदणीकृत भ्रमणध्वनी)</Text>
+                  <View style={styles.verifiedBadgeGreen}>
+                    <Text style={styles.verifiedBadgeGreenText}>OTP Verified</Text>
+                  </View>
+                </View>
+                <View style={[styles.formInputBox, isDark && { backgroundColor: '#1e293b', borderColor: '#334155' }]}>
+                  <TextInput
+                    style={[styles.formTextInput, isDark && { color: colors.text }]}
+                    value={adminMobile}
+                    onChangeText={setAdminMobile}
+                    keyboardType="phone-pad"
+                    placeholder="+91 98221 44990"
+                    placeholderTextColor={isDark ? '#64748b' : '#94a3b8'}
+                  />
+                  <Ionicons name="call-outline" size={15} color="#15803d" />
+                </View>
+              </View>
+
+              {/* Field 4: Employee / Officer Cader ID */}
+              <View style={styles.formGroup}>
+                <View style={styles.formLabelRow}>
+                  <Text style={[styles.formLabelText, isDark && { color: colors.text }]}>Employee / Officer Cader ID</Text>
+                  <Text style={styles.formLabelMeta}>Immutable</Text>
+                </View>
+                <View style={[styles.formInputBox, { backgroundColor: isDark ? '#0f172a' : '#f8fafc' }, isDark && { borderColor: '#334155' }]}>
+                  <TextInput
+                    style={[styles.formTextInput, { color: isDark ? '#94a3b8' : '#475569', fontWeight: '600' }]}
+                    value={adminCaderId}
+                    editable={false}
+                  />
+                  <Ionicons name="lock-closed-outline" size={15} color={isDark ? '#64748b' : '#94a3b8'} />
+                </View>
+              </View>
+
+              {/* Field 5: Jurisdiction & Territorial Command */}
+              <View style={styles.formGroup}>
+                <View style={styles.formLabelRow}>
+                  <Text style={[styles.formLabelText, isDark && { color: colors.text }]}>
+                    Jurisdiction & Territorial Command (कार्यक्षेत्र / अधिकार क्षेत्र)
+                  </Text>
+                </View>
+                <View style={[styles.formInputBox, isDark && { backgroundColor: '#1e293b', borderColor: '#334155' }]}>
+                  <TextInput
+                    style={[styles.formTextInput, isDark && { color: colors.text }]}
+                    value={adminJurisdiction}
+                    onChangeText={setAdminJurisdiction}
+                    placeholder="Nashik APMC & North Maharashtra Zone"
+                    placeholderTextColor={isDark ? '#64748b' : '#94a3b8'}
+                  />
+                  <Ionicons name="open-outline" size={15} color={isDark ? '#94a3b8' : '#64748b'} />
+                </View>
+              </View>
             </View>
 
-            {/* Marketplace APMC Rules Card */}
-            <View style={styles.cardContainer}>
-              <View style={styles.cardTitleRow}>
-                <Text style={styles.cardTitle}>Marketplace APMC Rules</Text>
-                <View style={styles.govtCompliantBadge}>
-                  <Ionicons name="checkmark-circle" size={13} color="#15803d" style={{ marginRight: 4 }} />
-                  <Text style={styles.govtCompliantBadgeText}>Govt Compliant</Text>
+            {/* 3. AUTHENTICATION & CREDENTIAL SECURITY CARD */}
+            <View style={[styles.settingsCardBox, isDark && { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              {/* Card Header */}
+              <View style={styles.settingsCardHeaderRow}>
+                <View style={styles.settingsCardHeaderLeft}>
+                  <View style={[styles.headerIconSquare, { backgroundColor: '#f0fdf4' }]}>
+                    <Ionicons name="shield-checkmark-outline" size={18} color="#15803d" />
+                  </View>
+                  <View>
+                    <Text style={[styles.settingsCardTitle, isDark && { color: colors.text }]}>
+                      Authentication & Credential Security
+                    </Text>
+                    <Text style={[styles.settingsCardSub, isDark && { color: colors.textSecondary }]}>
+                      सुरक्षा व प्रमाणीकरण सेटिंग्ज
+                    </Text>
+                  </View>
                 </View>
+                <Ionicons name="lock-closed-outline" size={18} color={isDark ? '#94a3b8' : '#64748b'} />
               </View>
 
-              {/* Mandi Fee */}
-              <View style={styles.ruleItemRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.ruleLabel}>Mandi Platform Fee (STATUTORY)</Text>
-                  <Text style={styles.ruleSub}>Capped per Maharashtra APMC Act, 1963</Text>
+              {/* Hardware 2FA Sub-card */}
+              <View style={[styles.subCard2FA, isDark && { backgroundColor: '#14532d20', borderColor: '#166534' }]}>
+                <View style={styles.subCard2FAIconBox}>
+                  <Ionicons name="key" size={16} color="#ffffff" />
                 </View>
-                <Text style={styles.ruleValHighlight}>2.0%</Text>
-              </View>
-
-              {/* Escrow Release Window */}
-              <View style={styles.ruleItemRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.ruleLabel}>Escrow Auto-Release Window</Text>
-                  <Text style={styles.ruleSub}>Current buffer: 48h post OTP verification</Text>
-                </View>
-                <View style={styles.escrowWindowBox}>
-                  <Text style={styles.escrowWindowText}>48 Hours</Text>
-                </View>
-              </View>
-
-              {/* CIB/RC Pesticide Enforcement Switch */}
-              <View style={styles.ruleItemRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.ruleLabel}>CIB/RC Pesticide Enforcement</Text>
-                  <Text style={styles.ruleSub}>Mandatory batch lab clearance upload</Text>
+                <View style={{ flex: 1, marginHorizontal: 10 }}>
+                  <Text style={[styles.subCard2FATitle, isDark && { color: colors.text }]}>
+                    Hardware Two-Factor Auth (2FA)
+                  </Text>
+                  <Text style={[styles.subCard2FASub, isDark && { color: colors.textSecondary }]}>
+                    FIDO2 YubiKey Hardware Token + MSAMB Gov Authenticator app active.
+                  </Text>
+                  <Text style={styles.subCard2FATag}>
+                    Active & Mandatory for Escrow Release
+                  </Text>
                 </View>
                 <Switch
-                  value={settingsData?.apmc_rules?.cibrc_pesticide_enforcement ?? true}
-                  onValueChange={handleToggleCibrc}
+                  value={admin2FAEnabled}
+                  onValueChange={setAdmin2FAEnabled}
                   trackColor={{ false: '#cbd5e1', true: '#86efac' }}
-                  thumbColor={settingsData?.apmc_rules?.cibrc_pesticide_enforcement ? '#15803d' : '#f8fafc'}
+                  thumbColor={admin2FAEnabled ? '#15803d' : '#f8fafc'}
                 />
               </View>
 
-              {/* Seed Germination Guarantee */}
-              <View style={styles.ruleItemRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.ruleLabel}>Seed Germination Guarantee</Text>
-                  <Text style={styles.ruleSub}>National Seeds Corp MSP Benchmark</Text>
-                </View>
-                <Text style={styles.ruleValHighlight}>85% Min.</Text>
-              </View>
-            </View>
-
-            {/* Security & Session Guard Card */}
-            <View style={styles.cardContainer}>
-              <Text style={styles.cardTitle}>Security & Session Guard</Text>
-              <View style={styles.ruleItemRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.ruleLabel}>Mandatory Multi-Factor (MFA)</Text>
-                  <Text style={styles.ruleSub}>Enforced for all admin roles</Text>
-                </View>
-                <Text style={[styles.ruleValHighlight, { color: '#15803d' }]}>ENFORCED</Text>
-              </View>
-
-              <View style={styles.ruleItemRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.ruleLabel}>Inactivity Auto-Timeout</Text>
-                  <Text style={styles.ruleSub}>Purges active session token</Text>
-                </View>
-                <Text style={styles.ruleValHighlight}>15 Minutes</Text>
-              </View>
-
-              <View style={styles.ruleItemRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.ruleLabel}>Storage & Transport Encryption</Text>
-                  <Text style={styles.ruleSub}>256-Bit AES + TLS 1.3 Strict</Text>
-                </View>
-                <Ionicons name="lock-closed" size={16} color="#15803d" />
-              </View>
-            </View>
-
-            {/* Governance & Support Hotline */}
-            <View style={styles.cardContainer}>
-              <Text style={styles.cardTitle}>Governance & Support</Text>
-              <View style={styles.hotlineCardRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.hotlineLabel}>APMC State IT Cell Hotline</Text>
-                  <Text style={styles.hotlinePhone}>1800-233-0244</Text>
-                  <Text style={styles.hotlineSub}>Toll-free 07:00 AM – 09:00 PM IST</Text>
+              {/* Admin Master Password Sub-card */}
+              <View style={[styles.subCardPassword, isDark && { backgroundColor: '#1e293b', borderColor: '#334155' }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <View style={[styles.subCardKeypadIcon, isDark && { backgroundColor: '#334155' }]}>
+                    <Ionicons name="keypad-outline" size={18} color={isDark ? '#94a3b8' : '#475569'} />
+                  </View>
+                  <View style={{ flex: 1, marginLeft: 10 }}>
+                    <Text style={[styles.subCard2FATitle, isDark && { color: colors.text }]}>
+                      Admin Master Password
+                    </Text>
+                    <Text style={[styles.subCard2FASub, isDark && { color: colors.textSecondary }]}>
+                      Last updated 42 days ago • Mandatory renewal in 48 days
+                    </Text>
+                  </View>
                 </View>
                 <TouchableOpacity
-                  style={styles.hotlineCallBtn}
-                  onPress={() => Linking.openURL('tel:18002330244')}
+                  style={[styles.updatePasswordBtn, isDark && { borderColor: '#475569' }]}
+                  onPress={() => setIsPasswordModalVisible(true)}
                 >
-                  <Ionicons name="call" size={18} color="#ffffff" />
+                  <Text style={[styles.updatePasswordBtnText, isDark && { color: colors.text }]}>
+                    Update Password
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Active Administrative Sessions */}
+              <View style={styles.sessionHeaderRow}>
+                <Text style={[styles.sessionSectionTitle, isDark && { color: colors.text }]}>
+                  ACTIVE ADMINISTRATIVE SESSIONS
+                </Text>
+                <TouchableOpacity
+                  style={{ flexDirection: 'row', alignItems: 'center' }}
+                  onPress={handleTerminateOtherSessions}
+                >
+                  <Ionicons name="log-out-outline" size={13} color="#dc2626" style={{ marginRight: 3 }} />
+                  <Text style={styles.terminateOtherText}>Terminate Other Sessions</Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Session 1: Desktop */}
+              <View style={[styles.sessionBox, isDark && { backgroundColor: '#1e293b', borderColor: '#334155' }]}>
+                <Ionicons name="desktop-outline" size={20} color="#15803d" style={{ marginRight: 10 }} />
+                <View style={{ flex: 1 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <Text style={[styles.sessionDevName, isDark && { color: colors.text }]}>
+                      Nashik State HQ - Chrome on macOS
+                    </Text>
+                    <View style={styles.currentBadge}>
+                      <Text style={styles.currentBadgeText}>CURRENT</Text>
+                    </View>
+                  </View>
+                  <Text style={[styles.sessionDevMeta, isDark && { color: colors.textSecondary }]}>
+                    IP: 103.24.18.204 • Nashik Secretariat Network
+                  </Text>
+                </View>
+                <Ionicons name="shield-outline" size={16} color="#15803d" />
+              </View>
+
+              {/* Session 2: Mobile App */}
+              <View style={[styles.sessionBox, isDark && { backgroundColor: '#1e293b', borderColor: '#334155' }]}>
+                <Ionicons name="phone-portrait-outline" size={20} color={isDark ? '#94a3b8' : '#64748b'} style={{ marginRight: 10 }} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.sessionDevName, isDark && { color: colors.text }]}>
+                    Mobile Admin App - Pixel 8 Pro
+                  </Text>
+                  <Text style={[styles.sessionDevMeta, isDark && { color: colors.textSecondary }]}>
+                    Last active: 14 mins ago • Cellular 5G (Baramati Node)
+                  </Text>
+                </View>
+                <TouchableOpacity onPress={() => handleTerminateSingleSession('s2')}>
+                  <Text style={styles.terminateSingleText}>Terminate</Text>
                 </TouchableOpacity>
               </View>
             </View>
 
-            {/* Secure Admin Logout Button (Matches Image 5) */}
+            {/* 4. STATUTORY ROLE DELEGATIONS CARD */}
+            <View style={[styles.settingsCardBox, isDark && { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              {/* Card Header */}
+              <View style={styles.settingsCardHeaderRow}>
+                <View style={styles.settingsCardHeaderLeft}>
+                  <View style={[styles.headerIconSquare, { backgroundColor: '#f0fdf4' }]}>
+                    <Ionicons name="ribbon-outline" size={18} color="#15803d" />
+                  </View>
+                  <View>
+                    <Text style={[styles.settingsCardTitle, isDark && { color: colors.text }]}>
+                      Statutory Role Delegations
+                    </Text>
+                    <Text style={[styles.settingsCardSub, isDark && { color: colors.textSecondary }]}>
+                      अधिकार व वैधानिक मान्यता
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.levelClearanceBadge}>
+                  <Text style={styles.levelClearanceBadgeText}>LEVEL-7 CLEARANCE</Text>
+                </View>
+              </View>
+
+              {/* Delegation 1: Direct Escrow Release */}
+              <View style={[styles.delegationItemRow, isDark && { backgroundColor: '#1e293b', borderColor: '#334155' }]}>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Text style={[styles.delegationTitle, isDark && { color: colors.text }]}>
+                    Direct Escrow Release
+                  </Text>
+                  <Text style={[styles.delegationSub, isDark && { color: colors.textSecondary }]}>
+                    Single transaction up to ₹50,00,000
+                  </Text>
+                </View>
+                <View style={styles.authorizedBadgeGreen}>
+                  <Text style={styles.authorizedBadgeGreenText}>✓ Authorized</Text>
+                </View>
+              </View>
+
+              {/* Delegation 2: Merchant CIB/RC License Revocation */}
+              <View style={[styles.delegationItemRow, isDark && { backgroundColor: '#1e293b', borderColor: '#334155' }]}>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Text style={[styles.delegationTitle, isDark && { color: colors.text }]}>
+                    Merchant CIB/RC License Revocation
+                  </Text>
+                  <Text style={[styles.delegationSub, isDark && { color: colors.textSecondary }]}>
+                    State Mandi Regulatory Act Sec. 14A
+                  </Text>
+                </View>
+                <View style={styles.authorizedBadgeGreen}>
+                  <Text style={styles.authorizedBadgeGreenText}>✓ Authorized</Text>
+                </View>
+              </View>
+
+              {/* Delegation 3: Dispute Redressal Statutory Ruling */}
+              <View style={[styles.delegationItemRow, isDark && { backgroundColor: '#1e293b', borderColor: '#334155' }]}>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Text style={[styles.delegationTitle, isDark && { color: colors.text }]}>
+                    Dispute Redressal Statutory Ruling
+                  </Text>
+                  <Text style={[styles.delegationSub, isDark && { color: colors.textSecondary }]}>
+                    Final binding order on escrow holds
+                  </Text>
+                </View>
+                <View style={styles.tribunalHeadBadge}>
+                  <Text style={styles.tribunalHeadBadgeText}>⚖️ Tribunal Head</Text>
+                </View>
+              </View>
+
+              {/* Delegation 4: Full Audit Log & Ledger Inspect */}
+              <View style={[styles.delegationItemRow, isDark && { backgroundColor: '#1e293b', borderColor: '#334155' }]}>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Text style={[styles.delegationTitle, isDark && { color: colors.text }]}>
+                    Full Audit Log & Ledger Inspect
+                  </Text>
+                  <Text style={[styles.delegationSub, isDark && { color: colors.textSecondary }]}>
+                    Immutable SHA-256 state ledger access
+                  </Text>
+                </View>
+                <View style={styles.authorizedBadgeGreen}>
+                  <Text style={styles.authorizedBadgeGreenText}>✓ Full Access</Text>
+                </View>
+              </View>
+            </View>
+
+            {/* 5. ADMINISTRATIVE ALERTS & SYSTEM PREFERENCES CARD */}
+            <View style={[styles.settingsCardBox, isDark && { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              {/* Card Header */}
+              <View style={styles.settingsCardHeaderRow}>
+                <View style={styles.settingsCardHeaderLeft}>
+                  <View style={[styles.headerIconSquare, { backgroundColor: '#f0fdf4' }]}>
+                    <Ionicons name="notifications-outline" size={18} color="#15803d" />
+                  </View>
+                  <View>
+                    <Text style={[styles.settingsCardTitle, isDark && { color: colors.text }]}>
+                      Administrative Alerts & System Preferences
+                    </Text>
+                    <Text style={[styles.settingsCardSub, isDark && { color: colors.textSecondary }]}>
+                      सूचना व प्रणाली पसंती
+                    </Text>
+                  </View>
+                </View>
+              </View>
+
+              {/* Switch 1: High Priority Escrow Dispute Alerts */}
+              <View style={styles.alertSwitchRow}>
+                <View style={{ flex: 1, marginRight: 10 }}>
+                  <Text style={[styles.alertSwitchTitle, isDark && { color: colors.text }]}>
+                    High Priority Escrow Dispute Alerts
+                  </Text>
+                  <Text style={[styles.alertSwitchSub, isDark && { color: colors.textSecondary }]}>
+                    Instant SMS dispatch & App Push when escrow claim &gt; ₹1,00,000
+                  </Text>
+                </View>
+                <Switch
+                  value={escrowDisputeAlerts}
+                  onValueChange={setEscrowDisputeAlerts}
+                  trackColor={{ false: '#cbd5e1', true: '#86efac' }}
+                  thumbColor={escrowDisputeAlerts ? '#15803d' : '#f8fafc'}
+                />
+              </View>
+
+              {/* Switch 2: New Seller Verification Submissions */}
+              <View style={[styles.alertSwitchRow, { marginTop: 14 }]}>
+                <View style={{ flex: 1, marginRight: 10 }}>
+                  <Text style={[styles.alertSwitchTitle, isDark && { color: colors.text }]}>
+                    New Seller Verification Submissions
+                  </Text>
+                  <Text style={[styles.alertSwitchSub, isDark && { color: colors.textSecondary }]}>
+                    Notify when fertilizer or seed dealers submit APMC license paperwork
+                  </Text>
+                </View>
+                <Switch
+                  value={newSellerSubmissions}
+                  onValueChange={setNewSellerSubmissions}
+                  trackColor={{ false: '#cbd5e1', true: '#86efac' }}
+                  thumbColor={newSellerSubmissions ? '#15803d' : '#f8fafc'}
+                />
+              </View>
+
+              {/* Switch 3: Suspicious Transaction Fraud Guard */}
+              <View style={[styles.alertSwitchRow, { marginTop: 14 }]}>
+                <View style={{ flex: 1, marginRight: 10 }}>
+                  <Text style={[styles.alertSwitchTitle, isDark && { color: colors.text }]}>
+                    Suspicious Transaction Fraud Guard
+                  </Text>
+                  <Text style={[styles.alertSwitchSub, isDark && { color: colors.textSecondary }]}>
+                    AI flagged irregular bulk procurement orders & mandi arbitrage anomalies
+                  </Text>
+                </View>
+                <Switch
+                  value={fraudGuard}
+                  onValueChange={setFraudGuard}
+                  trackColor={{ false: '#cbd5e1', true: '#86efac' }}
+                  thumbColor={fraudGuard ? '#15803d' : '#f8fafc'}
+                />
+              </View>
+
+              {/* Switch 4: Weekly APMC Compliance Summary Digest */}
+              <View style={[styles.alertSwitchRow, { marginTop: 14 }]}>
+                <View style={{ flex: 1, marginRight: 10 }}>
+                  <Text style={[styles.alertSwitchTitle, isDark && { color: colors.text }]}>
+                    Weekly APMC Compliance Summary Digest
+                  </Text>
+                  <Text style={[styles.alertSwitchSub, isDark && { color: colors.textSecondary }]}>
+                    Consolidated revenue, cess recovery, and state agri audit ledger
+                  </Text>
+                </View>
+                <Switch
+                  value={weeklyDigest}
+                  onValueChange={setWeeklyDigest}
+                  trackColor={{ false: '#cbd5e1', true: '#86efac' }}
+                  thumbColor={weeklyDigest ? '#15803d' : '#f8fafc'}
+                />
+              </View>
+
+              {/* Interface Language Protocol */}
+              <Text style={[styles.langProtocolTitle, isDark && { color: colors.text }]}>
+                Interface Language Protocol (भाषा निवडा)
+              </Text>
+              <View style={styles.langPillsRow}>
+                <TouchableOpacity
+                  style={[
+                    styles.langPillOption,
+                    adminLang === 'en' && styles.langPillOptionActive,
+                    isDark && adminLang !== 'en' && { backgroundColor: '#1e293b', borderColor: '#334155' },
+                  ]}
+                  onPress={() => handleSelectLanguage('en')}
+                >
+                  {adminLang === 'en' && (
+                    <Ionicons name="checkmark" size={13} color="#15803d" style={{ marginRight: 4 }} />
+                  )}
+                  <Text
+                    style={[
+                      styles.langPillOptionText,
+                      adminLang === 'en' && styles.langPillOptionTextActive,
+                      isDark && adminLang !== 'en' && { color: colors.textSecondary },
+                    ]}
+                  >
+                    English (EN)
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.langPillOption,
+                    adminLang === 'mr' && styles.langPillOptionActive,
+                    isDark && adminLang !== 'mr' && { backgroundColor: '#1e293b', borderColor: '#334155' },
+                  ]}
+                  onPress={() => handleSelectLanguage('mr')}
+                >
+                  {adminLang === 'mr' && (
+                    <Ionicons name="checkmark" size={13} color="#15803d" style={{ marginRight: 4 }} />
+                  )}
+                  <Text
+                    style={[
+                      styles.langPillOptionText,
+                      adminLang === 'mr' && styles.langPillOptionTextActive,
+                      isDark && adminLang !== 'mr' && { color: colors.textSecondary },
+                    ]}
+                  >
+                    मराठी (MR)
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.langPillOption,
+                    adminLang === 'hi' && styles.langPillOptionActive,
+                    isDark && adminLang !== 'hi' && { backgroundColor: '#1e293b', borderColor: '#334155' },
+                  ]}
+                  onPress={() => handleSelectLanguage('hi')}
+                >
+                  {adminLang === 'hi' && (
+                    <Ionicons name="checkmark" size={13} color="#15803d" style={{ marginRight: 4 }} />
+                  )}
+                  <Text
+                    style={[
+                      styles.langPillOptionText,
+                      adminLang === 'hi' && styles.langPillOptionTextActive,
+                      isDark && adminLang !== 'hi' && { color: colors.textSecondary },
+                    ]}
+                  >
+                    हिन्दी (HI)
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* 6. BIG GREEN SAVE BUTTON */}
             <TouchableOpacity
-              style={styles.secureLogoutBtn}
-              onPress={() => {
-                Alert.alert('Confirm Logout', 'Flushing local cryptographic keys and ending active admin session.', [
-                  { text: t('logout'), style: 'destructive', onPress: () => logout() },
-                  { text: 'Cancel', style: 'cancel' },
-                ]);
-              }}
+              style={[styles.bigGreenSaveBtn, isSavingProfile && { opacity: 0.8 }]}
+              onPress={handleSaveAdminProfile}
+              disabled={isSavingProfile}
             >
-              <Ionicons name="log-out-outline" size={18} color="#dc2626" style={{ marginRight: 6 }} />
-              <Text style={styles.secureLogoutBtnText}>{t('logout')}</Text>
+              {isSavingProfile ? (
+                <ActivityIndicator size="small" color="#ffffff" style={{ marginRight: 8 }} />
+              ) : (
+                <Ionicons name="checkmark-circle" size={18} color="#ffffff" style={{ marginRight: 8 }} />
+              )}
+              <Text style={styles.bigGreenSaveBtnText}>
+                {isSavingProfile
+                  ? 'Saving Changes...'
+                  : adminLang === 'mr'
+                  ? 'Save Profile Changes (बदल जतन करा)'
+                  : adminLang === 'hi'
+                  ? 'Save Profile Changes (परिवर्तन सहेजें)'
+                  : 'Save Profile Changes (बदल जतन करा)'}
+              </Text>
             </TouchableOpacity>
-            <Text style={styles.logoutNotice}>
-              Logging out immediately flushes local cryptographic keys & transient session caches.
+
+            {/* 7. EMERGENCY SECURITY FREEZE / ACCOUNT LOCKOUT */}
+            <TouchableOpacity
+              style={[styles.emergencyLockoutCard, isDark && { backgroundColor: '#450a0a30', borderColor: '#991b1b' }]}
+              onPress={handleEmergencyLockout}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Ionicons name="alert-circle-outline" size={18} color="#dc2626" style={{ marginRight: 6 }} />
+                <Text style={styles.emergencyLockoutTitle}>
+                  Emergency Security Freeze / Account Lockout
+                </Text>
+              </View>
+              <Text style={[styles.emergencyLockoutSub, isDark && { color: '#fca5a5' }]}>
+                Lockout notifies State APMC Cyber Cell & terminates all active token bridges immediately.
+              </Text>
+            </TouchableOpacity>
+
+            {/* Platform Governance Footer */}
+            <Text style={[styles.platformGovernanceNotice, isDark && { color: colors.textSecondary }]}>
+              {t('platformFooter')}
             </Text>
           </View>
         )}
@@ -2658,14 +3754,14 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
       </Modal>
 
       {/* ----------------- PERSISTENT BOTTOM NAVIGATION BAR ----------------- */}
-      <View style={styles.bottomNavContainer}>
+      <View style={[styles.bottomNavContainer, isDark && { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
         <TouchableOpacity style={styles.bottomNavItem} onPress={() => setActiveTab('overview')}>
           <Ionicons
             name={activeTab === 'overview' ? 'grid' : 'grid-outline'}
             size={20}
-            color={activeTab === 'overview' ? '#15803d' : '#64748b'}
+            color={activeTab === 'overview' ? '#15803d' : isDark ? '#94a3b8' : '#64748b'}
           />
-          <Text style={[styles.bottomNavText, activeTab === 'overview' && styles.bottomNavTextActive]}>
+          <Text style={[styles.bottomNavText, isDark && { color: '#94a3b8' }, activeTab === 'overview' && styles.bottomNavTextActive]}>
             {t('tabOverview')}
           </Text>
         </TouchableOpacity>
@@ -2674,9 +3770,9 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
           <Ionicons
             name={activeTab === 'users' ? 'people' : 'people-outline'}
             size={20}
-            color={activeTab === 'users' ? '#15803d' : '#64748b'}
+            color={activeTab === 'users' ? '#15803d' : isDark ? '#94a3b8' : '#64748b'}
           />
-          <Text style={[styles.bottomNavText, activeTab === 'users' && styles.bottomNavTextActive]}>
+          <Text style={[styles.bottomNavText, isDark && { color: '#94a3b8' }, activeTab === 'users' && styles.bottomNavTextActive]}>
             {t('tabUsers')}
           </Text>
         </TouchableOpacity>
@@ -2686,7 +3782,7 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
             <Ionicons
               name={activeTab === 'sellers' ? 'storefront' : 'storefront-outline'}
               size={20}
-              color={activeTab === 'sellers' ? '#15803d' : '#64748b'}
+              color={activeTab === 'sellers' ? '#15803d' : isDark ? '#94a3b8' : '#64748b'}
             />
             {sellersCounts.pending_review > 0 && (
               <View style={styles.bottomNavBadge}>
@@ -2694,7 +3790,7 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
               </View>
             )}
           </View>
-          <Text style={[styles.bottomNavText, activeTab === 'sellers' && styles.bottomNavTextActive]}>
+          <Text style={[styles.bottomNavText, isDark && { color: '#94a3b8' }, activeTab === 'sellers' && styles.bottomNavTextActive]}>
             {t('tabSellers')}
           </Text>
         </TouchableOpacity>
@@ -2704,28 +3800,113 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
             <Ionicons
               name={activeTab === 'orders' ? 'clipboard' : 'clipboard-outline'}
               size={20}
-              color={activeTab === 'orders' ? '#15803d' : '#64748b'}
+              color={activeTab === 'orders' ? '#15803d' : isDark ? '#94a3b8' : '#64748b'}
             />
             <View style={[styles.bottomNavBadge, { backgroundColor: '#dc2626' }]}>
               <Text style={styles.bottomNavBadgeText}>28</Text>
             </View>
           </View>
-          <Text style={[styles.bottomNavText, activeTab === 'orders' && styles.bottomNavTextActive]}>
+          <Text style={[styles.bottomNavText, isDark && { color: '#94a3b8' }, activeTab === 'orders' && styles.bottomNavTextActive]}>
             {t('tabOrders')}
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.bottomNavItem} onPress={() => setActiveTab('settings')}>
-          <Ionicons
-            name={activeTab === 'settings' ? 'settings' : 'settings-outline'}
-            size={20}
-            color={activeTab === 'settings' ? '#15803d' : '#64748b'}
-          />
-          <Text style={[styles.bottomNavText, activeTab === 'settings' && styles.bottomNavTextActive]}>
+          <View style={[activeTab === 'settings' && styles.bottomNavIconPill, isDark && activeTab === 'settings' && { backgroundColor: '#14532d' }]}>
+            <Ionicons
+              name={activeTab === 'settings' ? 'settings' : 'settings-outline'}
+              size={20}
+              color={activeTab === 'settings' ? '#15803d' : isDark ? '#94a3b8' : '#64748b'}
+            />
+          </View>
+          <Text style={[styles.bottomNavText, isDark && { color: '#94a3b8' }, activeTab === 'settings' && styles.bottomNavTextActive]}>
             {t('tabSettings')}
           </Text>
         </TouchableOpacity>
       </View>
+
+      {/* ----------------- ADMIN MASTER PASSWORD UPDATE MODAL ----------------- */}
+      <Modal
+        visible={isPasswordModalVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setIsPasswordModalVisible(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalBackdrop}
+          activeOpacity={1}
+          onPress={() => setIsPasswordModalVisible(false)}
+        >
+          <View
+            style={[
+              styles.passwordModalCard,
+              isDark && { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <View style={styles.passwordModalHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Ionicons name="key-outline" size={20} color="#15803d" style={{ marginRight: 8 }} />
+                <Text style={[styles.passwordModalTitle, isDark && { color: colors.text }]}>
+                  Rotate Master Password
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => setIsPasswordModalVisible(false)}>
+                <Ionicons name="close" size={22} color={isDark ? colors.text : "#64748b"} />
+              </TouchableOpacity>
+            </View>
+            <Text style={[styles.passwordModalSub, isDark && { color: colors.textSecondary }]}>
+              Enforce cryptographic compliance for Officer {adminOfficialFullName}. Minimum 6 characters required.
+            </Text>
+
+            <View style={{ marginTop: 12 }}>
+              <Text style={[styles.formLabelText, isDark && { color: colors.text }]}>New Master Password</Text>
+              <TextInput
+                style={[
+                  styles.formInputBox,
+                  { paddingHorizontal: 10, paddingVertical: 8, marginTop: 4 },
+                  isDark && { backgroundColor: '#1e293b', borderColor: '#334155', color: colors.text },
+                ]}
+                value={newMasterPassword}
+                onChangeText={setNewMasterPassword}
+                secureTextEntry
+                placeholder="Enter new master password"
+                placeholderTextColor={isDark ? '#64748b' : '#94a3b8'}
+              />
+            </View>
+
+            <View style={{ marginTop: 10 }}>
+              <Text style={[styles.formLabelText, isDark && { color: colors.text }]}>Confirm New Password</Text>
+              <TextInput
+                style={[
+                  styles.formInputBox,
+                  { paddingHorizontal: 10, paddingVertical: 8, marginTop: 4 },
+                  isDark && { backgroundColor: '#1e293b', borderColor: '#334155', color: colors.text },
+                ]}
+                value={confirmMasterPassword}
+                onChangeText={setConfirmMasterPassword}
+                secureTextEntry
+                placeholder="Confirm new master password"
+                placeholderTextColor={isDark ? '#64748b' : '#94a3b8'}
+              />
+            </View>
+
+            <TouchableOpacity
+              style={[styles.savePasswordBtn, isUpdatingPassword && { opacity: 0.8 }]}
+              onPress={handleUpdateMasterPassword}
+              disabled={isUpdatingPassword}
+            >
+              {isUpdatingPassword ? (
+                <ActivityIndicator size="small" color="#ffffff" style={{ marginRight: 6 }} />
+              ) : (
+                <Ionicons name="shield-checkmark" size={16} color="#ffffff" style={{ marginRight: 6 }} />
+              )}
+              <Text style={styles.savePasswordBtnText}>
+                {isUpdatingPassword ? 'Updating Database...' : 'Update & Hash Password'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 }
@@ -4928,5 +6109,643 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 8,
     fontWeight: '900',
+  },
+
+  // --- Admin Profile Settings & Screenshot 1:1 Styles ---
+  profileTopHeader: {
+    paddingTop: 42,
+    paddingHorizontal: 14,
+    paddingBottom: 10,
+    backgroundColor: '#ffffff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  profileHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  backBtn: {
+    paddingRight: 8,
+    paddingVertical: 4,
+  },
+  profileHeaderTitles: {
+    flex: 1,
+  },
+  profileHeaderTitleText: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  profileHeaderSubText: {
+    fontSize: 11,
+    color: '#64748b',
+    marginTop: 1,
+  },
+  profileHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  govApmcPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#dcfce7',
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 14,
+  },
+  govApmcPillText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#15803d',
+  },
+  saveHeaderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#15803d',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    shadowColor: '#15803d',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  saveHeaderBtnText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+
+  // Hero Profile Card
+  heroProfileCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 16,
+    alignItems: 'center',
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  heroAvatarWrapper: {
+    position: 'relative',
+    marginBottom: 8,
+  },
+  heroAvatarCircle: {
+    width: 74,
+    height: 74,
+    borderRadius: 37,
+    backgroundColor: '#bbf7d0',
+    borderWidth: 2,
+    borderColor: '#86efac',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  heroAvatarText: {
+    fontSize: 24,
+    fontWeight: '900',
+    color: '#064e3b',
+  },
+  heroAvatarBadge: {
+    position: 'absolute',
+    bottom: -2,
+    right: -2,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#064e3b',
+    borderWidth: 2,
+    borderColor: '#ffffff',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  heroNameText: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#0f172a',
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  heroNameMarathi: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#64748b',
+  },
+  superAdminPillHero: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0f172a',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 16,
+    marginTop: 6,
+  },
+  superAdminPillHeroText: {
+    color: '#fbbf24',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.5,
+  },
+  heroRoleTitle: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#15803d',
+    textAlign: 'center',
+    marginTop: 6,
+  },
+  heroDeptRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 3,
+  },
+  heroDeptText: {
+    fontSize: 11,
+    color: '#64748b',
+    fontWeight: '500',
+  },
+  officerStatusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'stretch',
+    backgroundColor: '#dcfce7',
+    borderWidth: 1,
+    borderColor: '#86efac',
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    marginTop: 10,
+  },
+  officerStatusPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#15803d',
+  },
+  biometricPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'stretch',
+    backgroundColor: '#f1f5f9',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    marginTop: 6,
+  },
+  biometricPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#475569',
+  },
+
+  // Settings Card Shared Box
+  settingsCardBox: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  settingsCardHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  settingsCardHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    marginRight: 8,
+  },
+  headerIconSquare: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 8,
+  },
+  settingsCardTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  settingsCardSub: {
+    fontSize: 10.5,
+    color: '#64748b',
+    marginTop: 1,
+  },
+  encryptedPill: {
+    backgroundColor: '#dcfce7',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  encryptedPillText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#15803d',
+  },
+
+  // Form inputs
+  formGroup: {
+    marginBottom: 10,
+  },
+  formLabelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  formLabelText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+  formLabelMeta: {
+    fontSize: 10.5,
+    color: '#94a3b8',
+    fontWeight: '500',
+  },
+  verifiedBadgeGreen: {
+    backgroundColor: '#dcfce7',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  verifiedBadgeGreenText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#15803d',
+  },
+  formInputBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    height: 40,
+  },
+  formTextInput: {
+    flex: 1,
+    fontSize: 13,
+    color: '#0f172a',
+    paddingVertical: 0,
+  },
+
+  // Authentication Card Specifics
+  subCard2FA: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f0fdf4',
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+    borderRadius: 12,
+    padding: 10,
+    marginTop: 2,
+  },
+  subCard2FAIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    backgroundColor: '#15803d',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  subCard2FATitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  subCard2FASub: {
+    fontSize: 10.5,
+    color: '#475569',
+    marginTop: 2,
+  },
+  subCard2FATag: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#15803d',
+    marginTop: 3,
+  },
+  subCardPassword: {
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 12,
+    padding: 10,
+    marginTop: 10,
+  },
+  subCardKeypadIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    backgroundColor: '#f1f5f9',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  updatePasswordBtn: {
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    alignSelf: 'flex-start',
+    marginTop: 8,
+  },
+  updatePasswordBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+  sessionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 14,
+    marginBottom: 4,
+  },
+  sessionSectionTitle: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#0f172a',
+    letterSpacing: 0.5,
+  },
+  terminateOtherText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#dc2626',
+  },
+  sessionBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 10,
+    padding: 10,
+    marginTop: 6,
+  },
+  sessionDevName: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+  currentBadge: {
+    backgroundColor: '#dcfce7',
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 3,
+    marginLeft: 6,
+  },
+  currentBadgeText: {
+    fontSize: 8.5,
+    fontWeight: '800',
+    color: '#15803d',
+  },
+  sessionDevMeta: {
+    fontSize: 10,
+    color: '#64748b',
+    marginTop: 2,
+  },
+  terminateSingleText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#dc2626',
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
+
+  // Statutory Delegations
+  levelClearanceBadge: {
+    backgroundColor: '#0f172a',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
+  },
+  levelClearanceBadgeText: {
+    color: '#ffffff',
+    fontSize: 9.5,
+    fontWeight: '900',
+  },
+  delegationItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
+    borderRadius: 8,
+    padding: 10,
+    marginTop: 6,
+  },
+  delegationTitle: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+  delegationSub: {
+    fontSize: 10.5,
+    color: '#64748b',
+    marginTop: 2,
+  },
+  authorizedBadgeGreen: {
+    backgroundColor: '#dcfce7',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
+  },
+  authorizedBadgeGreenText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#15803d',
+  },
+  tribunalHeadBadge: {
+    backgroundColor: '#ffedd5',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
+  },
+  tribunalHeadBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#c2410c',
+  },
+
+  // Alerts & System Preferences
+  alertSwitchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  alertSwitchTitle: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+  alertSwitchSub: {
+    fontSize: 10.5,
+    color: '#64748b',
+    marginTop: 2,
+  },
+  langProtocolTitle: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#0f172a',
+    marginTop: 14,
+    marginBottom: 8,
+  },
+  langPillsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  langPillOption: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 8,
+    paddingVertical: 8,
+  },
+  langPillOptionActive: {
+    backgroundColor: '#dcfce7',
+    borderColor: '#15803d',
+  },
+  langPillOptionText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  langPillOptionTextActive: {
+    color: '#15803d',
+    fontWeight: '800',
+  },
+
+  // Save Button & Lockout
+  bigGreenSaveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#15803d',
+    borderRadius: 10,
+    paddingVertical: 13,
+    marginTop: 4,
+    marginBottom: 10,
+    shadowColor: '#15803d',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  bigGreenSaveBtnText: {
+    fontSize: 13.5,
+    fontWeight: '900',
+    color: '#ffffff',
+  },
+  emergencyLockoutCard: {
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#fca5a5',
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  emergencyLockoutTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#dc2626',
+  },
+  emergencyLockoutSub: {
+    fontSize: 10,
+    color: '#64748b',
+    textAlign: 'center',
+    marginTop: 3,
+  },
+  platformGovernanceNotice: {
+    fontSize: 10,
+    color: '#94a3b8',
+    textAlign: 'center',
+    marginTop: 8,
+    marginBottom: 16,
+  },
+
+  // Password Modal
+  passwordModalCard: {
+    width: '90%',
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 5,
+  },
+  passwordModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  passwordModalTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  passwordModalSub: {
+    fontSize: 11,
+    color: '#64748b',
+    marginTop: 4,
+  },
+  savePasswordBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#15803d',
+    borderRadius: 8,
+    paddingVertical: 10,
+    marginTop: 14,
+  },
+  savePasswordBtnText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  bottomNavItemActivePill: {},
+  bottomNavIconPill: {
+    backgroundColor: '#dcfce7',
+    borderRadius: 14,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    marginBottom: 1,
   },
 });

@@ -179,7 +179,9 @@ def register_new_user(
     license_no: str = "",
     address: str = "",
     product_categories: str = "",
-    language: str = "mr"
+    language: str = "mr",
+    banner_url: str = "",
+    document_url: str = ""
 ):
     """
     Registers user with strict 10-digit phone, compulsory email, and hashed password.
@@ -233,6 +235,8 @@ def register_new_user(
         address=address.strip() if address else "",
         product_categories=product_categories.strip() if product_categories else "",
         language=language or "mr",
+        banner_url=banner_url.strip() if banner_url else "",
+        document_url=document_url.strip() if document_url else "",
         is_approved=True if role != "seller" else False, # Sellers need admin verification
         is_otp_verified=False
     )
