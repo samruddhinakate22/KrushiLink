@@ -4,13 +4,19 @@ from sqlalchemy.orm import sessionmaker, declarative_base
 from dotenv import load_dotenv
 
 # Load .env from current directory or backend directory
-env_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), ".env")
+backend_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+env_path = os.path.join(backend_root, ".env")
 if os.path.exists(env_path):
     load_dotenv(env_path)
 else:
     load_dotenv()
 
-DATABASE_URL = os.getenv("DATABASE_URL") or "sqlite:///./kisan_nursery.db"
+raw_db_url = os.getenv("DATABASE_URL")
+if not raw_db_url or raw_db_url == "sqlite:///./kisan_nursery.db":
+    db_file = os.path.join(backend_root, "kisan_nursery.db")
+    DATABASE_URL = f"sqlite:///{db_file.replace(os.sep, '/')}"
+else:
+    DATABASE_URL = raw_db_url
 
 from sqlalchemy import event
 

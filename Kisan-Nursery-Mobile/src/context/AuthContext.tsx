@@ -78,12 +78,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         ]);
         if (savedUserStr) {
           const parsedUser: UserProfile = JSON.parse(savedUserStr);
-          setUser(parsedUser);
-          if (savedToken) {
-            setToken(savedToken);
-            apiService.setAuthToken(savedToken);
+          // Strictly prevent login without OTP verification
+          if (parsedUser.is_otp_verified) {
+            setUser(parsedUser);
+            if (savedToken) {
+              setToken(savedToken);
+              apiService.setAuthToken(savedToken);
+            }
+            syncUserData(parsedUser, false);
+          } else {
+            AsyncStorage.removeItem('@krushilink_user').catch(() => {});
+            AsyncStorage.removeItem('@krushilink_token').catch(() => {});
+            setUser(null);
           }
-          syncUserData(parsedUser, false);
         }
       } catch (err) {
         console.warn('Failed restoring stored session', err);
@@ -112,10 +119,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     if (saveToStorage) {
       AsyncStorage.setItem('@krushilink_user', JSON.stringify(u)).catch(() => {});
     }
-    if (u.language && ['mr', 'hi', 'en', 'te'].includes(u.language)) {
-      const validLang = (u.language === 'te' ? 'mr' : u.language) as LanguageKey;
-      setLanguageState(validLang);
-      setAppLanguage(validLang);
+    // Determine language: prioritize current session selection if user changed it, otherwise user account language
+    const currentLang = language || (u.language as LanguageKey) || 'mr';
+    const targetLang: LanguageKey = (['mr', 'hi', 'en'].includes(currentLang) ? currentLang : 'mr') as LanguageKey;
+    setLanguageState(targetLang);
+    setAppLanguage(targetLang);
+    if (u.id && u.language !== targetLang) {
+      apiService.updateProfile(u.id, { language: targetLang }).catch(() => {});
     }
     // Fetch user's orders, locations and notifications in real time
     try {
@@ -155,7 +165,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setIsLoading(true);
     try {
       const res = await apiService.register(data);
-      if (res.user) {
+      if (res.user && res.user.is_otp_verified) {
         setUser(res.user as UserProfile);
         AsyncStorage.setItem('@krushilink_user', JSON.stringify(res.user)).catch(() => {});
       }

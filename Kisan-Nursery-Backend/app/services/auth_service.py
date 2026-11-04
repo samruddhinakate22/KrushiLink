@@ -237,7 +237,7 @@ def register_new_user(
         language=language or "mr",
         banner_url=banner_url.strip() if banner_url else "",
         document_url=document_url.strip() if document_url else "",
-        is_approved=True if role != "seller" else False, # Sellers need admin verification
+        is_approved=True if role not in ["seller", "nursery", "nursery_owner"] else False, # Sellers & Nursery owners need admin verification
         is_otp_verified=False
     )
     db.add(new_user)
@@ -245,10 +245,15 @@ def register_new_user(
     db.refresh(new_user)
 
     # If seller, create or sync a nursery/store entry
-    if role == "seller" and business_name:
+    if role in ["seller", "nursery", "nursery_owner"] and business_name:
         try:
+            nur_id = f"nur_{new_user.id}_{int(datetime.utcnow().timestamp())}"
             new_nursery = Nursery(
+                id=nur_id,
+                nursery_id=nur_id,
                 name=business_name.strip(),
+                nursery_name=business_name.strip(),
+                mobile=phone_clean or "9800000000",
                 name_mr=business_name.strip(),
                 owner_name=name.strip(),
                 license_no=license_no.strip() if license_no else f"LIC-{new_user.id}-KRUSHI",
@@ -260,7 +265,8 @@ def register_new_user(
                 pincode=pincode or "422303",
                 is_verified=False,
                 audit_badge="Pending Verification",
-                speciality=product_categories or "Seeds, Fertilizers & Crop Protection"
+                speciality=product_categories or "Seeds, Fertilizers & Crop Protection",
+                image_url=banner_url.strip() if banner_url else ""
             )
             db.add(new_nursery)
             db.commit()

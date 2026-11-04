@@ -157,14 +157,21 @@ export const LoginScreenView: React.FC<LoginScreenViewProps> = ({
           }
           setOtpModalVisible(true);
         } else if (res.user) {
-          // Direct navigation for Admin Console as specified in requirement
+          // Direct navigation for all verified roles
+          setAuthenticatedUser(res.user);
           if (res.user.role === 'admin') {
             onSuccessLogin('admin');
             return;
+          } else if (res.user.role === 'nursery' || res.user.role === 'nursery_owner') {
+            onSuccessLogin('nursery_dashboard');
+            return;
+          } else if (res.user.role === 'seller') {
+            onSuccessLogin('seller');
+            return;
+          } else {
+            onSuccessLogin('farmer');
+            return;
           }
-          // Fallback if no OTP required
-          setAuthenticatedUser(res.user);
-          setRoleModalVisible(true);
         }
       } else {
         setErrorMessage(res.message || 'Login failed. Please check credentials.');
@@ -188,7 +195,9 @@ export const LoginScreenView: React.FC<LoginScreenViewProps> = ({
   const handleProceedAfterRoleMatch = () => {
     setRoleModalVisible(false);
     const activeUser = authenticatedUser || user;
-    if (activeUser?.role) {
+    if (activeUser?.role === 'nursery' || activeUser?.role === 'nursery_owner') {
+      onSuccessLogin('nursery_dashboard');
+    } else if (activeUser?.role) {
       onSuccessLogin(activeUser.role);
     } else {
       onSuccessLogin();
@@ -542,7 +551,13 @@ export const LoginScreenView: React.FC<LoginScreenViewProps> = ({
               
               <View style={styles.roleResolvedPill}>
                 <Ionicons
-                  name={(authenticatedUser?.role || user?.role) === 'seller' ? 'storefront' : 'leaf'}
+                  name={
+                    (authenticatedUser?.role || user?.role) === 'seller'
+                      ? 'storefront'
+                      : (authenticatedUser?.role || user?.role) === 'nursery' || (authenticatedUser?.role || user?.role) === 'nursery_owner'
+                      ? 'leaf'
+                      : 'leaf'
+                  }
                   size={16}
                   color="#ffffff"
                   style={{ marginRight: 6 }}
@@ -550,6 +565,8 @@ export const LoginScreenView: React.FC<LoginScreenViewProps> = ({
                 <Text style={styles.roleResolvedPillText}>
                   {(authenticatedUser?.role || user?.role) === 'seller'
                     ? 'Identified Role: SELLER / विक्रेता'
+                    : (authenticatedUser?.role || user?.role) === 'nursery' || (authenticatedUser?.role || user?.role) === 'nursery_owner'
+                    ? 'Identified Role: NURSERY OWNER / रोपवाटिका चालक'
                     : 'Identified Role: FARMER / शेतकरी'}
                 </Text>
               </View>
@@ -601,7 +618,16 @@ export const LoginScreenView: React.FC<LoginScreenViewProps> = ({
         farmerName={fullName || authenticatedUser?.name || user?.name || ''}
         onSuccess={() => {
           setOtpModalVisible(false);
-          setRoleModalVisible(true);
+          const targetRole = authenticatedUser?.role || user?.role || 'farmer';
+          if (targetRole === 'admin') {
+            onSuccessLogin('admin');
+          } else if (targetRole === 'seller') {
+            onSuccessLogin('seller');
+          } else if (targetRole === 'nursery' || targetRole === 'nursery_owner') {
+            onSuccessLogin('nursery_dashboard');
+          } else {
+            onSuccessLogin('farmer');
+          }
         }}
         onClose={() => {
           setOtpModalVisible(false);

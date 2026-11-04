@@ -19,6 +19,8 @@ class RegisterRequest(BaseModel):
     product_categories: Optional[str] = ""
     banner_url: Optional[str] = None
     document_url: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
     language: Optional[str] = "mr"
 
 class ForgotPasswordRequest(BaseModel):
@@ -71,6 +73,8 @@ class UpdateProfileRequest(BaseModel):
     product_categories: Optional[str] = None
     banner_url: Optional[str] = None
     document_url: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
 
 class UploadAvatarBase64Request(BaseModel):
     user_id: int

@@ -304,10 +304,10 @@ export const FarmerProfileView: React.FC<FarmerProfileViewProps> = ({ onNavigate
             <Text style={styles.statLabelMr}>ऑर्डर्स</Text>
           </TouchableOpacity>
 
-          {/* Card 2: Wishlist */}
+          {/* Card 2: Wishlist / Saved Nurseries */}
           <TouchableOpacity
             style={styles.statCard}
-            onPress={() => onNavigate('catalog')}
+            onPress={() => onNavigate('farmer_saved_nurseries')}
             activeOpacity={0.8}
           >
             <View style={styles.statBadgeOrange}>
@@ -387,6 +387,38 @@ export const FarmerProfileView: React.FC<FarmerProfileViewProps> = ({ onNavigate
             <View style={{ flex: 1, paddingRight: 6 }}>
               <Text style={styles.settingTitle}>Payment Methods & History / देयके आणि व्यवहार</Text>
               <Text style={styles.settingSub}>UPI, Kisan Credit Card (KCC), Pay on Delivery</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
+          </TouchableOpacity>
+
+          {/* Saved Nurseries */}
+          <TouchableOpacity
+            style={styles.settingsRow}
+            onPress={() => onNavigate('farmer_saved_nurseries')}
+            activeOpacity={0.7}
+          >
+            <View style={styles.settingIconBox}>
+              <Ionicons name="bookmark-outline" size={18} color="#15803d" />
+            </View>
+            <View style={{ flex: 1, paddingRight: 6 }}>
+              <Text style={styles.settingTitle}>जतन केलेल्या रोपवाटिका (Saved Nurseries)</Text>
+              <Text style={styles.settingSub}>४ आवडत्या रोपवाटिका • थेट क्लाऊड समक्रमित</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
+          </TouchableOpacity>
+
+          {/* My Nursery Bookings */}
+          <TouchableOpacity
+            style={styles.settingsRow}
+            onPress={() => onNavigate('farmer_nursery_bookings')}
+            activeOpacity={0.7}
+          >
+            <View style={styles.settingIconBox}>
+              <Ionicons name="receipt-outline" size={18} color="#15803d" />
+            </View>
+            <View style={{ flex: 1, paddingRight: 6 }}>
+              <Text style={styles.settingTitle}>माझी रोपे बुकिंग (My Nursery Bookings)</Text>
+              <Text style={styles.settingSub}>३ सक्रिय बुकिंग्ज • प्रगती व डिजिटल गेट पास</Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
           </TouchableOpacity>

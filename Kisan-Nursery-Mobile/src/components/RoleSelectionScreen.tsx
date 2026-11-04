@@ -15,6 +15,7 @@ interface RoleSelectionScreenProps {
   onBack: () => void;
   onSelectFarmer: () => void;
   onSelectSeller: () => void;
+  onSelectNursery?: () => void;
   onGoToLogin: () => void;
 }
 
@@ -22,6 +23,7 @@ export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({
   onBack,
   onSelectFarmer,
   onSelectSeller,
+  onSelectNursery,
   onGoToLogin,
 }) => {
   const { language, setLanguage } = useAuth();
@@ -241,6 +243,86 @@ export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({
           </TouchableOpacity>
         </View>
 
+        {/* ================= CARD 3: NURSERY OWNER ================= */}
+        <View style={styles.roleCardNursery}>
+          {/* Card Top Badges */}
+          <View style={styles.cardBadgeRow}>
+            <View style={styles.tagPillGreenLight}>
+              <Text style={styles.tagPillGreenLightText}>For Plant Nurseries & Polyhouses / रोपवाटिका</Text>
+            </View>
+            <View style={styles.nurseryTypeBadge}>
+              <Ionicons name="leaf-outline" size={12} color="#047857" style={{ marginRight: 4 }} />
+              <Text style={styles.nurseryTypeText}>Seedlings & Saplings</Text>
+            </View>
+          </View>
+
+          {/* Nursery Illustration Banner */}
+          <View style={styles.bannerImageContainer}>
+            <Image
+              source={require('../../assets/images/nursery_banner.png')}
+              style={styles.bannerImage}
+              resizeMode="cover"
+            />
+            <View style={styles.bannerMiniBadgeGreen}>
+              <Ionicons name="leaf" size={13} color="#059669" />
+            </View>
+          </View>
+
+          {/* Role Title */}
+          <View style={styles.roleTitleRow}>
+            <Ionicons name="leaf-outline" size={22} color="#059669" style={{ marginRight: 8 }} />
+            <Text style={styles.roleTitle}>Nursery Owner / रोपवाटिका चालक</Text>
+          </View>
+
+          <Text style={styles.roleDescription}>
+            Register your plant nursery, list vegetable seedlings, grafted fruit saplings, manage pre-bookings, and schedule bulk farm dispatches.
+          </Text>
+
+          {/* Feature Checklist */}
+          <View style={styles.featuresList}>
+            <View style={styles.featureItem}>
+              <Ionicons name="shield-checkmark" size={16} color="#059669" style={{ marginRight: 8 }} />
+              <Text style={styles.featureText}>
+                List disease-free seedlings & pro-trays (टोमॅटो, मिरची, कांदा, फळझाडे)
+              </Text>
+            </View>
+
+            <View style={styles.featureItem}>
+              <Ionicons name="calendar-outline" size={16} color="#059669" style={{ marginRight: 8 }} />
+              <Text style={styles.featureText}>
+                Receive advance batch bookings & manage token payments
+              </Text>
+            </View>
+
+            <View style={styles.featureItem}>
+              <Ionicons name="people-outline" size={16} color="#059669" style={{ marginRight: 8 }} />
+              <Text style={styles.featureText}>
+                Connect directly with local farmers across your taluka & district
+              </Text>
+            </View>
+          </View>
+
+          {/* Verification Alert Box */}
+          <View style={styles.verificationAlertBox}>
+            <Ionicons name="warning-outline" size={18} color="#b45309" style={{ marginRight: 8, marginTop: 2 }} />
+            <Text style={styles.verificationAlertText}>
+              <Text style={{ fontWeight: '800' }}>Verification Required:</Text> Nursery license / accreditation required before taking bookings.
+            </Text>
+          </View>
+
+          {/* Nursery Owner Button */}
+          <TouchableOpacity
+            style={styles.roleCtaBtn}
+            activeOpacity={0.85}
+            onPress={onSelectNursery}
+          >
+            <Text style={styles.roleCtaBtnText}>
+              Continue as Nursery Owner / रोपवाटिका चालक म्हणून पुढे जा
+            </Text>
+            <Ionicons name="arrow-forward" size={18} color="#ffffff" style={{ marginLeft: 6 }} />
+          </TouchableOpacity>
+        </View>
+
         {/* Admin Access Notice */}
         <View style={styles.adminNoticeCard}>
           <Ionicons name="lock-closed-outline" size={16} color="#475569" style={{ marginRight: 8, marginTop: 1 }} />
@@ -399,6 +481,63 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 10,
     elevation: 3,
+  },
+  roleCardNursery: {
+    backgroundColor: '#ffffff',
+    borderRadius: 20,
+    padding: 16,
+    marginBottom: 18,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  tagPillGreenLight: {
+    backgroundColor: '#ecfdf5',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#a7f3d0',
+  },
+  tagPillGreenLightText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#065f46',
+  },
+  nurseryTypeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f0fdf4',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+  },
+  nurseryTypeText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#047857',
+  },
+  bannerMiniBadgeGreen: {
+    position: 'absolute',
+    bottom: 8,
+    right: 8,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
   },
   roleCardSeller: {
     backgroundColor: '#ffffff',

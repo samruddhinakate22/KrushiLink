@@ -4,7 +4,8 @@ import Constants from 'expo-constants';
 /**
  * The current active computer LAN IP discovered on the network.
  */
-export const ACTIVE_MACHINE_LAN_IP = '10.10.117.189';
+export const ACTIVE_MACHINE_LAN_IP = '10.11.78.182';
+export const KNOWN_LAN_IPS = ['10.11.78.182', '192.168.1.5', '192.168.25.21', '192.168.137.1'];
 
 let customApiUrlOverride: string | null = null;
 
@@ -123,6 +124,8 @@ export const getCandidateApiUrls = (): string[] => {
 
   // 4. Current Machine LAN IP (Direct Wi-Fi / Hotspot testing)
   addCandidate(`http://${ACTIVE_MACHINE_LAN_IP}:8000`);
+  // 4. Current Machine LAN IPs (Direct Wi-Fi / Hotspot testing)
+  KNOWN_LAN_IPS.forEach((ip) => addCandidate(`http://${ip}:8000`));
 
   // 5. Common Android Emulator Loopback
   addCandidate('http://10.0.2.2:8000');

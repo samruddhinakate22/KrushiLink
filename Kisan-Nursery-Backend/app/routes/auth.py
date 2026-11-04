@@ -225,6 +225,14 @@ def update_profile(user_id: int, request: UpdateProfileRequest, db: Session = De
                 nursery.image_url = request.banner_url.strip()
     if request.document_url is not None:
         user.document_url = request.document_url.strip()
+    if getattr(request, 'latitude', None) is not None and user.phone:
+        nursery = db.query(Nursery).filter((Nursery.phone == user.phone) | (Nursery.email == user.email)).first()
+        if nursery:
+            nursery.latitude = request.latitude
+    if getattr(request, 'longitude', None) is not None and user.phone:
+        nursery = db.query(Nursery).filter((Nursery.phone == user.phone) | (Nursery.email == user.email)).first()
+        if nursery:
+            nursery.longitude = request.longitude
     
     db.commit()
     db.refresh(user)

@@ -449,7 +449,13 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
               <TouchableOpacity
                 key={cat.id}
                 style={styles.categoryCard}
-                onPress={() => onNavigate('catalog', { category: cat.name_en })}
+                onPress={() => {
+                  if (cat.id === 'seeds') {
+                    onNavigate('nearby_nurseries');
+                  } else {
+                    onNavigate('catalog', { category: cat.name_en });
+                  }
+                }}
                 activeOpacity={0.75}
               >
                 <View style={[styles.catIconCircle, { backgroundColor: cat.bg }]}>
@@ -657,6 +663,114 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
           </TouchableOpacity>
         </View>
 
+        {/* Nursery Pre-Booking Special Banner */}
+        <TouchableOpacity
+          style={styles.nurseryPromoCard}
+          onPress={() => onNavigate('nearby_nurseries')}
+          activeOpacity={0.88}
+        >
+          <View style={{ flex: 1, paddingRight: 10 }}>
+            <View style={styles.nurseryPromoPill}>
+              <Ionicons name="leaf" size={11} color="#15803d" style={{ marginRight: 4 }} />
+              <Text style={styles.nurseryPromoPillText}>🌾 खरीप हंगाम विशेष २०२५ • रोपवाटिका</Text>
+            </View>
+            <Text style={styles.nurseryPromoTitle}>प्रमाणित रोपवाटिका बुकिंग सुरू!</Text>
+            <Text style={styles.nurseryPromoSub}>
+              खात्रीशीर अंकुरण, निरोगी मुळांचे बॉल्स • थेट बांधावर पिकअप व डिलिव्हरी
+            </Text>
+            <View style={styles.nurseryPromoBtn}>
+              <Text style={styles.nurseryPromoBtnText}>रोपवाटिका शोधा व स्लॉट बुक करा ➔</Text>
+            </View>
+          </View>
+          <View style={styles.nurseryPromoIconBox}>
+            <Ionicons name="storefront" size={28} color="#15803d" />
+          </View>
+        </TouchableOpacity>
+
+        {/* AI Crop Disease Detection Banner */}
+        <TouchableOpacity
+          style={styles.aiDoctorCard}
+          onPress={() => onNavigate('crop_disease_detection')}
+          activeOpacity={0.88}
+        >
+          <View style={{ flex: 1, paddingRight: 10 }}>
+            <View style={styles.aiDoctorPill}>
+              <Ionicons name="flask" size={11} color="#ea580c" style={{ marginRight: 4 }} />
+              <Text style={styles.aiDoctorPillText}>🔬 AI Crop Vision Diagnostic • 94%+ अचूकता</Text>
+            </View>
+            <Text style={styles.aiDoctorTitle}>Crop Disease Detection / पीक रोग निदान</Text>
+            <Text style={styles.aiDoctorSub}>
+              पानाचा फोटो काढा, AI द्वारे त्वरित रोग ओळखा आणि CIB/RC प्रमाणित उपचार मिळवा.
+            </Text>
+            <View style={styles.aiDoctorBtn}>
+              <Text style={styles.aiDoctorBtnText}>फोटो अपलोड करा व रोग तपासा ➔</Text>
+            </View>
+          </View>
+          <View style={styles.aiDoctorIconBox}>
+            <Ionicons name="camera" size={28} color="#ea580c" />
+          </View>
+        </TouchableOpacity>
+
+        {/* Section: Live Certified Nurseries Carousel */}
+        {liveNurseries.length > 0 && (
+          <View style={{ marginTop: 16 }}>
+            <View style={styles.sectionHeaderRow}>
+              <View style={{ flex: 1, marginRight: 8 }}>
+                <Text style={styles.sectionTitle}>प्रमाणित रोपवाटिका / Live Nurseries</Text>
+                <Text style={styles.sectionSubtitle}>थेट डेटाबेस मधून शासकीय प्रमाणित रोपवाटिका</Text>
+              </View>
+              <TouchableOpacity onPress={() => onNavigate('nearby_nurseries')} activeOpacity={0.7}>
+                <Text style={styles.viewAllLink}>{t('viewAll')}</Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, paddingHorizontal: 16 }}>
+              {liveNurseries.map((nur) => (
+                <TouchableOpacity
+                  key={nur.id}
+                  style={{
+                    width: 220,
+                    backgroundColor: '#ffffff',
+                    borderRadius: 14,
+                    padding: 12,
+                    marginRight: 12,
+                    borderWidth: 1,
+                    borderColor: '#e2e8f0',
+                  }}
+                  onPress={() => onNavigate('nursery_details', { nurseryId: nur.id })}
+                  activeOpacity={0.8}
+                >
+                  <Image
+                    source={{ uri: resolveImageUrl(nur.image_url) || 'https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?auto=format&fit=crop&w=600&q=80' }}
+                    style={{ width: '100%', height: 110, borderRadius: 10, backgroundColor: '#f1f5f9' }}
+                    resizeMode="cover"
+                  />
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f172a', marginTop: 8 }} numberOfLines={1}>
+                    {nur.name_mr || nur.name}
+                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3 }}>
+                    <Ionicons name="star" size={12} color="#f59e0b" />
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#334155', marginLeft: 3 }}>
+                      {nur.rating || 4.8}
+                    </Text>
+                    <Text style={{ fontSize: 10, color: '#64748b', marginLeft: 4 }}>
+                      ({nur.review_count || 120})
+                    </Text>
+                    <View style={{ marginLeft: 'auto', backgroundColor: '#dcfce7', paddingHorizontal: 5, paddingVertical: 2, borderRadius: 4 }}>
+                      <Text style={{ fontSize: 9, fontWeight: '800', color: '#166534' }}>
+                        {nur.is_verified ? '✓ प्रमाणित' : 'सक्रिय'}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={{ fontSize: 10, color: '#64748b', marginTop: 4 }} numberOfLines={1}>
+                    {nur.district || 'नाशिक'} • {nur.speciality || 'रोपे व कलमे'}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+
         {/* Section: Nearby Agro Centers */}
         <View style={styles.sectionHeaderRow}>
           <View style={{ flex: 1, marginRight: 8 }}>
@@ -671,63 +785,60 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
           </TouchableOpacity>
         </View>
 
-        {/* Shop 1 */}
-        <TouchableOpacity
-          style={styles.shopCard}
-          onPress={() => onNavigate('shop_details', { shopId: 'patil-krushi-seva-kendra' })}
-          activeOpacity={0.8}
-        >
-          <View style={styles.shopIconSquare}>
-            <Ionicons name="storefront" size={24} color="#15803d" />
-          </View>
-          <View style={styles.shopInfoCol}>
-            <Text style={styles.shopName} numberOfLines={1}>
-              Patil Krushi Seva Kendra
-            </Text>
-            <View style={styles.shopBadgesRow}>
-              <View style={styles.verifiedDealerPill}>
-                <Ionicons name="shield-checkmark" size={10} color="#15803d" />
-                <Text style={styles.verifiedDealerText}>{t('verifiedDealer')}</Text>
+        {/* Dynamic Shops & Nurseries List from Database */}
+        {liveNurseries.length > 0 ? (
+          liveNurseries.slice(0, 3).map((shop) => (
+            <TouchableOpacity
+              key={shop.id}
+              style={styles.shopCard}
+              onPress={() => onNavigate('nursery_details', { nurseryId: shop.id })}
+              activeOpacity={0.8}
+            >
+              <View style={styles.shopIconSquare}>
+                <Ionicons name="storefront" size={24} color="#15803d" />
               </View>
-              <Text style={styles.shopRating}>★ 4.8</Text>
-            </View>
-            <Text style={styles.shopAddress} numberOfLines={1}>
-              APMC Market, Niphad • 1.4 km
-            </Text>
-          </View>
-          <View style={styles.viewShopBtn}>
-            <Text style={styles.viewShopBtnText}>{t('viewShop')}</Text>
-          </View>
-        </TouchableOpacity>
-
-        {/* Shop 2 */}
-        <TouchableOpacity
-          style={styles.shopCard}
-          onPress={() => onNavigate('shop_details', { shopId: 'kisan-suvidha-fertilizers' })}
-          activeOpacity={0.8}
-        >
-          <View style={styles.shopIconSquare}>
-            <Ionicons name="storefront" size={24} color="#15803d" />
-          </View>
-          <View style={styles.shopInfoCol}>
-            <Text style={styles.shopName} numberOfLines={1}>
-              Kisan Suvidha Fertilizers
-            </Text>
-            <View style={styles.shopBadgesRow}>
-              <View style={styles.verifiedDealerPill}>
-                <Ionicons name="shield-checkmark" size={10} color="#15803d" />
-                <Text style={styles.verifiedDealerText}>{t('verifiedDealer')}</Text>
+              <View style={styles.shopInfoCol}>
+                <Text style={styles.shopName} numberOfLines={1}>
+                  {shop.name_mr || shop.name}
+                </Text>
+                <View style={styles.shopBadgesRow}>
+                  <View style={styles.verifiedDealerPill}>
+                    <Ionicons name="shield-checkmark" size={10} color="#15803d" />
+                    <Text style={styles.verifiedDealerText}>{shop.is_verified ? t('verifiedDealer') : 'नोंदणीकृत रोपवाटिका'}</Text>
+                  </View>
+                  <Text style={styles.shopRating}>★ {shop.rating || 4.8}</Text>
+                </View>
+                <Text style={styles.shopAddress} numberOfLines={1}>
+                  {shop.address || `${shop.district || 'नाशिक'}, महाराष्ट्र`}
+                </Text>
               </View>
-              <Text style={styles.shopRating}>★ 4.6</Text>
+              <View style={styles.viewShopBtn}>
+                <Text style={styles.viewShopBtnText}>{t('viewShop')}</Text>
+              </View>
+            </TouchableOpacity>
+          ))
+        ) : (
+          <TouchableOpacity
+            style={styles.shopCard}
+            onPress={() => onNavigate('nearby_nurseries')}
+            activeOpacity={0.8}
+          >
+            <View style={styles.shopIconSquare}>
+              <Ionicons name="storefront" size={24} color="#15803d" />
             </View>
-            <Text style={styles.shopAddress} numberOfLines={1}>
-              Station Road, Niphad • 2.8 km
-            </Text>
-          </View>
-          <View style={styles.viewShopBtn}>
-            <Text style={styles.viewShopBtnText}>{t('viewShop')}</Text>
-          </View>
-        </TouchableOpacity>
+            <View style={styles.shopInfoCol}>
+              <Text style={styles.shopName} numberOfLines={1}>
+                {t('nearbyCenters')}
+              </Text>
+              <Text style={styles.shopAddress} numberOfLines={1}>
+                तुमच्या परिसरातील कृषी केंद्रे व रोपवाटिका पाहण्यासाठी टॅप करा
+              </Text>
+            </View>
+            <View style={styles.viewShopBtn}>
+              <Text style={styles.viewShopBtnText}>{t('viewShop')}</Text>
+            </View>
+          </TouchableOpacity>
+        )}
 
         {/* Section: Best-Selling Products (2-Col Responsive Grid) */}
         <View style={styles.sectionHeaderRow}>
@@ -1665,5 +1776,128 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#475569',
+  },
+  nurseryPromoCard: {
+    backgroundColor: '#f0fdf4',
+    borderWidth: 1.5,
+    borderColor: '#86efac',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  nurseryPromoPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#dcfce7',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+    alignSelf: 'flex-start',
+    marginBottom: 6,
+  },
+  nurseryPromoPillText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#15803d',
+  },
+  nurseryPromoTitle: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: '#0f172a',
+    marginBottom: 4,
+  },
+  nurseryPromoSub: {
+    fontSize: 11,
+    color: '#475569',
+    lineHeight: 16,
+    marginBottom: 8,
+  },
+  nurseryPromoBtn: {
+    backgroundColor: '#15803d',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    alignSelf: 'flex-start',
+  },
+  nurseryPromoBtnText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  nurseryPromoIconBox: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+  },
+  aiDoctorCard: {
+    flexDirection: 'row',
+    backgroundColor: '#fff7ed',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 16,
+    borderWidth: 1.5,
+    borderColor: '#ffedd5',
+    alignItems: 'center',
+    shadowColor: '#ea580c',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  aiDoctorPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ffedd5',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+    alignSelf: 'flex-start',
+    marginBottom: 6,
+  },
+  aiDoctorPillText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#ea580c',
+  },
+  aiDoctorTitle: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: '#7c2d12',
+    marginBottom: 4,
+  },
+  aiDoctorSub: {
+    fontSize: 11,
+    color: '#9a3412',
+    lineHeight: 16,
+    marginBottom: 8,
+  },
+  aiDoctorBtn: {
+    backgroundColor: '#ea580c',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    alignSelf: 'flex-start',
+  },
+  aiDoctorBtnText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  aiDoctorIconBox: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#fed7aa',
   },
 });

@@ -6,7 +6,10 @@ class Nursery(Base):
     __tablename__ = "nurseries"
 
     id = Column(String(100), primary_key=True, index=True)
+    nursery_id = Column(String(100), nullable=True)
     name = Column(String(150), nullable=False)
+    nursery_name = Column(String(150), nullable=True)
+    mobile = Column(String(20), nullable=True)
     name_mr = Column(String(150), nullable=True) # Marathi name
     name_hi = Column(String(150), nullable=True) # Hindi name
     owner_name = Column(String(100), nullable=False)

@@ -1,5 +1,5 @@
 import '@/services/i18nAutoPatch';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, StyleSheet, StatusBar, ActivityIndicator } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -18,6 +18,14 @@ import { FarmerCartView } from '@/components/FarmerCartView';
 import { FarmerCheckoutView } from '@/components/FarmerCheckoutView';
 import { FarmerOrdersView } from '@/components/FarmerOrdersView';
 import { FarmerProfileView } from '@/components/FarmerProfileView';
+import { FarmerNurseryCatalogView } from '@/components/FarmerNurseryCatalogView';
+import { FarmerPlantDetailsView } from '@/components/FarmerPlantDetailsView';
+import { FarmerNurseryCartView } from '@/components/FarmerNurseryCartView';
+import { FarmerNurseryCheckoutView } from '@/components/FarmerNurseryCheckoutView';
+import { FarmerNurseryBookingsView } from '@/components/FarmerNurseryBookingsView';
+import { FarmerBookingTimelineView } from '@/components/FarmerBookingTimelineView';
+import { FarmerSavedNurseriesView } from '@/components/FarmerSavedNurseriesView';
+import { FarmerCropDiseaseDetectionView } from '@/components/FarmerCropDiseaseDetectionView';
 
 // Existing Screens (Kept intact)
 import { SplashScreenView } from '@/components/SplashScreenView';
@@ -25,6 +33,22 @@ import { WelcomeScreen } from '@/components/WelcomeScreen';
 import { RoleSelectionScreen } from '@/components/RoleSelectionScreen';
 import { FarmerRegistrationScreen } from '@/components/FarmerRegistrationScreen';
 import { SellerRegistrationScreen } from '@/components/SellerRegistrationScreen';
+import { NurseryRegistrationScreen } from '@/components/NurseryRegistrationScreen';
+import { NurseryVerificationScreen } from '@/components/NurseryVerificationScreen';
+import { NurseryHomeDashboardView } from '@/components/NurseryHomeDashboardView';
+import { NurseryProfileView } from '@/components/NurseryProfileView';
+import { NurseryManagePlantsView } from '@/components/NurseryManagePlantsView';
+import { NurseryAddPlantView } from '@/components/NurseryAddPlantView';
+import { NurseryPlantDetailsView } from '@/components/NurseryPlantDetailsView';
+import { NurseryInventoryView } from '@/components/NurseryInventoryView';
+import { NurseryBookingsView } from '@/components/NurseryBookingsView';
+import { NurseryBookingDetailsView } from '@/components/NurseryBookingDetailsView';
+import { NurseryScheduleView } from '@/components/NurseryScheduleView';
+import { NurseryEarningsView } from '@/components/NurseryEarningsView';
+import { NurseryReviewsView } from '@/components/NurseryReviewsView';
+import { NurseryNotificationsView } from '@/components/NurseryNotificationsView';
+import { NurserySettingsView } from '@/components/NurserySettingsView';
+
 import { OnboardingFlow } from '@/components/OnboardingFlow';
 import { LoginScreenView } from '@/components/LoginScreenView';
 import { ResetPasswordScreenView } from '@/components/ResetPasswordScreenView';
@@ -57,17 +81,40 @@ export type ScreenName =
   | 'farmer_register'
   | 'seller_register'
   | 'seller_dashboard'
+  | 'nursery_register'
+  | 'nursery_verification'
+  | 'nursery_dashboard'
+  | 'nursery_profile'
+  | 'nursery_plants'
+  | 'nursery_add_plant'
+  | 'nursery_plant_details'
+  | 'nursery_inventory'
+  | 'nursery_bookings'
+  | 'nursery_booking_details'
+  | 'nursery_schedule'
+  | 'nursery_earnings'
+  | 'nursery_reviews'
+  | 'nursery_notifications'
+  | 'nursery_settings'
   | 'admin_dashboard'
   | 'onboarding'
   | 'login'
   | 'reset_password'
   | 'signup'
   | 'home'
+  | 'crop_disease_detection'
   | 'ai_recommendations'
   | 'choose_crop'
   | 'choose_variety'
   | 'nearby_nurseries'
   | 'nursery_details'
+  | 'farmer_nursery_catalog'
+  | 'farmer_plant_details'
+  | 'farmer_nursery_cart'
+  | 'farmer_nursery_checkout'
+  | 'farmer_nursery_bookings'
+  | 'farmer_booking_timeline'
+  | 'farmer_saved_nurseries'
   | 'compare_varieties'
   | 'review_booking'
   | 'payment'
@@ -94,6 +141,32 @@ function AppNavigation() {
     setCurrentScreen(screen as ScreenName);
   };
 
+  // Auto-route authenticated user with verified OTP directly to respective dashboard
+  useEffect(() => {
+    if (user && user.is_otp_verified) {
+      const authScreens: ScreenName[] = [
+        'login',
+        'welcome',
+        'signup',
+        'role_selection',
+        'farmer_register',
+        'seller_register',
+        'nursery_register'
+      ];
+      if (authScreens.includes(currentScreen)) {
+        if (user.role === 'admin') {
+          navigate('admin_dashboard');
+        } else if (user.role === 'seller') {
+          navigate('seller_dashboard');
+        } else if (user.role === 'nursery' || user.role === 'nursery_owner') {
+          navigate('nursery_dashboard');
+        } else {
+          navigate('home');
+        }
+      }
+    }
+  }, [user, currentScreen]);
+
   const renderScreen = () => {
     switch (currentScreen) {
       case 'splash':
@@ -105,6 +178,8 @@ function AppNavigation() {
                   navigate('admin_dashboard');
                 } else if (user.role === 'seller') {
                   navigate('seller_dashboard');
+                } else if (user.role === 'nursery' || user.role === 'nursery_owner') {
+                  navigate('nursery_dashboard');
                 } else {
                   navigate('home');
                 }
@@ -129,6 +204,7 @@ function AppNavigation() {
             onBack={() => navigate('welcome')}
             onSelectFarmer={() => navigate('farmer_register')}
             onSelectSeller={() => navigate('seller_register')}
+            onSelectNursery={() => navigate('nursery_register')}
             onGoToLogin={() => navigate('login')}
           />
         );
@@ -150,6 +226,69 @@ function AppNavigation() {
             onSuccessRegister={() => navigate('seller_dashboard')}
           />
         );
+
+      case 'nursery_register':
+        return (
+          <NurseryRegistrationScreen
+            onBack={() => navigate('role_selection')}
+            onGoToLogin={() => navigate('login')}
+            onSuccessRegister={(nurseryData) => navigate('nursery_verification', { nurseryData })}
+          />
+        );
+
+      case 'nursery_verification':
+        return (
+          <NurseryVerificationScreen
+            nurseryData={screenParams?.nurseryData}
+            onBack={() => navigate('role_selection')}
+            onGoToDashboard={() => navigate('nursery_dashboard')}
+            onLogout={() => navigate('login')}
+          />
+        );
+
+      case 'nursery_dashboard':
+        return <NurseryHomeDashboardView onNavigate={navigate} />;
+
+      case 'nursery_profile':
+        return <NurseryProfileView onNavigate={navigate} />;
+
+      case 'nursery_plants':
+        return <NurseryManagePlantsView onNavigate={navigate} />;
+
+      case 'nursery_add_plant':
+        return <NurseryAddPlantView onNavigate={navigate} />;
+
+      case 'nursery_plant_details':
+        return <NurseryPlantDetailsView plantItem={screenParams?.plantItem} onNavigate={navigate} />;
+
+      case 'nursery_inventory':
+        return <NurseryInventoryView onNavigate={navigate} />;
+
+      case 'nursery_bookings':
+        return <NurseryBookingsView onNavigate={navigate} />;
+
+      case 'nursery_booking_details':
+        return (
+          <NurseryBookingDetailsView
+            bookingId={screenParams?.bookingId}
+            onNavigate={navigate}
+          />
+        );
+
+      case 'nursery_schedule':
+        return <NurseryScheduleView onNavigate={navigate} />;
+
+      case 'nursery_earnings':
+        return <NurseryEarningsView onNavigate={navigate} />;
+
+      case 'nursery_reviews':
+        return <NurseryReviewsView onNavigate={navigate} />;
+
+      case 'nursery_notifications':
+        return <NurseryNotificationsView onNavigate={navigate} />;
+
+      case 'nursery_settings':
+        return <NurserySettingsView onNavigate={navigate} />;
 
       case 'seller_dashboard':
         return <SellerHomeDashboardView onNavigate={navigate} />;
@@ -177,6 +316,8 @@ function AppNavigation() {
                 navigate('admin_dashboard');
               } else if (role === 'seller') {
                 navigate('seller_dashboard');
+              } else if (role === 'nursery' || role === 'nursery_owner' || role === 'nursery_dashboard') {
+                navigate('nursery_dashboard');
               } else {
                 navigate('home');
               }
@@ -202,6 +343,14 @@ function AppNavigation() {
 
       case 'home':
         return <FarmerHomeDashboardView onNavigate={navigate} />;
+
+      case 'crop_disease_detection':
+        return (
+          <FarmerCropDiseaseDetectionView
+            onNavigate={navigate}
+            onBack={() => navigate('home')}
+          />
+        );
 
       case 'ai_recommendations':
         return (
@@ -260,18 +409,78 @@ function AppNavigation() {
           <NearbyNurseriesView
             onBack={() => navigate('home')}
             onSelectNursery={(nurseryId) => navigate('nursery_details', { nurseryId })}
+            onNavigate={navigate}
           />
         );
 
       case 'nursery_details':
         return (
           <NurseryDetailsView
-            nurseryId={screenParams.nurseryId || 1}
+            nurseryId={screenParams.nurseryId || 'sahyadri-hitech-nursery'}
             onBack={() => navigate('nearby_nurseries')}
-            onSelectCrop={(crop) => navigate('review_booking', { crop })}
+            onSelectCrop={(crop) => navigate('farmer_plant_details', { cropId: crop.id })}
             onLeaveReview={(nurseryId, nurseryName) =>
               navigate('rate_experience', { nurseryId, nurseryName })
             }
+            onNavigate={navigate}
+          />
+        );
+
+      case 'farmer_nursery_catalog':
+        return (
+          <FarmerNurseryCatalogView
+            onBack={() => navigate('nursery_details')}
+            onNavigate={navigate}
+          />
+        );
+
+      case 'farmer_plant_details':
+        return (
+          <FarmerPlantDetailsView
+            cropId={screenParams.cropId || 101}
+            onBack={() => navigate('farmer_nursery_catalog')}
+            onNavigate={navigate}
+          />
+        );
+
+      case 'farmer_nursery_cart':
+        return (
+          <FarmerNurseryCartView
+            onBack={() => navigate('farmer_nursery_catalog')}
+            onNavigate={navigate}
+          />
+        );
+
+      case 'farmer_nursery_checkout':
+        return (
+          <FarmerNurseryCheckoutView
+            onBack={() => navigate('farmer_nursery_cart')}
+            onNavigate={navigate}
+          />
+        );
+
+      case 'farmer_nursery_bookings':
+        return (
+          <FarmerNurseryBookingsView
+            onBack={() => navigate('home')}
+            onNavigate={navigate}
+          />
+        );
+
+      case 'farmer_booking_timeline':
+        return (
+          <FarmerBookingTimelineView
+            orderId={screenParams.orderId || 'KL-NUR-2024-8902'}
+            onBack={() => navigate('farmer_nursery_bookings')}
+            onNavigate={navigate}
+          />
+        );
+
+      case 'farmer_saved_nurseries':
+        return (
+          <FarmerSavedNurseriesView
+            onBack={() => navigate('home')}
+            onNavigate={navigate}
           />
         );
 
@@ -437,7 +646,7 @@ function AppNavigation() {
   const { isDark, colors } = useTheme();
 
   return (
-    <SafeAreaView key={`${language}-${isDark ? 'dark' : 'light'}`} style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
+    <SafeAreaView key={isDark ? 'dark' : 'light'} style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={colors.surface} />
       <ConnectivityStatusBar />
       {renderScreen()}

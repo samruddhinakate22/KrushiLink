@@ -149,6 +149,33 @@ export interface AICropRecommendationResult {
   climate_status: string;
 }
 
+export interface CropDiseaseDiagnosis {
+  crop: string;
+  scientific_name: string;
+  severity: string;
+  condition: string;
+  pathogen: string;
+  confidence: number;
+  prevention: string[];
+  advisory: {
+    rules_badge: string;
+    treatment: string;
+    schedule: string;
+    disclaimer: string;
+  };
+  clarity_score: number;
+}
+
+export interface CropDiseaseDetectResponse {
+  success: boolean;
+  crop: string;
+  confidence: number;
+  diagnosis: CropDiseaseDiagnosis;
+  file_name: string;
+  variety_analyzed: string;
+  district: string;
+}
+
 export type ConnectionStatus = 'connected' | 'connecting' | 'offline';
 
 export interface ConnectionInfo {
@@ -247,13 +274,13 @@ class ApiService {
       // Step 1: Instant check on primary configured host (fast path: ~15-25ms)
       const primaryCandidate = this.activeBaseUrl || getApiBaseUrl();
       if (primaryCandidate) {
-        const test = await this.testConnection(primaryCandidate, 600);
+        const test = await this.testConnection(primaryCandidate, 1500);
         if (test.ok) {
           this.activeBaseUrl = primaryCandidate;
           this.lastLatencyMs = test.latencyMs;
           this.connectionStatus = 'connected';
           this.notifyListeners();
-          AsyncStorage.setItem('@krushilink_active_host', primaryCandidate).catch(() => {});
+          AsyncStorage.setItem('@krushilink_active_host', primaryCandidate).catch(() => { });
           return primaryCandidate;
         }
       }
@@ -262,7 +289,7 @@ class ApiService {
       try {
         const savedHost = await AsyncStorage.getItem('@krushilink_active_host');
         if (savedHost && savedHost !== primaryCandidate) {
-          const test = await this.testConnection(savedHost, 600);
+          const test = await this.testConnection(savedHost, 1500);
           if (test.ok) {
             this.activeBaseUrl = savedHost;
             this.lastLatencyMs = test.latencyMs;
@@ -278,7 +305,7 @@ class ApiService {
       // Step 3: Only if primary and saved hosts failed, race remaining candidates concurrently
       const otherCandidates = candidates.filter((h) => h !== primaryCandidate);
       const racePromises = otherCandidates.map(async (host) => {
-        const test = await this.testConnection(host, 1200);
+        const test = await this.testConnection(host, 2500);
         if (test.ok) {
           return { host, latency: test.latencyMs };
         }
@@ -291,7 +318,7 @@ class ApiService {
         this.lastLatencyMs = winner.latency;
         this.connectionStatus = 'connected';
         this.notifyListeners();
-        AsyncStorage.setItem('@krushilink_active_host', winner.host).catch(() => {});
+        AsyncStorage.setItem('@krushilink_active_host', winner.host).catch(() => { });
         console.log(`[KrushiLink API] Auto-connected to fastest host: ${winner.host} (${winner.latency}ms)`);
         return winner.host;
       } catch {
@@ -414,7 +441,7 @@ class ApiService {
           this.activeBaseUrl = host;
           this.connectionStatus = 'connected';
           this.notifyListeners();
-          AsyncStorage.setItem('@krushilink_active_host', host).catch(() => {});
+          AsyncStorage.setItem('@krushilink_active_host', host).catch(() => { });
           console.log(`[KrushiLink API] Resumed on failover host: ${host}`);
           return res;
         } catch {
@@ -500,6 +527,13 @@ class ApiService {
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.detail || 'OTP verification failed');
+    return json;
+  }
+
+  async getUserProfile(userId: number): Promise<UserProfile> {
+    const res = await this.request(`/api/auth/user/${userId}`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.detail || 'Failed to fetch user');
     return json;
   }
 
@@ -643,7 +677,7 @@ class ApiService {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data: NurseryItem[] = await res.json();
       this.cache.set(cacheKey, { data, timestamp: now });
-      AsyncStorage.setItem(cacheKey, JSON.stringify({ data, timestamp: now })).catch(() => {});
+      AsyncStorage.setItem(cacheKey, JSON.stringify({ data, timestamp: now })).catch(() => { });
       return data;
     } catch {
       if (memoryCached?.data) return memoryCached.data;
@@ -654,7 +688,7 @@ class ApiService {
           this.cache.set(cacheKey, parsed);
           return parsed.data;
         }
-      } catch {}
+      } catch { }
       return [];
     }
   }
@@ -684,7 +718,7 @@ class ApiService {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data: CropItem[] = await res.json();
       this.cache.set(cacheKey, { data, timestamp: now });
-      AsyncStorage.setItem(cacheKey, JSON.stringify({ data, timestamp: now })).catch(() => {});
+      AsyncStorage.setItem(cacheKey, JSON.stringify({ data, timestamp: now })).catch(() => { });
       return data;
     } catch {
       if (memoryCached?.data) return memoryCached.data;
@@ -695,7 +729,7 @@ class ApiService {
           this.cache.set(cacheKey, parsed);
           return parsed.data;
         }
-      } catch {}
+      } catch { }
       return [];
     }
   }
@@ -740,6 +774,24 @@ class ApiService {
     return json;
   }
 
+  // AI Crop Disease Diagnostic Vision
+  async detectCropDisease(payload: {
+    crop: string;
+    variety?: string;
+    image_base64?: string;
+    file_name?: string;
+    district?: string;
+  }): Promise<CropDiseaseDetectResponse> {
+    const res = await this.request('/api/recommendations/disease-detect', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.detail || 'Crop disease detection failed');
+    return json;
+  }
+
   // Orders & Bookings
   async createOrder(data: {
     user_id: number;
@@ -780,7 +832,7 @@ class ApiService {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data: OrderItem[] = await res.json();
       this.cache.set(cacheKey, { data, timestamp: now });
-      AsyncStorage.setItem(cacheKey, JSON.stringify({ data, timestamp: now })).catch(() => {});
+      AsyncStorage.setItem(cacheKey, JSON.stringify({ data, timestamp: now })).catch(() => { });
       return data;
     } catch {
       if (memoryCached?.data) return memoryCached.data;
@@ -791,7 +843,7 @@ class ApiService {
           this.cache.set(cacheKey, parsed);
           return parsed.data;
         }
-      } catch {}
+      } catch { }
       return [];
     }
   }
@@ -1262,7 +1314,7 @@ export const apiService = new ApiService();
 
 // Trigger auto-discovery on module load to lock onto active backend
 setTimeout(() => {
-  apiService.autoDiscoverWorkingHost().catch(() => {});
+  apiService.autoDiscoverWorkingHost().catch(() => { });
 }, 100);
 
 export const resolveImageUrl = (url?: string | null): string => {

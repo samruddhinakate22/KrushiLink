@@ -38,45 +38,109 @@ function isBilingualSplit(p0: string, p1: string): boolean {
   return hasDevanagari && !isPriceOrUnit;
 }
 
-// Clean bilingual strings like "Categories / वर्गवारी" or "Total / देय"
+// Clean bilingual strings like "Categories / वर्गवारी" or "Tomato Seedlings (टोमॅटो रोपे)"
 export function cleanBilingualString(text: string, lang: AppLanguage): string {
-  if (!text) return text;
+  if (!text || typeof text !== 'string') return text;
+  const trimmed = text.trim();
 
-  // Pattern: "English / Marathi" or "English / Hindi"
-  if (text.includes(' / ')) {
-    const parts = text.split(' / ');
-    if (parts.length === 2 && isBilingualSplit(parts[0], parts[1])) {
-      const p0 = parts[0].trim();
-      const p1 = parts[1].trim();
+  // Guard: do not alter language picker pills
+  if (['मराठी', 'English', 'हिन्दी', 'हिंदी', 'EN', 'MR', 'HI'].includes(trimmed)) {
+    return text;
+  }
 
-      if (lang === 'en') {
-        if (/[a-zA-Z]/.test(p0)) return p0;
-        return translateText(p0, 'en');
-      }
+  // 1. Slash or Pipe separated pattern:
+  // e.g. "Choose Your Role / भूमिका निवडा", "Farmer /\nशेतकरी", "सेटिंग्ज व खाते / Settings"
+  if ((trimmed.includes('/') || trimmed.includes('|')) && !trimmed.includes('://')) {
+    const isPriceOrRate = /₹|\$|\bper\b|\/\s*(kg|g|gm|ton|quintal|bag|bottle|seedling|plant|tray|acre|guntha|liter|ltr|pack|unit)\b/i.test(trimmed);
+    if (!isPriceOrRate) {
+      const splitRegex = /\s*[\/|]\s*|\s*\n\s*[\/|]\s*|\s*[\/|]\s*\n\s*/;
+      const parts = trimmed.split(splitRegex).map(s => s.trim()).filter(Boolean);
+      if (parts.length === 2) {
+        const p0 = parts[0];
+        const p1 = parts[1];
+        const hasDev0 = /[\u0900-\u097F]/.test(p0);
+        const hasDev1 = /[\u0900-\u097F]/.test(p1);
+        const hasEng0 = /[a-zA-Z]/.test(p0);
+        const hasEng1 = /[a-zA-Z]/.test(p1);
 
-      if (lang === 'mr') {
-        if (/[\u0900-\u097F]/.test(p1)) return p1;
-        return translateText(p0, 'mr');
-      }
+        if ((hasDev0 || hasDev1) && (hasEng0 || hasEng1)) {
+          const engPart = (hasEng0 && !hasDev0) ? p0 : ((hasEng1 && !hasDev1) ? p1 : '');
+          const devPart = (hasDev0 && !hasEng0) ? p0 : ((hasDev1 && !hasEng1) ? p1 : (hasDev0 ? p0 : p1));
 
-      if (lang === 'hi') {
-        return translateText(p0, 'hi');
+          if (lang === 'en') {
+            if (engPart) return engPart;
+            if (devPart && (DEVANAGARI_MAP as any)[devPart]?.en) return (DEVANAGARI_MAP as any)[devPart].en;
+            return engPart || devPart;
+          }
+
+          if (lang === 'mr') {
+            if (devPart) return devPart;
+            if (engPart && (DICTIONARY as any)[engPart.toLowerCase()]?.mr) return (DICTIONARY as any)[engPart.toLowerCase()].mr;
+            return devPart || engPart;
+          }
+
+          if (lang === 'hi') {
+            const lowerEng = engPart.toLowerCase();
+            if (engPart && (DICTIONARY as any)[lowerEng]?.hi) return (DICTIONARY as any)[lowerEng].hi;
+            if (devPart && (DEVANAGARI_MAP as any)[devPart]?.hi) return (DEVANAGARI_MAP as any)[devPart].hi;
+            return devPart || engPart;
+          }
+        }
       }
     }
   }
 
-  // Pattern: "English (मराठी)"
-  const parenMatch = text.match(/^([A-Za-z0-9\s,&'-]+)\s*\(([\u0900-\u097F\s,&'-]+)\)$/);
+  // 2. Parentheses bilingual pattern:
+  // e.g. "उपलब्ध रोपे व वाण (Available Seedlings)", "Tomato Seedlings (टोमॅटो रोपे)", "All (सर्व - 42)"
+  const parenMatch = trimmed.match(/^(.+?)\s*\((.+?)\)$/);
   if (parenMatch) {
-    if (lang === 'en') return parenMatch[1].trim();
-    if (lang === 'mr') return parenMatch[2].trim();
-    if (lang === 'hi') return translateText(parenMatch[1].trim(), 'hi');
+    const outer = parenMatch[1].trim();
+    const inner = parenMatch[2].trim();
+
+    // Guard: do not discard price numbers, e.g. "₹1.80 / seedling (किमान 1,000)"
+    if (outer.includes('₹') || outer.includes('$') || /^\s*₹?\s*\d/.test(outer)) {
+      return text;
+    }
+
+    const hasDevOuter = /[\u0900-\u097F]/.test(outer);
+    const hasDevInner = /[\u0900-\u097F]/.test(inner);
+    const hasEngOuter = /[a-zA-Z]/.test(outer);
+    const hasEngInner = /[a-zA-Z]/.test(inner);
+
+    if ((hasDevOuter && hasEngInner) || (hasEngOuter && hasDevInner)) {
+      const engPart = (hasEngOuter && !hasDevOuter) ? outer : ((hasEngInner && !hasDevInner) ? inner : '');
+      const devPart = (hasDevOuter && !hasEngOuter) ? outer : ((hasDevInner && !hasEngInner) ? inner : (hasDevOuter ? outer : inner));
+
+      const numMatch = inner.match(/-\s*(\d+)/) || outer.match(/-\s*(\d+)/);
+      const suffix = numMatch ? ` (${numMatch[1]})` : '';
+
+      if (lang === 'en') {
+        const cleanEng = engPart.replace(/\s*-\s*\d+/, '').trim();
+        if (cleanEng) return cleanEng + suffix;
+        if (devPart && (DEVANAGARI_MAP as any)[devPart]?.en) return (DEVANAGARI_MAP as any)[devPart].en + suffix;
+        return (engPart || devPart) + suffix;
+      }
+
+      if (lang === 'mr') {
+        const cleanDev = devPart.replace(/\s*-\s*\d+/, '').trim();
+        if (cleanDev) return cleanDev + suffix;
+        if (engPart && (DICTIONARY as any)[engPart.toLowerCase()]?.mr) return (DICTIONARY as any)[engPart.toLowerCase()].mr + suffix;
+        return (devPart || engPart) + suffix;
+      }
+
+      if (lang === 'hi') {
+        const cleanEng = engPart.replace(/\s*-\s*\d+/, '').trim().toLowerCase();
+        const cleanDev = devPart.replace(/\s*-\s*\d+/, '').trim();
+        if (cleanEng && (DICTIONARY as any)[cleanEng]?.hi) return (DICTIONARY as any)[cleanEng].hi + suffix;
+        if (cleanDev && (DEVANAGARI_MAP as any)[cleanDev]?.hi) return (DEVANAGARI_MAP as any)[cleanDev].hi + suffix;
+        return (devPart || engPart) + suffix;
+      }
+    }
   }
 
   return text;
 }
 
-// Comprehensive English Master Dictionary (752 keys)
 export const DICTIONARY: Record<string, { mr: string; hi: string; en?: string }> = {
   "home": {
     "mr": "मुख्यपृष्ठ",
@@ -5210,6 +5274,222 @@ export const WORD_MAP: Record<string, { mr: string; hi: string }> = {
 
 // Pre-sorted token keys by length descending
 const SORTED_WORD_KEYS = Object.keys(WORD_MAP).sort((a, b) => b.length - a.length);
+
+
+// Additional Domain Vocabulary Merged Cleanly
+const EXTRA_DICTIONARY: Record<string, { mr: string; hi: string; en?: string }> = {
+
+  "crop disease detection": { "mr": "पीक रोग निदान", "hi": "फसल रोग पहचान" },
+  "upload crop photograph": { "mr": "पिकाचा फोटो अपलोड करा", "hi": "फसल की तस्वीर अपलोड करें" },
+  "select crop category": { "mr": "पिकाचा वर्ग निवडा", "hi": "फसल श्रेणी चुनें" },
+  "tap to upload leaf photo": { "mr": "पानाचा फोटो अपलोड करण्यासाठी टॅप करा", "hi": "पत्ती की तस्वीर अपलोड करने के लिए टैप करें" },
+  "take photo": { "mr": "फोटो काढा", "hi": "फोटो लें" },
+  "from gallery": { "mr": "गॅलरीतून निवडा", "hi": "गैलरी से चुनें" },
+  "diagnose crop disease": { "mr": "पीक रोग निदान करा", "hi": "फसल रोग जांचें" },
+  "diagnosis results": { "mr": "निदान निकाल", "hi": "निदान परिणाम" },
+  "high confidence": { "mr": "उच्च अचूकता", "hi": "उच्च सटीकता" },
+  "identified crop": { "mr": "ओळखलेले पीक", "hi": "पहचानी गई फसल" },
+  "detected condition": { "mr": "आढळलेला रोग / स्थिती", "hi": "पाया गया रोग / स्थिति" },
+  "bacterial blight": { "mr": "तेल्या रोग (बॅक्टेरियल ब्लाइट)", "hi": "बैक्टीरियल ब्लाइट (तेलिया रोग)" },
+  "prevention & cultural practices": { "mr": "प्रतिबंधात्मक आणि मशागत उपाय", "hi": "रोकथाम और कृषि प्रबंधन उपाय" },
+  "approved agronomic advisory": { "mr": "प्रमाणित कृषी तज्ज्ञ सल्ला", "hi": "मान्यता प्राप्त कृषि सलाहकार निर्देश" },
+  "download advisory pdf & share with kendra": { "mr": "सल्लागार PDF डाउनलोड करा व केंद्राशी शेअर करा", "hi": "सलाहकार पीडीएफ डाउनलोड करें और केंद्र से साझा करें" },
+  "scan another leaf": { "mr": "दुसरे पान स्कॅन करा", "hi": "दूसरी पत्ती स्कैन करें" },
+  "guidelines for accurate ai leaf diagnosis": { "mr": "अचूक एआय पानांच्या निदानासाठी मार्गदर्शक सूचना", "hi": "सटीक एआई पत्ती निदान के लिए दिशानिर्देश" },
+  "close-up on affected lesions": { "mr": "बाधित भागाचा क्लोज-अप फोटो", "hi": "प्रभावित हिस्से का क्लोज-अप" },
+  "natural daylight (no glare)": { "mr": "नैसर्गिक सूर्यप्रकाश (चमक टाळा)", "hi": "प्राकृतिक दिन का प्रकाश (चकाचौंध से बचें)" },
+  "inspect both leaf surfaces": { "mr": "पानांच्या दोन्ही बाजू तपासा", "hi": "पत्ती के दोनों पृष्ठों की जांच करें" },
+  "single leaf focus": { "mr": "एकाच पानावर लक्ष केंद्रित करा", "hi": "एकल पत्ती पर ध्यान दें" },
+  "supported pathogen library": { "mr": "समर्थित रोगजंतू ग्रंथालय", "hi": "समर्थित रोगजनक लाइब्रेरी" },
+  "choose your role": { "mr": "भूमिका निवडा", "hi": "अपनी भूमिका चुनें" },
+  "select how you would like to use krushilink. each role has dedicated tools built for you.": { "mr": "कृषी लिंक कसे वापरायचे ते निवडा. प्रत्येक भूमिकेसाठी खास साधने तयार केली आहेत.", "hi": "चुनें कि आप कृषिलिंक का उपयोग कैसे करना चाहते हैं। प्रत्येक भूमिका के लिए समर्पित उपकरण हैं।" },
+  "account setup": { "mr": "खाते सेटअप", "hi": "खाता सेटअप" },
+  "for cultivators & growers": { "mr": "शेतकरी व बागायतदारांसाठी", "hi": "किसानों और उत्पादकों के लिए" },
+  "most popular": { "mr": "सर्वात लोकप्रिय", "hi": "सबसे लोकप्रिय" },
+  "farmer": { "mr": "शेतकरी", "hi": "किसान" },
+  "discover and purchase seeds, fertilizers, pesticides, tools, and other agricultural products directly at transparent rates.": { "mr": "बियाणे, खते, कीटकनाशके, औजारे आणि इतर कृषी उत्पादने थेट पारदर्शक दराने शोधा आणि खरेदी करा.", "hi": "पारदर्शी दरों पर सीधे बीज, उर्वरक, कीटनाशक, उपकरण और अन्य कृषि उत्पाद खोजें और खरीदें।" },
+  "genuine verified agricultural inputs with batch guarantee": { "mr": "बॅच हमीसह अस्सल प्रमाणित कृषी निविष्ठा", "hi": "बैच गारंटी के साथ वास्तविक प्रमाणित कृषि उत्पाद" },
+  "live mandi market prices and expert crop advisory": { "mr": "थेट बाजार भाव आणि तज्ज्ञ पीक सल्ला", "hi": "लाइव मंडी भाव और विशेषज्ञ फसल सलाह" },
+  "doorstep village delivery & digital receipts": { "mr": "गावात घरपोच डिलिव्हरी आणि डिजिटल पावत्या", "hi": "गांव में घर तक डिलीवरी और डिजिटल रसीदें" },
+  "continue as farmer": { "mr": "शेतकरी म्हणून पुढे जा", "hi": "किसान के रूप में आगे बढ़ें" },
+  "for shop owners & dealers": { "mr": "दुकानदार आणि डीलर्ससाठी", "hi": "दुकानदारों और डीलरों के लिए" },
+  "gst / krushi kendra": { "mr": "जीएसटी / कृषी केंद्र", "hi": "जीएसटी / कृषि केंद्र" },
+  "agri retailer & seller": { "mr": "कृषी केंद्र विक्रेता", "hi": "कृषि केंद्र विक्रेता" },
+  "register your shop, list agricultural products, manage inventory, and fulfill customer orders across your district.": { "mr": "आपले दुकान नोंदवा, कृषी उत्पादने सूचीबद्ध करा, साठा व्यवस्थापित करा आणि ग्राहकांच्या ऑर्डर्स पूर्ण करा.", "hi": "अपनी दुकान पंजीकृत करें, कृषि उत्पादों को सूचीबद्ध करें, इन्वेंट्री प्रबंधित करें और ऑर्डर पूरे करें।" },
+  "manage digital inventory (seeds, fertilizers, pesticides, machinery)": { "mr": "डिजिटल साठा व्यवस्थापन (बियाणे, खते, कीटकनाशके, यंत्रसामग्री)", "hi": "डिजिटल इन्वेंट्री प्रबंधन (बीज, उर्वरक, कीटनाशक, मशीनरी)" },
+  "receive local orders and provide direct billing": { "mr": "स्थानिक ऑर्डर्स मिळवा आणि थेट बिलिंग द्या", "hi": "स्थानीय ऑर्डर प्राप्त करें और सीधा बिलिंग प्रदान करें" },
+  "expand customer reach across surrounding villages": { "mr": "आसपासच्या गावांमध्ये ग्राहकांपर्यंत पोहोच वाढवा", "hi": "आसपास के गांवों में ग्राहकों तक पहुंच बढ़ाएं" },
+  "continue as seller": { "mr": "विक्रेता म्हणून पुढे जा", "hi": "विक्रेता के रूप में आगे बढ़ें" },
+  "for plant nurseries & polyhouses": { "mr": "रोपवाटिका आणि पॉलीहाऊससाठी", "hi": "पौधशाला और पॉलीहाउस के लिए" },
+  "seedlings & saplings": { "mr": "रोपे आणि कलमे", "hi": "पौधे और कलमें" },
+  "nursery owner": { "mr": "रोपवाटिका चालक", "hi": "नर्सरी मालिक" },
+  "register your plant nursery, list vegetable seedlings, grafted fruit saplings, manage pre-bookings, and schedule bulk farm dispatches.": { "mr": "आपली रोपवाटिका नोंदवा, भाजीपाला रोपे, फळझाडे कलमे सूचीबद्ध करा, पूर्व-बुकिंग व्यवस्थापित करा आणि शेतावर पाठवणीचे नियोजन करा.", "hi": "अपनी पौधशाला पंजीकृत करें, सब्जी पौधे, फलदार कलमें सूचीबद्ध करें, पूर्व-बुकिंग प्रबंधित करें।" },
+  "continue as nursery owner": { "mr": "रोपवाटिका चालक म्हणून पुढे जा", "hi": "नर्सरी मालिक के रूप में आगे बढ़ें" },
+  "manage plants": { "mr": "रोपे व्यवस्थापन", "hi": "पौध प्रबंधन" },
+  "booking details": { "mr": "बुकिंग तपशील", "hi": "बुकिंग विवरण" },
+  "ordered seedlings & trays": { "mr": "ऑर्डर केलेली रोपे आणि ट्रे", "hi": "ऑर्डर किए गए पौधे और ट्रे" },
+  "fulfillment & logistics schedule": { "mr": "डिलिव्हरी व वाहतूक वेळापत्रक", "hi": "वितरण और लॉजिस्टिक्स शेड्यूल" },
+  "payment breakdown": { "mr": "पेमेंट तपशील", "hi": "भुगतान विवरण" },
+  "total order value": { "mr": "एकूण ऑर्डर मूल्य", "hi": "कुल ऑर्डर मूल्य" },
+  "advance token received": { "mr": "अग्रिम टोकन रक्कम प्राप्त", "hi": "अग्रिम टोकन राशि प्राप्त" },
+  "balance due at pickup": { "mr": "पिकअपवेळी देय बाकी", "hi": "पिकअप के समय शेष देय" },
+  "order lifecycle timeline": { "mr": "ऑर्डर प्रगती टाइमलाइन", "hi": "ऑर्डर जीवनचक्र टाइमलाइन" },
+  "nursery stock verification": { "mr": "रोपवाटिका साठा पडताळणी", "hi": "नर्सरी स्टॉक सत्यापन" },
+  "hardening & crate preparation": { "mr": "हार्डनिंग आणि क्रेट तयारी", "hi": "हार्डनिंग और क्रेट तैयारी" },
+  "ready at gate & otp verification": { "mr": "गेटवर तयार आणि ओटीपी पडताळणी", "hi": "गेट पर तैयार और ओटीपी सत्यापन" },
+  "handover complete & settlement": { "mr": "हस्तांतरण पूर्ण आणि सेटलमेंट", "hi": "सुपुर्दगी पूर्ण और सेटलमेंट" },
+  "suggest batch date": { "mr": "बॅच तारीख सुचवा", "hi": "बैच तिथि सुझाएं" },
+  "print delivery challan": { "mr": "डिलिव्हरी चलन प्रिंट करा", "hi": "डिलीवरी चालान प्रिंट करें" },
+  "reject": { "mr": "अस्वीकार करा", "hi": "अस्वीकार करें" },
+  "accept & lock stock": { "mr": "स्वीकारा आणि साठा लॉक करा", "hi": "स्वीकारें और स्टॉक लॉक करें" },
+  "settings": { "mr": "सेटिंग्ज", "hi": "सेटिंग्स" },
+  "account & security": { "mr": "खाते आणि सुरक्षा", "hi": "खाता और सुरक्षा" },
+  "licenses & verification": { "mr": "परवाने आणि पडताळणी", "hi": "लाइसेंस और सत्यापन" },
+  "operational alerts": { "mr": "कार्यरत सूचना व इशारे", "hi": "ऑपरेशनल अलर्ट" },
+  "support & legal": { "mr": "मदत आणि कायदेशीर", "hi": "सहायता और कानूनी" },
+  "account actions": { "mr": "खाते कृती", "hi": "खाता कार्रवाई" },
+  "logout": { "mr": "लॉगआउट करा", "hi": "लॉग आउट" },
+  "favorite nurseries": { "mr": "जतन केलेल्या रोपवाटिका", "hi": "सहेजी गई नर्सरी" },
+  "available seedlings": { "mr": "उपलब्ध रोपे व वाण", "hi": "उपलब्ध पौधे व किस्में" },
+  "fulfillment option": { "mr": "रोपे मिळण्याची पद्धत", "hi": "पौध प्राप्ति विधि" },
+  "seedling summary": { "mr": "निवडलेली रोपे सारांश", "hi": "चुने हुए पौधों का विवरण" },
+  "advance calculation": { "mr": "अग्रिम रक्कम गणना", "hi": "अग्रिम राशि गणना" },
+  "my nursery bookings": { "mr": "माझी रोपे बुकिंग", "hi": "मेरी पौध बुकिंग" },
+  "progress timeline": { "mr": "ऑर्डर प्रगती ट्रॅकर", "hi": "प्रगति टाइमलाइन" },
+  "active varieties": { "mr": "सक्रिय जाती", "hi": "सक्रिय किस्में" },
+  "add plant": { "mr": "नवीन रोप जोडा", "hi": "पौधा जोड़ें" },
+  "total stock": { "mr": "एकूण साठा", "hi": "कुल स्टॉक" },
+  "paused": { "mr": "स्थगित", "hi": "रोका गया" },
+  "alert": { "mr": "इशारा", "hi": "अलर्ट" },
+  "restock batch": { "mr": "नवीन बॅच", "hi": "नया बैच" },
+  "update alert limit": { "mr": "अलर्ट मर्यादा बदला", "hi": "अलर्ट सीमा बदलें" },
+  "edit details": { "mr": "तपशील संपादित करा", "hi": "विवरण संपादित करें" },
+  "re-activate": { "mr": "पुन्हा सक्रिय करा", "hi": "पुनः सक्रिय करें" },
+  "call farmer": { "mr": "शेतकऱ्याला कॉल करा", "hi": "किसान को कॉल करें" },
+  "call nursery": { "mr": "कॉल करा", "hi": "कॉल करें" },
+  "whatsapp inquiry": { "mr": "व्हॉट्सअॅप चौकशी", "hi": "व्हाट्सएप पूछताछ" },
+  "visit polyhouse": { "mr": "पॉलीहाऊस भेट", "hi": "पॉलीहाउस जाएं" },
+  "book slot": { "mr": "आगाऊ बुक करा", "hi": "अग्रिम बुक करें" },
+  "fulfillment options": { "mr": "डिलिव्हरी व पिकअप सुविधा", "hi": "वितरण और पिकअप विकल्प" },
+  "farmer reviews": { "mr": "शेतकरी अभिप्राय व अनुभव", "hi": "किसान समीक्षा और अनुभव" },
+  "browse plants": { "mr": "सर्व रोपे पहा", "hi": "पौधे देखें" },
+  "pickup date": { "mr": "पिकअप तारीख निवडा", "hi": "पिकअप तिथि चुनें" },
+  "time slot selection": { "mr": "पिकअप वेळ स्लॉट", "hi": "समय स्लॉट चुनें" },
+  "terms & policy": { "mr": "रद्द धोरण व रोपांची हमी", "hi": "रद्द नीति और पौधे की गारंटी" },
+  "pay advance": { "mr": "बुकिंग निश्चित करा", "hi": "अग्रिम भुगतान करें" },
+  "live synced": { "mr": "गेट डिलिव्हरी समक्रमित", "hi": "लाइव सिंक" },
+  "reserved plants": { "mr": "बुक केलेली रोपे", "hi": "आरक्षित पौधे" },
+  "view details": { "mr": "तपशील पहा", "hi": "विवरण देखें" },
+  "directions / gate": { "mr": "दिशा / गेट", "hi": "दिशा / गेट" },
+  "ready today": { "mr": "पिकअपसाठी सज्ज", "hi": "आज तैयार" },
+  "show gate pass / qr": { "mr": "गेट पास / QR दाखवा", "hi": "गेट पास / क्यूआर दिखाएं" },
+  "browse nurseries": { "mr": "नवीन रोपे शोधा", "hi": "नर्सरी खोजें" },
+  "farmer advisory": { "mr": "शेतकर्‍यासाठी महत्वाची सूचना", "hi": "किसान के लिए महत्वपूर्ण सूचना" },
+  "plant details": { "mr": "नोंदणीकृत रोपवाटिका तपशील", "hi": "पौधे का विवरण" },
+  "need help?": { "mr": "मदत पाहिजे का?", "hi": "मदद चाहिए?" },
+  "edit profile details": { "mr": "तपशील बदला", "hi": "प्रोफ़ाइल संपादित करें" },
+  "change password": { "mr": "पासवर्ड बदला", "hi": "पासवर्ड बदलें" },
+  "active device": { "mr": "सक्रिय उपकरण", "hi": "सक्रिय उपकरण" },
+  "re-upload documents": { "mr": "कागदपत्र नव्याने पुन्हा अपलोड करा", "hi": "दस्तावेज़ फिर से अपलोड करें" },
+  "nursery help desk": { "mr": "रोपवाटिका सहायता केंद्र", "hi": "नर्सरी सहायता केंद्र" },
+  "privacy policy & payment security": { "mr": "गोपनीयता धोरण व पेमेंट सुरक्षा", "hi": "गोपनीयता नीति और भुगतान सुरक्षा" },
+  "request account deletion": { "mr": "खाते बंद करण्याची विनंती", "hi": "खाता हटाने का अनुरोध" },
+};
+Object.assign(DICTIONARY, EXTRA_DICTIONARY);
+
+const EXTRA_DEVANAGARI_MAP: Record<string, { en: string; hi: string; mr?: string }> = {
+
+  "पीक रोग निदान": { "en": "Crop Disease Detection", "hi": "फसल रोग पहचान" },
+  "पिकाचा फोटो अपलोड करा": { "en": "Upload Crop Photograph", "hi": "फसल की तस्वीर अपलोड करें" },
+  "निदान निकाल": { "en": "Diagnosis Results", "hi": "निदान परिणाम" },
+  "तेल्या रोग": { "en": "Bacterial Blight", "hi": "तेलिया रोग" },
+  "प्रतिबंधात्मक आणि मशागत उपाय": { "en": "Prevention & Cultural Practices", "hi": "रोकथाम और कृषि प्रबंधन उपाय" },
+  "प्रमाणित कृषी तज्ज्ञ सल्ला": { "en": "Approved Agronomic Advisory", "hi": "मान्यता प्राप्त कृषि सलाहकार निर्देश" },
+  "दुसरे पान स्कॅन करा": { "en": "Scan Another Leaf", "hi": "दूसरी पत्ती स्कैन करें" },
+  "समर्थित रोगजंतू ग्रंथालय": { "en": "Supported Pathogen Library", "hi": "समर्थित रोगजनक लाइब्रेरी" },
+  "भूमिका निवडा": { "en": "Choose Your Role", "hi": "अपनी भूमिका चुनें" },
+  "खाते निवडा": { "en": "Account Setup", "hi": "खाता सेटअप" },
+  "खाते सेटअप": { "en": "Account Setup", "hi": "खाता सेटअप" },
+  "शेतकरी": { "en": "Farmer", "hi": "किसान" },
+  "शेतकरी म्हणून पुढे जा": { "en": "Continue as Farmer", "hi": "किसान के रूप में आगे बढ़ें" },
+  "कृषी केंद्र विक्रेता": { "en": "Agri Retailer & Seller", "hi": "कृषि केंद्र विक्रेता" },
+  "विक्रेता म्हणून नोंदणी करा": { "en": "Continue as Seller", "hi": "विक्रेता के रूप में पंजीकरण करें" },
+  "विक्रेता म्हणून पुढे जा": { "en": "Continue as Seller", "hi": "विक्रेता के रूप में आगे बढ़ें" },
+  "रोपवाटिका चालक": { "en": "Nursery Owner", "hi": "नर्सरी मालिक" },
+  "रोपवाटिका चालक म्हणून पुढे जा": { "en": "Continue as Nursery Owner", "hi": "नर्सरी मालिक के रूप में आगे बढ़ें" },
+  "रोपे व्यवस्थापन": { "en": "Manage Plants", "hi": "पौध प्रबंधन" },
+  "बुकिंग तपशील": { "en": "Booking Details", "hi": "बुकिंग विवरण" },
+  "सेटिंग्ज व खाते": { "en": "Settings & Account", "hi": "सेटिंग्स और खाता" },
+  "रोपवाटिका शोधा": { "en": "Discover Nurseries", "hi": "नर्सरी खोजें" },
+  "उपलब्ध रोपे व वाण": { "en": "Available Seedlings", "hi": "उपलब्ध पौधे व किस्में" },
+  "रोपे मिळण्याची पद्धत": { "en": "Fulfillment Option", "hi": "पौध प्राप्ति विधि" },
+  "निवडलेली रोपे": { "en": "Selected Seedlings", "hi": "चुने हुए पौधे" },
+  "किंमत तपशील व टोकन अनामत": { "en": "Advance Calculation", "hi": "कीमत विवरण व अग्रिम" },
+  "माझी रोपे बुकिंग": { "en": "My Nursery Bookings", "hi": "मेरी पौध बुकिंग" },
+  "ऑर्डर प्रगती ट्रॅकर": { "en": "Order Progress Tracker", "hi": "ऑर्डर प्रगति ट्रैकर" },
+  "जतन केलेल्या रोपवाटिका": { "en": "Saved Favorite Nurseries", "hi": "सहेजी गई पसंदीदा नर्सरी" },
+  "नवीन रोपे शोधा": { "en": "Discover Nurseries", "hi": "नई नर्सरी खोजें" },
+  "रोपे ब्राऊज करा": { "en": "Browse Plants", "hi": "पौधे ब्राउज़ करें" },
+  "रोपे पहा": { "en": "View Plants", "hi": "पौधे देखें" },
+  "तपशील पहा": { "en": "View Details", "hi": "विवरण देखें" },
+  "रोपवाटिका पहा": { "en": "View Nursery", "hi": "नर्सरी देखें" },
+  "साठा बदला": { "en": "Update Stock", "hi": "स्टॉक बदलें" },
+  "नवीन बॅच": { "en": "New Batch", "hi": "नया बैच" },
+  "सक्रिय करा": { "en": "Re-activate", "hi": "सक्रिय करें" },
+  "अस्वीकार करा": { "en": "Reject", "hi": "अस्वीकार करें" },
+  "नाकारा": { "en": "Reject", "hi": "अस्वीकार करें" },
+  "स्वीकारा": { "en": "Accept & Lock Stock", "hi": "स्वीकार करें" },
+  "स्वीकारा आणि साठा लॉक करा": { "en": "Accept & Lock Stock", "hi": "स्वीकारें और स्टॉक लॉक करें" },
+  "बॅच तारीख सुचवा": { "en": "Suggest Batch Date", "hi": "बैच तिथि सुझाएं" },
+  "डिलिव्हरी चलन प्रिंट करा": { "en": "Print Delivery Challan", "hi": "डिलीवरी चालान प्रिंट करें" },
+  "कॉल करा": { "en": "Call Nursery", "hi": "कॉल करें" },
+  "व्हॉट्सअॅप चौकशी": { "en": "WhatsApp Inquiry", "hi": "व्हाट्सएप पूछताछ" },
+  "पॉलीहाऊस भेट": { "en": "Visit Polyhouse", "hi": "पॉलीहाउस जाएं" },
+  "आगाऊ बुक करा": { "en": "Book Slot", "hi": "अग्रिम बुक करें" },
+  "बुकिंग निश्चित करा": { "en": "Confirm Booking", "hi": "बुकिंग कन्फर्म करें" },
+  "गेट पास / QR दाखवा": { "en": "Show Gate Pass / QR", "hi": "गेट पास / क्यूआर दिखाएं" },
+  "दिशा / गेट": { "en": "Directions / Gate", "hi": "दिशा / गेट" },
+  "ट्रॅक करा": { "en": "Track Order", "hi": "ट्रैक करें" },
+  "खाते आणि सुरक्षा": { "en": "Account & Security", "hi": "खाता और सुरक्षा" },
+  "खाते व संपर्क माहिती संपादन": { "en": "Edit Account & Contact Info", "hi": "खाता व संपर्क जानकारी संपादित करें" },
+  "पासवर्ड बदला": { "en": "Change Password", "hi": "पासवर्ड बदलें" },
+  "दुहेरी सुरक्षा (2FA)": { "en": "Two-Factor Auth (2FA)", "hi": "दोहरी सुरक्षा (2FA)" },
+  "सक्रिय उपकरण": { "en": "Active Device", "hi": "सक्रिय उपकरण" },
+  "कागदपत्रे व परवाना": { "en": "Licenses & Verification", "hi": "दस्तावेज़ और लाइसेंस" },
+  "रोपवाटिका परवाना व सातबारा उतारा": { "en": "Nursery License & 7/12 Extract", "hi": "नर्सरी लाइसेंस और 7/12 उतारा" },
+  "बँक खाते व सुरक्षित रक्कम": { "en": "Bank Account & Escrow Payouts", "hi": "बैंक खाता और सुरक्षित भुगतान" },
+  "उद्योग आधार / GSTIN नोंदणी": { "en": "Udyog Aadhaar / GSTIN Registration", "hi": "उद्योग आधार / जीएसटी पंजीकरण" },
+  "कागदपत्र नव्याने पुन्हा अपलोड करा": { "en": "Re-upload Documents", "hi": "दस्तावेज़ फिर से अपलोड करें" },
+  "सूचना प्राधान्ये": { "en": "Operational Alerts", "hi": "अलर्ट और सूचनाएं" },
+  "शेतकरी नवीन बुकिंग सूचना": { "en": "New Booking Push Alerts", "hi": "नई बुकिंग पुश अलर्ट" },
+  "SMS व WhatsApp पिकअप स्मरणपत्रे": { "en": "SMS & WhatsApp Pickup Reminders", "hi": "एसएमएस व व्हाट्सएप पिकअप रिमाइंडर" },
+  "कमी रोपे साठा इशारा": { "en": "Stock Shortfall Alert", "hi": "कम स्टॉक अलर्ट" },
+  "गेट डिलिव्हरी रिंगटोन": { "en": "Gate Pass Sound", "hi": "गेट पास रिंगटोन" },
+  "मदत आणि नियम": { "en": "Support & Legal", "hi": "सहायता और नियम" },
+  "रोपवाटिका सहायता केंद्र": { "en": "Nursery Help Desk", "hi": "नर्सरी सहायता केंद्र" },
+  "WhatsApp कृषी तज्ज्ञ सल्ला": { "en": "WhatsApp Agri Expert Advisory", "hi": "व्हाट्सएप कृषि विशेषज्ञ सलाह" },
+  "नियम व रोपवाटिका विक्रेता करार": { "en": "Terms & Nursery Seller Agreement", "hi": "नियम और नर्सरी विक्रेता समझौता" },
+  "गोपनीयता धोरण व पेमेंट सुरक्षा": { "en": "Privacy Policy & Payment Security", "hi": "गोपनीयता नीति और भुगतान सुरक्षा" },
+  "खाते कृती व नियंत्रण": { "en": "Account Actions", "hi": "खाता कार्रवाई व नियंत्रण" },
+  "लॉगआउट करा": { "en": "Logout", "hi": "लॉग आउट करें" },
+  "खाते बंद करण्याची विनंती": { "en": "Request Account Deletion", "hi": "खाता बंद करने का अनुरोध" },
+  "हार्डनिंग व सज्‍जता सुरू": { "en": "Preparing & Hardening In Progress", "hi": "हार्डनिंग व तैयारी शुरू" },
+  "बुकिंग प्राप्त": { "en": "Booking Received", "hi": "बुकिंग प्राप्त" },
+  "बुकिंग निश्चित व टोकन प्राप्त": { "en": "Confirmed & Token Received", "hi": "बुकिंग कन्फर्म व टोकन प्राप्त" },
+  "रोपे सज्‍जता व हार्डनिंग": { "en": "Preparing & Hardening", "hi": "पौधे तैयार व हार्डनिंग" },
+  "पिकअपसाठी सज्‍ज": { "en": "Ready for Pickup", "hi": "पिकअप के लिए तैयार" },
+  "डिलिव्हरी पूर्ण": { "en": "Delivery Completed", "hi": "डिलीवरी पूर्ण" },
+  "पिकअप तपशील": { "en": "Pickup Details", "hi": "पिकअप विवरण" },
+  "शेतकर्‍यासाठी महत्वाची सूचना": { "en": "Important Notice for Farmer", "hi": "किसान के लिए महत्वपूर्ण सूचना" },
+  "नोंदणीकृत रोपवाटिका तपशील": { "en": "Registered Nursery Details", "hi": "पंजीकृत नर्सरी विवरण" },
+  "टोमॅटो रोपे": { "en": "Tomato Seedlings", "hi": "टमाटर के पौधे" },
+  "मिरची रोपे": { "en": "Chili Seedlings", "hi": "मिर्च के पौधे" },
+  "केसर आंबा कलमे": { "en": "Kesar Mango Grafts", "hi": "केसर आम कलम" },
+  "गावरान कांदा रोपे": { "en": "Red Onion Seedlings", "hi": "गावरान प्याज के पौधे" },
+  "जी-९ केळी": { "en": "Grand Naine Banana", "hi": "जी-9 केला" },
+};
+Object.assign(DEVANAGARI_MAP, EXTRA_DEVANAGARI_MAP);
+
 
 export function translateText(input: any, targetLang: AppLanguage = currentAppLanguage): any {
   if (typeof input !== 'string') return input;

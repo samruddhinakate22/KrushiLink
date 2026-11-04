@@ -168,6 +168,25 @@ export const FarmerOrdersView: React.FC<FarmerOrdersViewProps> = ({ onNavigate, 
         </TouchableOpacity>
       </View>
 
+      {/* Category Toggle: Agro Supplies vs Nursery Plant Bookings */}
+      <View style={styles.orderCategorySwitchRow}>
+        <View style={[styles.orderCategoryPill, styles.orderCategoryPillActive]}>
+          <Ionicons name="cube" size={14} color="#15803d" style={{ marginRight: 5 }} />
+          <Text style={styles.orderCategoryPillTextActive}>कृषी दुकाने ऑर्डर्स</Text>
+        </View>
+        <TouchableOpacity
+          style={styles.orderCategoryPill}
+          onPress={() => onNavigate('farmer_nursery_bookings')}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="leaf" size={14} color="#15803d" style={{ marginRight: 5 }} />
+          <Text style={styles.orderCategoryPillText}>माझी रोपे बुकिंग ➔</Text>
+          <View style={styles.badgeMiniGreen}>
+            <Text style={styles.badgeMiniGreenText}>3</Text>
+          </View>
+        </TouchableOpacity>
+      </View>
+
       {/* Search Input Bar */}
       <View style={styles.searchBarWrapper}>
         <Ionicons name="search" size={18} color="#64748b" style={{ marginRight: 8 }} />
@@ -953,5 +972,49 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '800',
     color: '#15803d',
+  },
+  orderCategorySwitchRow: {
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    gap: 8,
+    marginBottom: 8,
+  },
+  orderCategoryPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  orderCategoryPillActive: {
+    backgroundColor: '#f0fdf4',
+    borderColor: '#86efac',
+  },
+  orderCategoryPillTextActive: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#15803d',
+  },
+  orderCategoryPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  badgeMiniGreen: {
+    backgroundColor: '#15803d',
+    borderRadius: 8,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    marginLeft: 5,
+  },
+  badgeMiniGreenText: {
+    color: '#ffffff',
+    fontSize: 10,
+    fontWeight: '800',
   },
 });
