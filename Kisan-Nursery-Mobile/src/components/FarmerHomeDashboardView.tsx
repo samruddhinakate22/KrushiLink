@@ -19,6 +19,7 @@ import { useCart } from '@/context/CartContext';
 import { useTheme } from '@/context/ThemeContext';
 import { apiService, CropItem, NurseryItem, resolveImageUrl } from '@/services/apiService';
 import { FarmerBottomNav } from '@/components/FarmerBottomNav';
+import { MultiRoleSwitchModal } from '@/components/MultiRoleSwitchModal';
 import { LanguageKey } from '@/constants/translations';
 
 const { width } = Dimensions.get('window');
@@ -131,6 +132,7 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
 
   const [currentLang, setCurrentLang] = useState<LanguageKey>(language || 'en');
   const [langModalVisible, setLangModalVisible] = useState(false);
+  const [roleModalVisible, setRoleModalVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [liveCrops, setLiveCrops] = useState<CropItem[]>([]);
@@ -226,33 +228,6 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
       color: '#e11d48',
       bg: '#ffe4e6',
     },
-    {
-      id: 'tools',
-      name_en: 'Agri Tools',
-      name_mr: 'शेती अवजारे',
-      name_hi: 'कृषि उपकरण',
-      icon: 'construct',
-      color: '#475569',
-      bg: '#f1f5f9',
-    },
-    {
-      id: 'irrigation',
-      name_en: 'Irrigation',
-      name_mr: 'सिंचन साधने',
-      name_hi: 'सिंचाई साधन',
-      icon: 'water',
-      color: '#0284c7',
-      bg: '#e0f2fe',
-    },
-    {
-      id: 'organic',
-      name_en: 'Organic',
-      name_mr: 'सेंद्रिय उत्पादने',
-      name_hi: 'जैविक उत्पाद',
-      icon: 'refresh-circle',
-      color: '#16a34a',
-      bg: '#dcfce7',
-    },
   ];
 
   return (
@@ -341,6 +316,18 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
             ) : null}
           </TouchableOpacity>
 
+          {/* Multi-Role Quick Switcher */}
+          <TouchableOpacity
+            style={styles.roleSwitchBtn}
+            onPress={() => setRoleModalVisible(true)}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="apps" size={15} color="#15803d" style={{ marginRight: 3 }} />
+            <Text style={styles.roleSwitchText}>
+              {currentLang === 'mr' ? 'भूमिका' : currentLang === 'hi' ? 'रोल' : 'Role'}
+            </Text>
+          </TouchableOpacity>
+
           {/* Language Switcher Button (A/अ) */}
           <TouchableOpacity
             style={styles.langSwitchBtn}
@@ -416,7 +403,7 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
               </TouchableOpacity>
             ) : null}
             <TouchableOpacity
-              onPress={() => onNavigate('catalog', { search: searchQuery || 'Mahyco' })}
+              onPress={() => onNavigate('catalog', { search: searchQuery })}
               activeOpacity={0.7}
             >
               <Ionicons name="mic-outline" size={20} color="#15803d" />
@@ -451,7 +438,7 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
                 style={styles.categoryCard}
                 onPress={() => {
                   if (cat.id === 'seeds') {
-                    onNavigate('nearby_nurseries');
+                    onNavigate('catalog', { category: 'Seeds & Seedlings' });
                   } else {
                     onNavigate('catalog', { category: cat.name_en });
                   }
@@ -1039,6 +1026,21 @@ export const FarmerHomeDashboardView: React.FC<FarmerHomeDashboardViewProps> = (
         </TouchableOpacity>
       </Modal>
 
+      {/* Multi-Role Switcher Modal */}
+      <MultiRoleSwitchModal
+        visible={roleModalVisible}
+        currentRole="farmer"
+        onClose={() => setRoleModalVisible(false)}
+        onNavigateScreen={onNavigate}
+        onSelectRole={(role) => {
+          setRoleModalVisible(false);
+          if (role === 'farmer') onNavigate('home');
+          else if (role === 'nursery') onNavigate('nursery_dashboard');
+          else if (role === 'seller') onNavigate('seller_dashboard');
+          else if (role === 'admin') onNavigate('admin_dashboard');
+        }}
+      />
+
       {/* Sticky Bottom Navigation Bar */}
       <FarmerBottomNav activeTab="home" onNavigate={onNavigate} />
     </View>
@@ -1168,6 +1170,22 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 8.5,
     fontWeight: '800',
+  },
+  roleSwitchBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ecfdf5',
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#a7f3d0',
+    marginRight: 6,
+  },
+  roleSwitchText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#065f46',
   },
   langSwitchBtn: {
     flexDirection: 'row',

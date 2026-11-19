@@ -14,13 +14,15 @@ import { LanguageKey } from '@/constants/translations';
 interface WelcomeScreenProps {
   onGetStarted: () => void;
   onAlreadyHaveAccount: () => void;
+  onResumeSession?: () => void;
 }
 
 export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   onGetStarted,
   onAlreadyHaveAccount,
+  onResumeSession,
 }) => {
-  const { language, setLanguage } = useAuth();
+  const { user, language, setLanguage } = useAuth();
 
   return (
     <View style={styles.container}>
@@ -159,6 +161,26 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
             </View>
           </View>
         </View>
+
+        {/* Active Session Card (If user was previously logged in) */}
+        {user && onResumeSession ? (
+          <TouchableOpacity
+            style={styles.resumeCard}
+            activeOpacity={0.85}
+            onPress={onResumeSession}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+              <View style={styles.resumeAvatarCircle}>
+                <Text style={styles.resumeAvatarText}>{user.name ? user.name[0].toUpperCase() : 'U'}</Text>
+              </View>
+              <View style={{ marginLeft: 10, flex: 1 }}>
+                <Text style={styles.resumeCardTitle} numberOfLines={1}>Continue as {user.name}</Text>
+                <Text style={styles.resumeCardSub}>Role: {user.role?.toUpperCase()} • Tap to enter dashboard</Text>
+              </View>
+            </View>
+            <Ionicons name="arrow-forward-circle" size={26} color="#15803d" />
+          </TouchableOpacity>
+        ) : null}
 
         {/* Primary CTA: Get Started */}
         <TouchableOpacity
@@ -358,6 +380,46 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#64748b',
     lineHeight: 16,
+  },
+  resumeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#f0fdf4',
+    borderWidth: 1.5,
+    borderColor: '#86efac',
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 16,
+    shadowColor: '#15803d',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  resumeAvatarCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#15803d',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  resumeAvatarText: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  resumeCardTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0f172a',
+  },
+  resumeCardSub: {
+    fontSize: 11,
+    color: '#15803d',
+    fontWeight: '600',
+    marginTop: 2,
   },
   primaryBtn: {
     width: '100%',

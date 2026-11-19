@@ -37,7 +37,7 @@ export const FarmerNurseryBookingsView: React.FC<FarmerNurseryBookingsViewProps>
         setOrders(data);
       } else {
         const all = await apiService.getAllOrders();
-        const nurseryOrders = all.filter((o) => o.order_number?.includes('KL-NUR') || o.nursery_id);
+        const nurseryOrders = all.filter((o) => String(o.order_number || '').includes('KL-NUR') || o.nursery_id);
         setOrders(nurseryOrders.length > 0 ? nurseryOrders : all);
       }
     } catch (e) {
@@ -166,15 +166,18 @@ export const FarmerNurseryBookingsView: React.FC<FarmerNurseryBookingsViewProps>
         {/* Dynamic Orders mapped directly from SQLite Database */}
         {orders.length > 0 ? (
           orders.map((ord, idx) => {
-            const isHardening = ord.status?.includes('हार्डनिंग') || ord.status?.includes('18 Days');
-            const isReady = ord.status?.includes('सज्ज') || ord.status?.includes('Ready');
+            const ordStatus = String(ord.status || '');
+            const isHardening = ordStatus.includes('हार्डनिंग') || ordStatus.includes('18 Days');
+            const isReady = ordStatus.includes('सज्ज') || ordStatus.includes('Ready');
             const isConfirmed = !isHardening && !isReady;
             const tokenPaid = ord.advance_escrow_paid || Math.round((ord.total_amount || 1000) * 0.2);
             const remaining = (ord.total_amount || 1000) - tokenPaid;
             
-            const isGodavari = ord.nursery_id?.includes('godavari') || ord.order_number?.includes('7819');
-            const isYashwant = ord.nursery_id?.includes('yashwant') || ord.order_number?.includes('6540');
-            const isMauli = ord.nursery_id?.includes('mauli');
+            const nurIdStr = String(ord.nursery_id || '').toLowerCase();
+            const ordNumStr = String(ord.order_number || '');
+            const isGodavari = nurIdStr.includes('godavari') || ordNumStr.includes('7819');
+            const isYashwant = nurIdStr.includes('yashwant') || ordNumStr.includes('6540');
+            const isMauli = nurIdStr.includes('mauli');
 
             const nurseryTitle = isGodavari
               ? 'गोदावरी कृषी हाय-टेक नर्सरी (Godavari Hi-Tech)'
@@ -200,14 +203,14 @@ export const FarmerNurseryBookingsView: React.FC<FarmerNurseryBookingsViewProps>
               ? '#MH-NSK-2023-1490'
               : '#MH-NSK-2021-0842';
 
-            const cropParts = ord.crop_name?.split('+') || [ord.crop_name];
+            const cropParts = String(ord.crop_name || '').split('+');
 
             return (
               <View key={ord.id || ord.order_number || idx} style={styles.orderCard}>
                 <View style={styles.orderTopLine}>
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                     <Text style={styles.orderNumber}>
-                      {ord.order_number?.startsWith('#') ? ord.order_number : `#${ord.order_number}`}
+                      {ordNumStr.startsWith('#') ? ordNumStr : `#${ordNumStr}`}
                     </Text>
                     <TouchableOpacity
                       style={{ marginLeft: 4 }}
@@ -238,9 +241,28 @@ export const FarmerNurseryBookingsView: React.FC<FarmerNurseryBookingsViewProps>
                     </Text>
                   </View>
                 </View>
-                <Text style={styles.orderDate}>
-                  बुकिंग: {ord.created_at ? new Date(ord.created_at).toLocaleDateString('mr-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : '१० जून २०२४'}
-                </Text>
+                <View style={{ marginTop: 4, marginBottom: 8, gap: 2 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <Ionicons name="time-outline" size={13} color="#059669" style={{ marginRight: 4 }} />
+                    <Text style={styles.orderDate}>
+                      नोंदणी वेळ (Placed): <Text style={{ fontWeight: '700', color: '#0f172a' }}>{ord.placed_at || (ord.created_at ? new Date(ord.created_at).toLocaleString('mr-IN') : '१० जून २०२४, १०:३० AM')}</Text>
+                    </Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <Ionicons name="cube-outline" size={13} color="#d97706" style={{ marginRight: 4 }} />
+                    <Text style={styles.orderDate}>
+                      प्राप्त / डिलिव्हरी वेळ: <Text style={{ fontWeight: '700', color: '#0f172a' }}>{ord.delivered_at || ord.expected_delivery || 'प्रक्रिया सुरू आहे (In Transit)'}</Text>
+                    </Text>
+                  </View>
+                  {ord.payment_id ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      <Ionicons name="shield-checkmark" size={13} color="#0284c7" style={{ marginRight: 4 }} />
+                      <Text style={{ fontSize: 11, color: '#0369a1', fontWeight: '600' }}>
+                        {ord.payment_method || 'Razorpay Escrow'} • Ref: {ord.payment_id}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
 
                 <View style={styles.nurseryLineRow}>
                   <View style={{ flex: 1 }}>

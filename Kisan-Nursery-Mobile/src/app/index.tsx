@@ -141,19 +141,10 @@ function AppNavigation() {
     setCurrentScreen(screen as ScreenName);
   };
 
-  // Auto-route authenticated user with verified OTP directly to respective dashboard
+  // Auto-route authenticated user only when navigating from the login screen
   useEffect(() => {
     if (user && user.is_otp_verified) {
-      const authScreens: ScreenName[] = [
-        'login',
-        'welcome',
-        'signup',
-        'role_selection',
-        'farmer_register',
-        'seller_register',
-        'nursery_register'
-      ];
-      if (authScreens.includes(currentScreen)) {
+      if (currentScreen === 'login') {
         if (user.role === 'admin') {
           navigate('admin_dashboard');
         } else if (user.role === 'seller') {
@@ -173,6 +164,17 @@ function AppNavigation() {
         return (
           <SplashScreenView
             onFinish={() => {
+              navigate('welcome');
+            }}
+          />
+        );
+
+      case 'welcome':
+        return (
+          <WelcomeScreen
+            onGetStarted={() => navigate('role_selection')}
+            onAlreadyHaveAccount={() => navigate('login')}
+            onResumeSession={() => {
               if (user) {
                 if (user.role === 'admin') {
                   navigate('admin_dashboard');
@@ -183,18 +185,8 @@ function AppNavigation() {
                 } else {
                   navigate('home');
                 }
-              } else {
-                navigate('welcome');
               }
             }}
-          />
-        );
-
-      case 'welcome':
-        return (
-          <WelcomeScreen
-            onGetStarted={() => navigate('role_selection')}
-            onAlreadyHaveAccount={() => navigate('login')}
           />
         );
 
@@ -212,7 +204,15 @@ function AppNavigation() {
       case 'farmer_register':
         return (
           <FarmerRegistrationScreen
-            onBack={() => navigate('role_selection')}
+            onBack={() => {
+              if (user) {
+                if (user.role === 'farmer') navigate('home');
+                else if (user.role === 'nursery' || user.role === 'nursery_owner') navigate('nursery_dashboard');
+                else navigate('seller_dashboard');
+              } else {
+                navigate('role_selection');
+              }
+            }}
             onGoToLogin={() => navigate('login')}
             onSuccessRegister={() => navigate('home')}
           />
@@ -221,7 +221,15 @@ function AppNavigation() {
       case 'seller_register':
         return (
           <SellerRegistrationScreen
-            onBack={() => navigate('role_selection')}
+            onBack={() => {
+              if (user) {
+                if (user.role === 'seller') navigate('seller_dashboard');
+                else if (user.role === 'nursery' || user.role === 'nursery_owner') navigate('nursery_dashboard');
+                else navigate('home');
+              } else {
+                navigate('role_selection');
+              }
+            }}
             onGoToLogin={() => navigate('login')}
             onSuccessRegister={() => navigate('seller_dashboard')}
           />
@@ -230,9 +238,17 @@ function AppNavigation() {
       case 'nursery_register':
         return (
           <NurseryRegistrationScreen
-            onBack={() => navigate('role_selection')}
+            onBack={() => {
+              if (user) {
+                if (user.role === 'nursery' || user.role === 'nursery_owner') navigate('nursery_dashboard');
+                else if (user.role === 'seller') navigate('seller_dashboard');
+                else navigate('home');
+              } else {
+                navigate('role_selection');
+              }
+            }}
             onGoToLogin={() => navigate('login')}
-            onSuccessRegister={(nurseryData) => navigate('nursery_verification', { nurseryData })}
+            onSuccessRegister={(nurseryData) => navigate('nursery_dashboard', { nurseryData })}
           />
         );
 
@@ -646,7 +662,7 @@ function AppNavigation() {
   const { isDark, colors } = useTheme();
 
   return (
-    <SafeAreaView key={isDark ? 'dark' : 'light'} style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
+    <SafeAreaView key={isDark ? 'dark' : 'light'} style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top', 'left', 'right', 'bottom']}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={colors.surface} />
       <ConnectivityStatusBar />
       {renderScreen()}

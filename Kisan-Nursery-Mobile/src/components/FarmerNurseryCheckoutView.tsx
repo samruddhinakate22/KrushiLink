@@ -15,6 +15,7 @@ import { useAuth } from '@/context/AuthContext';
 import { FarmerBottomNav } from '@/components/FarmerBottomNav';
 import { nurseryCart } from '@/services/nurseryCartService';
 import { apiService } from '@/services/apiService';
+import { RazorpayCheckoutModal, RazorpaySuccessData } from '@/components/RazorpayCheckoutModal';
 
 interface FarmerNurseryCheckoutViewProps {
   onBack: () => void;
@@ -25,7 +26,7 @@ export const FarmerNurseryCheckoutView: React.FC<FarmerNurseryCheckoutViewProps>
   onBack,
   onNavigate,
 }) => {
-  const { user, language, setLanguage } = useAuth();
+  const { user, language, setLanguage, refreshOrders } = useAuth();
   const summary = nurseryCart.getSummary();
   const cartItems = nurseryCart.getItems();
 
@@ -46,17 +47,16 @@ export const FarmerNurseryCheckoutView: React.FC<FarmerNurseryCheckoutViewProps>
   const [paymentMethod, setPaymentMethod] = useState<'upi' | 'cards' | 'kcc'>('upi');
   const [acceptedTerms, setAcceptedTerms] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [showRazorpayModal, setShowRazorpayModal] = useState(false);
 
-  const handleConfirmBooking = async () => {
-    if (!acceptedTerms) {
-      Alert.alert('अटी व शर्ती', 'कृपया पुढे जाण्यासाठी नियम व अटी मान्य करा.');
-      return;
-    }
-
+  const handleRazorpayBookingSuccess = async (rzpData: RazorpaySuccessData) => {
+    setShowRazorpayModal(false);
     setIsProcessing(true);
     try {
-      // Create order in SQLite database
-      await apiService.createOrder({
+      const nowFormatted = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ', ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+
+      // Create order in SQLite database with real-time timestamps
+      const res = await apiService.createOrder({
         user_id: user?.id || 1,
         nursery_id: 'sahyadri-hitech-nursery',
         crop_name: 'टोमॅटो - अभिनव F1 + मिरची - सिंजेंटा तेजा-४',
@@ -72,12 +72,19 @@ export const FarmerNurseryCheckoutView: React.FC<FarmerNurseryCheckoutViewProps>
         contact_phone: farmerPhone,
         status: 'बुकिंग निश्चित (Confirmed)',
         expected_delivery: `${pickupDate}, सकाळी ०८:०० ते ११:००`,
+        placed_at: nowFormatted,
+        delivered_at: 'Pending Delivery',
+        payment_method: `Razorpay (${rzpData.method})`,
+        payment_id: rzpData.payment_id,
+        razorpay_order_id: rzpData.order_id,
       });
+
+      await refreshOrders();
 
       // Show alert & route to My Nursery Bookings
       Alert.alert(
         'बुकिंग निश्चित झाले! (Booking Confirmed)',
-        `आपले बुकिंग यशस्वीरीत्या नोंदवले गेले आहे.\nऑर्डर आयडी: #KL-NUR-2024-8902\n२०% टोकन भरले: ₹३६२.००\nपिकअप तारीख: ${pickupDate}`,
+        `आपले बुकिंग यशस्वीरीत्या नोंदवले गेले आहे.\nऑर्डर आयडी: ${res?.order?.order_number || '#KL-NUR-2024-8902'}\nRazorpay Payment ID: ${rzpData.payment_id}\n२०% टोकन भरले: ₹३६२.००\nपिकअप तारीख: ${pickupDate}`,
         [
           {
             text: 'बुकिंग ट्रॅक करा ➔',
@@ -89,11 +96,21 @@ export const FarmerNurseryCheckoutView: React.FC<FarmerNurseryCheckoutViewProps>
       );
     } catch (e: any) {
       console.warn('Booking create error', e);
-      // Fallback transition
+      await refreshOrders();
       onNavigate('farmer_nursery_bookings');
     } finally {
       setIsProcessing(false);
     }
+  };
+
+  const handleConfirmBooking = async () => {
+    if (!acceptedTerms) {
+      Alert.alert('अटी व शर्ती', 'कृपया पुढे जाण्यासाठी नियम व अटी मान्य करा.');
+      return;
+    }
+
+    // Trigger Razorpay payment gateway
+    setShowRazorpayModal(true);
   };
 
   return (
@@ -590,6 +607,21 @@ export const FarmerNurseryCheckoutView: React.FC<FarmerNurseryCheckoutViewProps>
       <FarmerBottomNav
         activeTab="cart"
         onNavigate={(screen) => onNavigate(screen)}
+      />
+
+      {/* Razorpay Payment Modal */}
+      <RazorpayCheckoutModal
+        visible={showRazorpayModal}
+        amount={summary.tokenAdvance || 362}
+        orderTitle="रोपवाटिका रोपे बुकिंग टोकन (20% Advance)"
+        orderSubtitle="Kisan Escrow Protected Seedling Booking"
+        prefill={{
+          name: farmerName,
+          phone: farmerPhone,
+          email: user?.email || undefined,
+        }}
+        onSuccess={handleRazorpayBookingSuccess}
+        onClose={() => setShowRazorpayModal(false)}
       />
     </View>
   );

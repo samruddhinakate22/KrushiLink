@@ -251,6 +251,101 @@ export const FarmerOrdersView: React.FC<FarmerOrdersViewProps> = ({ onNavigate, 
           </View>
         </View>
 
+        {/* Live Orders from SQLite Realtime Database */}
+        {filteredOrders.length > 0 ? (
+          filteredOrders.map((ord) => {
+            const isDelivered = ord.status === 'Delivered' || ord.status === 'Completed';
+            const isDispatched = ord.status === 'Dispatched' || ord.status === 'In Transit';
+            return (
+              <View key={ord.id || ord.order_number} style={styles.orderCard}>
+                {/* Header Row */}
+                <View style={styles.cardHeaderRow}>
+                  <View>
+                    <Text style={styles.orderIdText}>#{ord.order_number}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
+                      <Ionicons name="time-outline" size={11} color="#059669" style={{ marginRight: 3 }} />
+                      <Text style={styles.orderDateText}>नोंदणी वेळ (Placed): {ord.placed_at || ord.created_at || 'Recent'}</Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 1 }}>
+                      <Ionicons name="cube-outline" size={11} color="#d97706" style={{ marginRight: 3 }} />
+                      <Text style={{ fontSize: 11, color: '#475569', fontWeight: '600' }}>
+                        प्राप्त / वितरण: {ord.delivered_at || ord.expected_delivery || 'प्रक्रिया सुरू आहे'}
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={isDelivered ? styles.deliveredPill : isDispatched ? styles.dispatchedPill : styles.processingPill}>
+                    <Ionicons
+                      name={isDelivered ? 'checkmark-circle-outline' : isDispatched ? 'car' : 'sync'}
+                      size={12}
+                      color={isDelivered ? '#15803d' : isDispatched ? '#15803d' : '#0284c7'}
+                      style={{ marginRight: 4 }}
+                    />
+                    <Text style={isDelivered ? styles.deliveredPillText : isDispatched ? styles.dispatchedPillText : styles.processingPillText}>
+                      {ord.status || 'New Order'}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Seller Store Badge */}
+                <View style={styles.storeRow}>
+                  <Ionicons name="storefront-outline" size={14} color="#334155" style={{ marginRight: 6 }} />
+                  <Text style={styles.storeName}>KrushiLink Verified Agro Mandi</Text>
+                  <View style={styles.mahaAgriBadge}>
+                    <Text style={styles.mahaAgriText}>Realtime DB Sync</Text>
+                  </View>
+                </View>
+
+                {/* Crop Item Row */}
+                <View style={styles.itemRow}>
+                  <View style={styles.itemIconCircle}>
+                    <Ionicons name="leaf" size={16} color="#15803d" />
+                  </View>
+                  <View style={{ flex: 1, paddingRight: 6 }}>
+                    <Text style={styles.cardItemName}>{ord.crop_name}</Text>
+                    <Text style={styles.cardItemSpecs}>
+                      {ord.variety} • Qty: {ord.quantity} Unit(s)
+                    </Text>
+                  </View>
+                  <Text style={styles.cardItemPrice}>₹{ord.total_amount?.toLocaleString()}</Text>
+                </View>
+
+                {/* Bill Summary Strip & Razorpay Badge */}
+                <View style={styles.billStrip}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <Ionicons name="shield-checkmark" size={14} color="#0284c7" style={{ marginRight: 5 }} />
+                    <Text style={styles.billStripLabel}>{ord.payment_method || 'Razorpay Escrow'}:</Text>
+                    <Text style={styles.billStripAmount}>₹{ord.total_amount?.toLocaleString()}</Text>
+                  </View>
+                  <Text style={styles.paymentVerifiedText}>
+                    {ord.payment_id ? `Ref: ${ord.payment_id.slice(0, 14)}...` : 'Payment Verified'}
+                  </Text>
+                </View>
+
+                {/* Action Buttons */}
+                <View style={styles.cardActionsRow}>
+                  <TouchableOpacity
+                    style={styles.trackOrderBtn}
+                    onPress={() => onNavigate('track_order', { orderId: ord.id })}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="git-commit-outline" size={16} color="#ffffff" style={{ marginRight: 6 }} />
+                    <Text style={styles.trackOrderBtnText}>Track Order / थेट ट्रॅक करा</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.contactSellerBtn}
+                    onPress={() => handleCallSeller(ord.farmer_phone || '9822012345', 'KrushiLink Mandi Support')}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="call-outline" size={15} color="#15803d" style={{ marginRight: 4 }} />
+                    <Text style={styles.contactSellerBtnText}>Support / संपर्क</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            );
+          })
+        ) : null}
+
         {/* Order Card 1: Dispatched #KL-89421 */}
         <View style={styles.orderCard}>
           {/* Header Row */}

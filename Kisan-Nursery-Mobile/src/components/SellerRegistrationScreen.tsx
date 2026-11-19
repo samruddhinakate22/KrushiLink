@@ -55,12 +55,13 @@ export const SellerRegistrationScreen: React.FC<SellerRegistrationScreenProps> =
   onGoToLogin,
   onSuccessRegister,
 }) => {
-  const { register } = useAuth();
+  const { register, updateProfile, user } = useAuth();
+  const isLoggedIn = !!user;
 
-  // Owner & Account
-  const [ownerName, setOwnerName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
+  // Owner & Account - Inherits from existing profile if user is adding business
+  const [ownerName, setOwnerName] = useState(user?.name || '');
+  const [phone, setPhone] = useState(user?.phone || '');
+  const [email, setEmail] = useState(user?.email || '');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -402,31 +403,33 @@ export const SellerRegistrationScreen: React.FC<SellerRegistrationScreenProps> =
       return;
     }
 
-    // Password validation: min 8, uppercase, lowercase, digit, symbol
-    if (password.length < 8) {
-      setErrorMessage('Password must be at least 8 characters long.');
-      return;
-    }
-    if (!/[A-Z]/.test(password)) {
-      setErrorMessage('Password must contain at least one uppercase letter (A-Z).');
-      return;
-    }
-    if (!/[a-z]/.test(password)) {
-      setErrorMessage('Password must contain at least one lowercase letter (a-z).');
-      return;
-    }
-    if (!/[0-9]/.test(password)) {
-      setErrorMessage('Password must contain at least one number (0-9).');
-      return;
-    }
-    if (!/[!@#$%^&*(),.?":{}|<>]/.test(password)) {
-      setErrorMessage('Password must contain at least one special symbol (!@#$%^&*).');
-      return;
-    }
+    if (!isLoggedIn) {
+      // Password validation only for brand-new visitor registrations
+      if (password.length < 8) {
+        setErrorMessage('Password must be at least 8 characters long.');
+        return;
+      }
+      if (!/[A-Z]/.test(password)) {
+        setErrorMessage('Password must contain at least one uppercase letter (A-Z).');
+        return;
+      }
+      if (!/[a-z]/.test(password)) {
+        setErrorMessage('Password must contain at least one lowercase letter (a-z).');
+        return;
+      }
+      if (!/[0-9]/.test(password)) {
+        setErrorMessage('Password must contain at least one number (0-9).');
+        return;
+      }
+      if (!/[!@#$%^&*(),.?":{}|<>]/.test(password)) {
+        setErrorMessage('Password must contain at least one special symbol (!@#$%^&*).');
+        return;
+      }
 
-    if (password !== confirmPassword) {
-      setErrorMessage('Passwords do not match / पासवर्ड जुळत नाहीत.');
-      return;
+      if (password !== confirmPassword) {
+        setErrorMessage('Passwords do not match / पासवर्ड जुळत नाहीत.');
+        return;
+      }
     }
 
     if (!businessName.trim()) {
@@ -484,6 +487,43 @@ export const SellerRegistrationScreen: React.FC<SellerRegistrationScreenProps> =
 
       const cleanDistrict = district.split('/')[0].split('(')[0].trim();
       const cleanState = stateName.split('/')[0].trim();
+
+      if (isLoggedIn) {
+        // Streamlined Business Registration for Existing Logged-in User (Single Owner, Same Mobile, Email & Password)
+        const currentRoles = (user?.roles || user?.role || 'farmer')
+          .split(',')
+          .map((s) => s.trim().toLowerCase());
+        if (!currentRoles.includes('seller')) currentRoles.push('seller');
+        const combinedRoles = currentRoles.join(',');
+
+        await updateProfile({
+          role: 'seller',
+          roles: combinedRoles,
+          business_name: businessName.trim(),
+          license_no: licenseNo.trim(),
+          address: (gpsCoords?.address || shopAddress).trim(),
+          district: cleanDistrict,
+          state: cleanState,
+          village_taluka: villageCity.trim(),
+          pincode: pincode.trim(),
+          product_categories: selectedCategoryNames,
+          document_url: licenseDoc?.url || gstDoc?.url || '',
+        });
+
+        Alert.alert(
+          'कृषी केंद्र नोंदणी पूर्ण / Agri Store Registered',
+          `अभिनंदन! "${businessName.trim()}" हे कृषी सेवा केंद्र तुमच्या याच मोबाईल खात्यावर (${cleanPhone}) यशस्वीरित्या जोडले गेले आहे.`,
+          [
+            {
+              text: 'डॅशबोर्डवर जा / Open Dashboard',
+              onPress: () => {
+                onSuccessRegister();
+              },
+            },
+          ]
+        );
+        return;
+      }
 
       const res = await register({
         name: ownerName.trim(),
@@ -571,6 +611,24 @@ export const SellerRegistrationScreen: React.FC<SellerRegistrationScreenProps> =
           </View>
         ) : null}
 
+        {/* Linked Account Banner for Existing Users */}
+        {isLoggedIn && (
+          <View style={styles.linkedAccountBanner}>
+            <View style={styles.linkedAccountIconBox}>
+              <Ionicons name="link" size={20} color="#065f46" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.linkedAccountTitle}>एकाच खात्यावर कृषी दुकान नोंदणी (Unified Account)</Text>
+              <Text style={styles.linkedAccountSub}>
+                मालक: {user?.name || ownerName} • मोबाईल: +91 {phone || user?.phone}
+              </Text>
+              <Text style={styles.linkedAccountInfo}>
+                एकाच मालकाची अनेक दुकाने असू शकतात. तुमचा मोबाईल नंबर व ई-मेल आधीच सुरक्षितपणे जोडलेला आहे. कृपया फक्त कृषी केंद्राचा (खते/बियाणे) आवश्यक व्यवसाय तपशील भरा.
+              </Text>
+            </View>
+          </View>
+        )}
+
         {/* ================= SECTION 1: Owner & Account Credentials ================= */}
         <View style={styles.formSectionCard}>
           <View style={styles.sectionHeaderRow}>
@@ -604,24 +662,35 @@ export const SellerRegistrationScreen: React.FC<SellerRegistrationScreenProps> =
             <Text style={styles.inputLabel}>
               Mobile Number / मोबाईल नंबर <Text style={styles.requiredStar}>*</Text>
             </Text>
-            <View style={styles.phoneInputRow}>
+            <View style={[styles.phoneInputRow, isLoggedIn && styles.disabledInputBox]}>
               <View style={styles.countryCodeBox}>
                 <Ionicons name="flag-outline" size={15} color="#059669" style={{ marginRight: 4 }} />
                 <Text style={styles.countryCodeText}>+91</Text>
               </View>
               <TextInput
-                style={[styles.textInput, styles.phoneTextInput]}
+                style={[styles.textInput, styles.phoneTextInput, isLoggedIn && styles.disabledInput]}
                 placeholder="98231 56789"
                 placeholderTextColor="#94a3b8"
                 keyboardType="phone-pad"
                 maxLength={10}
                 value={phone}
+                editable={!isLoggedIn}
                 onChangeText={setPhone}
               />
+              {isLoggedIn && (
+                <View style={styles.lockedBadge}>
+                  <Ionicons name="lock-closed" size={12} color="#059669" style={{ marginRight: 3 }} />
+                  <Text style={styles.lockedBadgeText}>Locked</Text>
+                </View>
+              )}
             </View>
             <View style={styles.inputHelperRow}>
               <Ionicons name="time-outline" size={13} color="#059669" style={{ marginRight: 4 }} />
-              <Text style={styles.inputHelperText}>OTP will be sent to verify your business phone number</Text>
+              <Text style={styles.inputHelperText}>
+                {isLoggedIn
+                  ? 'चालू खात्याचा मोबाईल नंबर सुरक्षितपणे जोडला आहे (Account Linked)'
+                  : 'OTP will be sent to verify your business phone number'}
+              </Text>
             </View>
           </View>
 
@@ -632,88 +701,116 @@ export const SellerRegistrationScreen: React.FC<SellerRegistrationScreenProps> =
                 Email Address / ई-मेल पत्ता <Text style={styles.requiredStar}>*</Text>
               </Text>
             </View>
-            <View style={styles.inputFieldWrapper}>
+            <View style={[styles.inputFieldWrapper, (isLoggedIn && !!user?.email) && styles.disabledInputBox]}>
               <TextInput
-                style={styles.textInput}
+                style={[styles.textInput, (isLoggedIn && !!user?.email) && styles.disabledInput]}
                 placeholder="patil.krushiseva@gmail.com"
                 placeholderTextColor="#94a3b8"
                 keyboardType="email-address"
                 autoCapitalize="none"
                 value={email}
+                editable={!isLoggedIn || !user?.email}
                 onChangeText={setEmail}
               />
+              {(isLoggedIn && !!user?.email) && (
+                <View style={styles.lockedBadge}>
+                  <Ionicons name="lock-closed" size={12} color="#059669" style={{ marginRight: 3 }} />
+                  <Text style={styles.lockedBadgeText}>Locked</Text>
+                </View>
+              )}
             </View>
             <View style={styles.inputHelperRow}>
               <Ionicons name="mail-unread-outline" size={13} color="#059669" style={{ marginRight: 4 }} />
-              <Text style={styles.inputHelperText}>Verification OTP will be dispatched strictly to this email</Text>
+              <Text style={styles.inputHelperText}>
+                {isLoggedIn
+                  ? 'याच ई-मेलवर दुकानाचे ऑर्डर्स व GST पावत्या प्राप्त होतील'
+                  : 'Verification OTP will be dispatched strictly to this email'}
+              </Text>
             </View>
           </View>
 
-          {/* Password */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>
-              Password / पासवर्ड <Text style={styles.requiredStar}>*</Text>
-            </Text>
-            <View style={styles.inputFieldWrapper}>
-              <TextInput
-                style={styles.textInput}
-                placeholder="••••••••••••••••"
-                placeholderTextColor="#94a3b8"
-                secureTextEntry={!showPassword}
-                value={password}
-                onChangeText={setPassword}
-              />
-              <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeBtn}>
-                <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={19} color="#64748b" />
-              </TouchableOpacity>
-            </View>
-
-            {/* Strength meter */}
-            {password.length > 0 ? (
-              <View style={styles.strengthWrapper}>
-                <View style={styles.strengthTrack}>
-                  <View
-                    style={[
-                      styles.strengthBar,
-                      { width: `${strength.percent}%`, backgroundColor: strength.color },
-                    ]}
-                  />
-                </View>
-                <Text style={[styles.strengthLabel, { color: strength.color }]}>
-                  {strength.label}
+          {/* Password Section */}
+          {isLoggedIn ? (
+            <View style={styles.sessionVerifiedCard}>
+              <Ionicons name="shield-checkmark" size={22} color="#059669" style={{ marginRight: 10 }} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.sessionVerifiedTitle}>
+                  पासवर्ड: चालू शेतकरी खात्याचाच पासवर्ड (Same Account Password)
+                </Text>
+                <Text style={styles.sessionVerifiedSub}>
+                  तुमचा मोबाईल नंबर ({phone}), ई-मेल आणि पासवर्ड आपोआप जोडलेले आहेत. डेटाबेसमध्ये ही माहिती एकाच खात्याशी सुरक्षितपणे जोडली जाईल.
                 </Text>
               </View>
-            ) : null}
-            <Text style={styles.passwordHintText}>
-              Include 8+ letters, numbers & special characters
-            </Text>
-          </View>
-
-          {/* Confirm Password */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>
-              Confirm Password / खात्री करा <Text style={styles.requiredStar}>*</Text>
-            </Text>
-            <View style={styles.inputFieldWrapper}>
-              <TextInput
-                style={styles.textInput}
-                placeholder="••••••••••••••••"
-                placeholderTextColor="#94a3b8"
-                secureTextEntry={!showConfirmPassword}
-                value={confirmPassword}
-                onChangeText={setConfirmPassword}
-              />
-              <TouchableOpacity onPress={() => setShowConfirmPassword(!showConfirmPassword)} style={styles.eyeBtn}>
-                <Ionicons name={showConfirmPassword ? 'eye-off-outline' : 'eye-outline'} size={19} color="#64748b" />
-              </TouchableOpacity>
             </View>
-            {passwordsMatch ? (
-              <View style={styles.matchIndicator}>
-                <Ionicons name="checkmark-circle" size={14} color="#059669" style={{ marginRight: 4 }} />
-                <Text style={styles.matchText}>Passwords match / पासवर्ड जुळले आहेत</Text>
+          ) : (
+            <>
+              {/* Password */}
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>
+                  Password / पासवर्ड <Text style={styles.requiredStar}>*</Text>
+                </Text>
+                <View style={styles.inputFieldWrapper}>
+                  <TextInput
+                    style={styles.textInput}
+                    placeholder="••••••••••••••••"
+                    placeholderTextColor="#94a3b8"
+                    secureTextEntry={!showPassword}
+                    value={password}
+                    onChangeText={setPassword}
+                  />
+                  <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeBtn}>
+                    <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={19} color="#64748b" />
+                  </TouchableOpacity>
+                </View>
+
+                {/* Strength meter */}
+                {password.length > 0 ? (
+                  <View style={styles.strengthWrapper}>
+                    <View style={styles.strengthTrack}>
+                      <View
+                        style={[
+                          styles.strengthBar,
+                          { width: `${strength.percent}%`, backgroundColor: strength.color },
+                        ]}
+                      />
+                    </View>
+                    <Text style={[styles.strengthLabel, { color: strength.color }]}>
+                      {strength.label}
+                    </Text>
+                  </View>
+                ) : null}
+                <Text style={styles.passwordHintText}>
+                  Include 8+ letters, numbers & special characters
+                </Text>
               </View>
-            ) : null}
-          </View>
+
+              {/* Confirm Password */}
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>
+                  Confirm Password / खात्री करा <Text style={styles.requiredStar}>*</Text>
+                </Text>
+                <View style={styles.inputFieldWrapper}>
+                  <TextInput
+                    style={styles.textInput}
+                    placeholder="••••••••••••••••"
+                    placeholderTextColor="#94a3b8"
+                    secureTextEntry={!showConfirmPassword}
+                    value={confirmPassword}
+                    onChangeText={setConfirmPassword}
+                  />
+                  <TouchableOpacity onPress={() => setShowConfirmPassword(!showConfirmPassword)} style={styles.eyeBtn}>
+                    <Ionicons name={showConfirmPassword ? 'eye-off-outline' : 'eye-outline'} size={19} color="#64748b" />
+                  </TouchableOpacity>
+                </View>
+                {passwordsMatch ? (
+                  <View style={styles.matchIndicator}>
+                    <Ionicons name="checkmark-circle" size={14} color="#059669" style={{ marginRight: 4 }} />
+                    <Text style={styles.matchText}>Passwords match / पासवर्ड जुळले आहेत</Text>
+                  </View>
+                ) : null}
+              </View>
+            </>
+          )}
         </View>
 
         {/* ================= SECTION 2: Shop & Business Information ================= */}
@@ -2495,5 +2592,85 @@ const styles = StyleSheet.create({
   },
   fieldLeftIcon: {
     marginRight: 8,
+  },
+  linkedAccountBanner: {
+    flexDirection: 'row',
+    backgroundColor: '#ecfdf5',
+    borderRadius: 14,
+    padding: 12,
+    borderWidth: 1.5,
+    borderColor: '#a7f3d0',
+    marginBottom: 16,
+    alignItems: 'flex-start',
+  },
+  linkedAccountIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#d1fae5',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  linkedAccountTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#065f46',
+  },
+  linkedAccountSub: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#047857',
+    marginTop: 2,
+  },
+  linkedAccountInfo: {
+    fontSize: 10.5,
+    color: '#065f46',
+    lineHeight: 15,
+    marginTop: 4,
+  },
+  disabledInputBox: {
+    backgroundColor: '#f1f5f9',
+    borderColor: '#cbd5e1',
+  },
+  disabledInput: {
+    color: '#475569',
+    fontWeight: '700',
+  },
+  lockedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#d1fae5',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
+    marginRight: 6,
+  },
+  lockedBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#065f46',
+  },
+  sessionVerifiedCard: {
+    flexDirection: 'row',
+    backgroundColor: '#f0fdf4',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#86efac',
+    alignItems: 'center',
+    marginTop: 8,
+    marginBottom: 8,
+  },
+  sessionVerifiedTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#15803d',
+  },
+  sessionVerifiedSub: {
+    fontSize: 10.5,
+    color: '#166534',
+    marginTop: 2,
+    lineHeight: 14,
   },
 });

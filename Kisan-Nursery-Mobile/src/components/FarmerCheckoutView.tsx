@@ -7,11 +7,13 @@ import {
   TouchableOpacity,
   Alert,
   ActivityIndicator,
+  TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
 import { apiService } from '@/services/apiService';
+import { RazorpayCheckoutModal, RazorpaySuccessData } from '@/components/RazorpayCheckoutModal';
 
 interface FarmerCheckoutViewProps {
   onNavigate: (screen: string, params?: any) => void;
@@ -27,16 +29,108 @@ export const FarmerCheckoutView: React.FC<FarmerCheckoutViewProps> = ({ onNaviga
   const [agreedTerms, setAgreedTerms] = useState<boolean>(true);
   const [isPlacingOrder, setIsPlacingOrder] = useState<boolean>(false);
   const [flowState, setFlowState] = useState<'idle' | 'processing' | 'failed' | 'confirmed'>('idle');
+  const [showRazorpayModal, setShowRazorpayModal] = useState<boolean>(false);
+
+  // Coupon state
+  const [couponCodeInput, setCouponCodeInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
 
   // Pricing calculations
   const rawSubtotal = cartItems.length > 0
     ? cartItems.reduce((acc, item) => acc + item.price * item.quantity, 0)
-    : 1450;
+    : 1180;
   
-  const promoDiscount = 150;
-  const deliveryFee = deliveryMethod === 'farm' ? 0 : 0; // FREE promo
-  const totalPayable = Math.max(0, rawSubtotal - promoDiscount + deliveryFee);
-  const totalSavings = promoDiscount + (deliveryMethod === 'farm' ? 80 : 0) + 20;
+  // Coupon discount: 0 if no coupon applied. If KISAN50: 50, If AGRI100: 100, etc.
+  const couponDiscount = appliedCoupon === 'KISAN50' ? 50 : appliedCoupon === 'AGRI100' ? 100 : appliedCoupon ? 50 : 0;
+  const priceAfterCoupon = Math.max(0, rawSubtotal - couponDiscount);
+
+  // Faster payment rebate: When paying online (UPI or KCC), apply instant ₹100 discount (Faster payment faster delivery)
+  const upiFastPaymentDiscount = (paymentMethod === 'upi' || paymentMethod === 'kcc') ? 100 : 0;
+
+  // Final payable at checkout/gateway:
+  const totalPayable = Math.max(0, priceAfterCoupon - upiFastPaymentDiscount);
+  const totalSavings = couponDiscount + upiFastPaymentDiscount + 80;
+
+  const handleApplyCoupon = (codeToApply?: string) => {
+    const code = (codeToApply || couponCodeInput).trim().toUpperCase();
+    if (!code) {
+      setCouponError('Please enter a coupon code.');
+      return;
+    }
+    if (code === 'KISAN50' || code === 'AGRI100' || code === 'KISANKHARIF24') {
+      setAppliedCoupon(code);
+      setCouponError(null);
+      Alert.alert(
+        'Coupon Applied! / कूपन लागू झाले!',
+        `Coupon "${code}" applied successfully! You saved ₹${code === 'AGRI100' ? 100 : 50}.`
+      );
+    } else {
+      setCouponError('Invalid coupon code. Try KISAN50 or AGRI100.');
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponCodeInput('');
+    setCouponError(null);
+  };
+
+  const handleRazorpayOrderSuccess = async (rzpData: RazorpaySuccessData) => {
+    setShowRazorpayModal(false);
+    setIsPlacingOrder(true);
+    setFlowState('processing');
+
+    try {
+      const nowFormatted = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ', ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+
+      const orderPayload = {
+        user_id: user?.id || 2,
+        farmer_name: user?.name || 'Rahul Patil',
+        nursery_id: 'patil-krushi-seva-kendra',
+        crop_name: cartItems.length > 0 
+          ? cartItems.map(i => `${i.name} (x${i.quantity})`).join(', ')
+          : 'Mahyco Bollgard II Cotton Seeds 450g + IFFCO Nano DAP 500ml',
+        variety: 'Certified Hybrid Seeds & Agri Inputs',
+        quantity: cartItems.length > 0 ? cartItems.reduce((a, b) => a + b.quantity, 0) : 2,
+        price_per_unit: priceAfterCoupon,
+        total_amount: priceAfterCoupon,
+        delivery_address: user?.address || 'Gat No. 142, Near Someshwar Temple, Village Niphad, Taluka Niphad, Nashik, Maharashtra - 422303',
+        delivery_district: user?.district || 'Nashik',
+        contact_phone: user?.phone || '9822012345',
+        status: 'New Order',
+        expected_delivery: 'Tomorrow, 2:00 PM',
+        placed_at: nowFormatted,
+        delivered_at: 'Pending Delivery',
+        payment_method: `Razorpay (${rzpData.method})`,
+        payment_id: rzpData.payment_id,
+        razorpay_order_id: rzpData.order_id,
+      };
+
+      const result = await apiService.createOrder(orderPayload);
+      await refreshOrders();
+      clearCart();
+      setFlowState('confirmed');
+
+      Alert.alert(
+        'Payment Successful! / पेमेंट यशस्वी!',
+        `Payment of ₹${totalPayable.toLocaleString()} has been successfully done via Razorpay (${rzpData.method})!\n\nYour order #${result?.order?.order_number || 'KL-89421'} has been confirmed at ₹${priceAfterCoupon.toLocaleString()} with Kisan Escrow Protection.\nPayment ID: ${rzpData.payment_id}\n\nDelivery scheduled for Tomorrow, 2:00 PM at your farm.`,
+        [
+          {
+            text: 'Track Order / ट्रॅक करा',
+            onPress: () => onNavigate('my_orders'),
+          },
+        ]
+      );
+    } catch (err: any) {
+      console.log('Order error:', err);
+      await refreshOrders();
+      clearCart();
+      onNavigate('my_orders');
+    } finally {
+      setIsPlacingOrder(false);
+    }
+  };
 
   const handlePlaceOrder = async (overrideState?: 'processing' | 'failed' | 'confirmed') => {
     if (!agreedTerms) {
@@ -63,26 +157,39 @@ export const FarmerCheckoutView: React.FC<FarmerCheckoutViewProps> = ({ onNaviga
       return;
     }
 
+    // If online payment (UPI or KCC) is selected, trigger Razorpay Gateway
+    if (paymentMethod === 'upi' || paymentMethod === 'kcc') {
+      setShowRazorpayModal(true);
+      return;
+    }
+
     setIsPlacingOrder(true);
     setFlowState('processing');
 
     try {
+      const nowFormatted = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ', ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+
       // Create real-time order in SQLite database
       const orderPayload = {
         user_id: user?.id || 2,
+        farmer_name: user?.name || 'Rahul Patil',
         nursery_id: 'patil-krushi-seva-kendra',
         crop_name: cartItems.length > 0 
           ? cartItems.map(i => `${i.name} (x${i.quantity})`).join(', ')
           : 'Mahyco Bollgard II Cotton Seeds 450g + IFFCO Nano DAP 500ml',
         variety: 'Certified Hybrid Seeds & Agri Inputs',
         quantity: cartItems.length > 0 ? cartItems.reduce((a, b) => a + b.quantity, 0) : 2,
-        price_per_unit: totalPayable,
-        total_amount: totalPayable,
+        price_per_unit: priceAfterCoupon,
+        total_amount: priceAfterCoupon,
         delivery_address: user?.address || 'Gat No. 142, Near Someshwar Temple, Village Niphad, Taluka Niphad, Nashik, Maharashtra - 422303',
         delivery_district: user?.district || 'Nashik',
         contact_phone: user?.phone || '9822012345',
         status: 'New Order',
         expected_delivery: 'Tomorrow, 2:00 PM',
+        placed_at: nowFormatted,
+        delivered_at: 'Pending Delivery',
+        payment_method: paymentMethod === 'cod' ? 'Cash on Delivery (COD)' : 'DBT Subsidy Direct',
+        payment_id: `pay_cod_${Date.now().toString(36)}`,
       };
 
       const result = await apiService.createOrder(orderPayload);
@@ -92,7 +199,7 @@ export const FarmerCheckoutView: React.FC<FarmerCheckoutViewProps> = ({ onNaviga
 
       Alert.alert(
         'Order Placed Successfully! / ऑर्डर यशस्वी!',
-        `Your order #${result?.order?.order_number || 'KL-89421'} has been confirmed and locked with Kisan Escrow Protection.\n\nDelivery scheduled for Tomorrow, 2:00 PM at your farm.`,
+        `Payment of ₹${priceAfterCoupon.toLocaleString()} confirmed for Cash on Delivery (COD)!\n\nYour order #${result?.order?.order_number || 'KL-89421'} has been confirmed and locked with Kisan Escrow Protection.\n\nDelivery scheduled for Tomorrow, 2:00 PM at your farm.`,
         [
           {
             text: 'Track Order / ट्रॅक करा',
@@ -498,6 +605,78 @@ export const FarmerCheckoutView: React.FC<FarmerCheckoutViewProps> = ({ onNaviga
           </TouchableOpacity>
         </View>
 
+        {/* Coupon Code Section */}
+        <View style={styles.sectionCard}>
+          <View style={styles.sectionHeaderRow}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Ionicons name="pricetag-outline" size={18} color="#15803d" style={{ marginRight: 6 }} />
+              <Text style={styles.sectionTitle}>Apply Coupon / कूपन कोड वापरा</Text>
+            </View>
+          </View>
+
+          {appliedCoupon ? (
+            <View style={styles.appliedCouponCard}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                <Ionicons name="checkmark-circle" size={20} color="#15803d" style={{ marginRight: 8 }} />
+                <View>
+                  <Text style={styles.appliedCouponText}>'{appliedCoupon}' Applied</Text>
+                  <Text style={styles.appliedCouponSub}>₹{couponDiscount} discount applied to your order</Text>
+                </View>
+              </View>
+              <TouchableOpacity onPress={handleRemoveCoupon} style={styles.removeCouponBtn}>
+                <Text style={styles.removeCouponBtnText}>Remove</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View>
+              <View style={styles.couponInputRow}>
+                <TextInput
+                  style={styles.couponTextInput}
+                  placeholder="Enter code (e.g. KISAN50, AGRI100)"
+                  placeholderTextColor="#94a3b8"
+                  value={couponCodeInput}
+                  onChangeText={(val) => {
+                    setCouponCodeInput(val);
+                    if (couponError) setCouponError(null);
+                  }}
+                  autoCapitalize="characters"
+                />
+                <TouchableOpacity
+                  style={styles.applyCouponBtn}
+                  onPress={() => handleApplyCoupon()}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.applyCouponBtnText}>Apply</Text>
+                </TouchableOpacity>
+              </View>
+              {couponError ? <Text style={styles.couponErrorText}>{couponError}</Text> : null}
+
+              {/* Quick Suggestion Pills */}
+              <View style={styles.couponPillsRow}>
+                <Text style={styles.couponPillsLabel}>Available Offers:</Text>
+                <TouchableOpacity
+                  style={styles.couponQuickPill}
+                  onPress={() => {
+                    setCouponCodeInput('KISAN50');
+                    handleApplyCoupon('KISAN50');
+                  }}
+                >
+                  <Text style={styles.couponQuickPillText}>🏷️ KISAN50 (₹50 OFF)</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.couponQuickPill}
+                  onPress={() => {
+                    setCouponCodeInput('AGRI100');
+                    handleApplyCoupon('AGRI100');
+                  }}
+                >
+                  <Text style={styles.couponQuickPillText}>🏷️ AGRI100 (₹100 OFF)</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+        </View>
+
         {/* Bill Summary / बिल तपशील */}
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeaderRow}>
@@ -508,16 +687,48 @@ export const FarmerCheckoutView: React.FC<FarmerCheckoutViewProps> = ({ onNaviga
           </View>
 
           <View style={styles.billRow}>
-            <Text style={styles.billLabel}>Subtotal (2 items) / एकूण किंमत</Text>
+            <Text style={styles.billLabel}>Subtotal ({cartItems.length || 2} items) / एकूण किंमत</Text>
             <Text style={styles.billVal}>₹{rawSubtotal.toLocaleString()}</Text>
           </View>
 
+          {appliedCoupon ? (
+            <View style={styles.billRow}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Ionicons name="pricetag" size={13} color="#15803d" style={{ marginRight: 4 }} />
+                <Text style={styles.billPromoLabel}>Coupon Discount ('{appliedCoupon}')</Text>
+              </View>
+              <Text style={styles.billPromoVal}>-₹{couponDiscount}</Text>
+            </View>
+          ) : (
+            <View style={styles.billRow}>
+              <Text style={[styles.billLabel, { color: '#64748b' }]}>Coupon Code Discount</Text>
+              <Text style={[styles.billVal, { color: '#64748b' }]}>₹0 (No coupon applied)</Text>
+            </View>
+          )}
+
+          {/* Payment Method Discount: COD vs Online / UPI */}
           <View style={styles.billRow}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Ionicons name="pricetag" size={13} color="#15803d" style={{ marginRight: 4 }} />
-              <Text style={styles.billPromoLabel}>Agri Subsidy Promo ('KISANKARIP24')</Text>
+              <Ionicons
+                name={paymentMethod === 'upi' || paymentMethod === 'kcc' ? 'flash' : 'cash-outline'}
+                size={13}
+                color={paymentMethod === 'upi' || paymentMethod === 'kcc' ? '#0891b2' : '#64748b'}
+                style={{ marginRight: 4 }}
+              />
+              <Text style={[styles.billLabel, (paymentMethod === 'upi' || paymentMethod === 'kcc') && { color: '#0891b2', fontWeight: '700' }]}>
+                {paymentMethod === 'upi' || paymentMethod === 'kcc'
+                  ? 'Fast Payment Rebate (UPI Fast Delivery)'
+                  : 'Standard Cash on Delivery (COD)'}
+              </Text>
             </View>
-            <Text style={styles.billPromoVal}>-₹150</Text>
+            <Text
+              style={[
+                styles.billVal,
+                (paymentMethod === 'upi' || paymentMethod === 'kcc') && { color: '#0891b2', fontWeight: '800' },
+              ]}
+            >
+              {paymentMethod === 'upi' || paymentMethod === 'kcc' ? `-₹${upiFastPaymentDiscount}` : '₹0'}
+            </Text>
           </View>
 
           <View style={styles.billRow}>
@@ -640,6 +851,21 @@ export const FarmerCheckoutView: React.FC<FarmerCheckoutViewProps> = ({ onNaviga
           )}
         </TouchableOpacity>
       </View>
+
+      {/* Razorpay Gateway Modal */}
+      <RazorpayCheckoutModal
+        visible={showRazorpayModal}
+        amount={totalPayable}
+        orderTitle="KrushiLink Store Order"
+        orderSubtitle="Certified Seeds & Agri Inputs"
+        prefill={{
+          name: user?.name || undefined,
+          phone: user?.phone || '9822012345',
+          email: user?.email || undefined,
+        }}
+        onSuccess={handleRazorpayOrderSuccess}
+        onClose={() => setShowRazorpayModal(false)}
+      />
     </View>
   );
 };
@@ -1150,6 +1376,98 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 6,
+  },
+  appliedCouponCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#ecfdf5',
+    borderWidth: 1,
+    borderColor: '#a7f3d0',
+    borderRadius: 8,
+    padding: 10,
+    marginTop: 6,
+  },
+  appliedCouponText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#065f46',
+  },
+  appliedCouponSub: {
+    fontSize: 11,
+    color: '#047857',
+    marginTop: 2,
+  },
+  removeCouponBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: '#fee2e2',
+  },
+  removeCouponBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#dc2626',
+  },
+  couponInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 6,
+  },
+  couponTextInput: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    height: 42,
+    fontSize: 13,
+    backgroundColor: '#ffffff',
+    color: '#0f172a',
+  },
+  applyCouponBtn: {
+    backgroundColor: '#15803d',
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    height: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  applyCouponBtnText: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  couponErrorText: {
+    fontSize: 11,
+    color: '#dc2626',
+    marginTop: 4,
+  },
+  couponPillsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 8,
+  },
+  couponPillsLabel: {
+    fontSize: 11,
+    color: '#64748b',
+    fontWeight: '600',
+  },
+  couponQuickPill: {
+    backgroundColor: '#f1f5f9',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 14,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  couponQuickPillText: {
+    fontSize: 11,
+    color: '#15803d',
+    fontWeight: '700',
   },
   billLabel: {
     fontSize: 11,

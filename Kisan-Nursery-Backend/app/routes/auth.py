@@ -2,6 +2,7 @@ import os
 import time
 import uuid
 import base64
+from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from sqlalchemy.orm import Session
 from app.database.database import SessionLocal
@@ -50,6 +51,7 @@ def format_user_dict(user: User) -> dict:
         "banner_url": getattr(user, "banner_url", "") or "",
         "document_url": getattr(user, "document_url", "") or "",
         "role": user.role or "farmer",
+        "roles": getattr(user, "roles", "") or user.role or "farmer",
         "language": user.language or "mr",
         "district": user.district or "Nashik",
         "state": user.state or "Maharashtra",
@@ -225,6 +227,70 @@ def update_profile(user_id: int, request: UpdateProfileRequest, db: Session = De
                 nursery.image_url = request.banner_url.strip()
     if request.document_url is not None:
         user.document_url = request.document_url.strip()
+    
+    # Update active role and multi-role accumulation
+    if request.role is not None:
+        user.role = request.role.strip()
+        existing_roles = [r.strip() for r in (getattr(user, "roles", None) or user.role or "farmer").split(",") if r.strip()]
+        if request.role.strip() not in existing_roles:
+            existing_roles.append(request.role.strip())
+        if request.roles is not None:
+            for r in request.roles.split(","):
+                if r.strip() and r.strip() not in existing_roles:
+                    existing_roles.append(r.strip())
+        user.roles = ",".join(existing_roles)
+    elif request.roles is not None:
+        user.roles = request.roles.strip()
+
+    # Sync or create Nursery or Seller Store entry in database
+    if (user.role in ["nursery", "nursery_owner", "seller"] or any(r in (getattr(user, "roles", "") or "") for r in ["nursery", "seller"])) and user.business_name:
+        try:
+            nursery = db.query(Nursery).filter((Nursery.phone == user.phone) | (Nursery.email == user.email)).first()
+            if not nursery:
+                prefix = "nur" if "nursery" in (user.role or "") else "shop"
+                nur_id = f"{prefix}_{user.id}_{int(time.time())}"
+                new_nursery = Nursery(
+                    id=nur_id,
+                    nursery_id=nur_id,
+                    name=user.business_name.strip(),
+                    nursery_name=user.business_name.strip(),
+                    name_mr=user.business_name.strip(),
+                    owner_name=user.name or ("Agri Store Owner" if user.role == "seller" else "Nursery Owner"),
+                    phone=user.phone or "9800000000",
+                    email=user.email or "",
+                    license_no=user.license_no or (f"LIC-{user.id}-KRUSHI" if user.role == "seller" else f"LIC-{user.id}-NUR"),
+                    address=user.address or f"{user.village_taluka}, {user.district}",
+                    district=user.district or "Nashik",
+                    state=user.state or "Maharashtra",
+                    pincode=user.pincode or "422001",
+                    image_url=user.banner_url or "",
+                    latitude=getattr(request, 'latitude', None) or 19.9975,
+                    longitude=getattr(request, 'longitude', None) or 73.7898,
+                    speciality=user.product_categories or ("Seeds, Fertilizers & Crop Protection" if user.role == "seller" else "Tissue Culture & Grafted Fruit Plants"),
+                    audit_badge="Govt. Licensed Agri-Input Store" if user.role == "seller" else "Govt. Audited & ICAR Certified",
+                    is_verified=True
+                )
+                db.add(new_nursery)
+            else:
+                nursery.name = user.business_name.strip()
+                nursery.name_mr = user.business_name.strip()
+                if user.address:
+                    nursery.address = user.address.strip()
+                if user.district:
+                    nursery.district = user.district.strip()
+                if user.license_no:
+                    nursery.license_no = user.license_no.strip()
+                if user.banner_url:
+                    nursery.image_url = user.banner_url.strip()
+                if user.product_categories:
+                    nursery.speciality = user.product_categories.strip()
+                if getattr(request, 'latitude', None) is not None:
+                    nursery.latitude = request.latitude
+                if getattr(request, 'longitude', None) is not None:
+                    nursery.longitude = request.longitude
+        except Exception as sync_err:
+            print("Warning: Nursery/Shop sync error in update_profile:", sync_err)
+
     if getattr(request, 'latitude', None) is not None and user.phone:
         nursery = db.query(Nursery).filter((Nursery.phone == user.phone) | (Nursery.email == user.email)).first()
         if nursery:

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -8,11 +8,12 @@ import {
   TouchableOpacity,
   Image,
   RefreshControl,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
-import { apiService, CropItem } from '@/services/apiService';
+import { apiService, CropItem, NurseryItem, CatalogProductItem } from '@/services/apiService';
 import { FarmerBottomNav } from '@/components/FarmerBottomNav';
 
 interface FarmerCatalogViewProps {
@@ -29,43 +30,72 @@ export const FarmerCatalogView: React.FC<FarmerCatalogViewProps> = ({
   onBack,
 }) => {
   const { user } = useAuth();
-  const { addToCart, totalCount } = useCart();
+  const { addToCart } = useCart();
 
-  const [searchQuery, setSearchQuery] = useState(initialSearch || 'Mahyco & Fertilizer');
+  // Search box starts empty by default unless explicitly passed
+  const [searchQuery, setSearchQuery] = useState(initialSearch || '');
   const [selectedCategory, setSelectedCategory] = useState(initialCategory || 'All');
+
+  // Filters are unselected by default so the user selects them voluntarily
   const [activeFilters, setActiveFilters] = useState({
-    within10km: true,
-    inStock: true,
-    rating4plus: true,
+    within10km: false,
+    inStock: false,
+    rating4plus: false,
   });
+
+  // Sort option toggles: popularity -> price -> rating
   const [sortOption, setSortOption] = useState<'popularity' | 'price' | 'rating'>('popularity');
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [addedToast, setAddedToast] = useState<string | null>(null);
 
-  const [dbCrops, setDbCrops] = useState<CropItem[]>([]);
+  // Live database states
+  const [fertilizersList, setFertilizersList] = useState<CatalogProductItem[]>([]);
+  const [seedsList, setSeedsList] = useState<CatalogProductItem[]>([]);
+  const [nurseriesList, setNurseriesList] = useState<NurseryItem[]>([]);
+  const [cropsList, setCropsList] = useState<CropItem[]>([]);
 
-  const fetchCrops = async () => {
+  // Update selectedCategory if prop changes
+  useEffect(() => {
+    if (initialCategory) {
+      setSelectedCategory(initialCategory);
+    }
+  }, [initialCategory]);
+
+  useEffect(() => {
+    if (initialSearch !== undefined) {
+      setSearchQuery(initialSearch);
+    }
+  }, [initialSearch]);
+
+  const fetchCatalogData = async () => {
+    setIsLoading(true);
     try {
-      const data = await apiService.getCrops(
-        selectedCategory !== 'All' ? selectedCategory : undefined,
-        searchQuery && searchQuery !== 'Mahyco & Fertilizer' ? searchQuery : undefined,
-        user?.district || 'Nashik'
-      );
-      setDbCrops(data);
+      const [fertRes, seedRes, nurseryRes, cropRes] = await Promise.all([
+        apiService.getFertilizers(),
+        apiService.getSeeds(),
+        apiService.getNurseries(),
+        apiService.getCrops(),
+      ]);
+      setFertilizersList(fertRes || []);
+      setSeedsList(seedRes || []);
+      setNurseriesList(nurseryRes || []);
+      setCropsList(cropRes || []);
     } catch (e) {
-      console.log('Error fetching catalog crops', e);
+      console.log('Error fetching catalog live data:', e);
     } finally {
+      setIsLoading(false);
       setIsRefreshing(false);
     }
   };
 
   useEffect(() => {
-    fetchCrops();
-  }, [selectedCategory]);
+    fetchCatalogData();
+  }, []);
 
   const onRefresh = () => {
     setIsRefreshing(true);
-    fetchCrops();
+    fetchCatalogData();
   };
 
   const showToast = (name: string) => {
@@ -75,113 +105,205 @@ export const FarmerCatalogView: React.FC<FarmerCatalogViewProps> = ({
     }, 2500);
   };
 
+  // Category pills: All, Seeds & Seedlings, Fertilizers, Crop Protection (Irrigation & Organic removed)
   const categoryPills = [
     { id: 'All', label: 'All (सर्व)' },
-    { id: 'Seeds & Seedlings', label: '🌱 Seeds & Seedlings (बियाणे)' },
+    { id: 'Seeds & Seedlings', label: '🌱 Seeds & Seedlings (बियाणे व रोपे)' },
     { id: 'Fertilizers', label: '🧪 Fertilizers (खते)' },
-    { id: 'Pesticides', label: '🛡️ Crop Protection' },
-    { id: 'Irrigation', label: '💧 Irrigation' },
-    { id: 'Organic', label: '🌾 Organic' },
+    { id: 'Pesticides', label: '🛡️ Crop Protection (कीटकनाशके)' },
   ];
 
-  // Static product list matching Image 2 perfectly with live database fallback/extension
-  const defaultCatalogProducts = [
-    {
-      id: 'prod-mahyco-cotton-450g',
-      tag: 'Seeds',
+  // Pesticides / Crop Protection catalog items
+  const pesticideProducts: CatalogProductItem[] = useMemo(
+    () => [
+      {
+        id: 'prod-tata-tafgor-250ml',
+        name: 'Tata Rallis Tafgor Dimethoate 30% EC 250ml',
+        category: 'Pesticides',
+        tag: 'Protection',
+        tagBg: '#ffe4e6',
+        tagColor: '#e11d48',
+        brand: 'TATA RALLIS',
+        rating: '4.7 (89)',
+        subMarathi: 'टाफगोर कीटकनाशक • Sucking Pests Specialist',
+        price: 290,
+        originalPrice: 330,
+        discountLabel: '12% OFF',
+        stockStatus: 'In Stock / त्वरित उपलब्ध',
+        packSize: '250ml Bottle',
+        shopName: 'Samarth Krushi Seva',
+        shopDistance: '2.8 km',
+        available_quantity: 45,
+        description: 'Systemic insecticide for aphid, thrip, and mite control.',
+        imageUrl:
+          'https://images.unsplash.com/photo-1587049352847-4a222e784d38?auto=format&fit=crop&w=600&q=80',
+      },
+      {
+        id: 'prod-bayer-confidor-100ml',
+        name: 'Bayer Confidor Imidacloprid 17.8% SL 100ml',
+        category: 'Pesticides',
+        tag: 'Protection',
+        tagBg: '#ffe4e6',
+        tagColor: '#e11d48',
+        brand: 'BAYER CROPSCIENCE',
+        rating: '4.9 (176)',
+        subMarathi: 'कॉन्फिडोर कीटकनाशक • Broad Spectrum Insecticide',
+        price: 450,
+        originalPrice: 510,
+        discountLabel: '12% OFF',
+        stockStatus: 'In Stock / त्वरित उपलब्ध',
+        packSize: '100ml Bottle',
+        shopName: 'Patil Krushi Kendra',
+        shopDistance: '1.4 km',
+        available_quantity: 60,
+        description: 'Gold standard protection against sucking pests in vegetables and cash crops.',
+        imageUrl:
+          'https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?auto=format&fit=crop&w=600&q=80',
+      },
+      {
+        id: 'prod-dhanuka-omite-500ml',
+        name: 'Dhanuka Omite Propargite 57% EC 500ml',
+        category: 'Pesticides',
+        tag: 'Protection',
+        tagBg: '#ffe4e6',
+        tagColor: '#e11d48',
+        brand: 'DHANUKA AGRITECH',
+        rating: '4.8 (112)',
+        subMarathi: 'ओमाईट कोळीनाशक • True Mite Controller',
+        price: 720,
+        originalPrice: 800,
+        discountLabel: '10% OFF',
+        stockStatus: 'In Stock / त्वरित उपलब्ध',
+        packSize: '500ml Bottle',
+        shopName: 'MahaAgri Sahakari Sanstha',
+        shopDistance: '3.1 km',
+        available_quantity: 35,
+        description: 'Specialized acaricide with rapid knockdown effect on red mites.',
+        imageUrl:
+          'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?auto=format&fit=crop&w=600&q=80',
+      },
+    ],
+    []
+  );
+
+  // Convert crops (nursery saplings) into unified CatalogProductItem
+  const cropProducts: CatalogProductItem[] = useMemo(() => {
+    return cropsList.map((c) => ({
+      id: `crop-${c.id}`,
+      raw_id: c.id,
+      name: `${c.name} (${c.variety}) Certified Saplings`,
+      category: 'Seeds & Seedlings',
+      tag: 'Sapling',
       tagBg: '#dcfce7',
       tagColor: '#15803d',
-      brand: 'MAHYCO',
-      rating: '4.8 (142)',
-      name: 'Mahyco Bollgard II Cotton Seeds 450g',
-      subMarathi: 'बियाणे पाकीट • High Yield Resistance',
-      price: 850,
-      originalPrice: 950,
-      discountLabel: '10% OFF',
-      stockStatus: 'In Stock / त्वरित उपलब्ध',
-      packSize: '450g Pack',
-      shopName: 'Patil Krushi Kendra',
-      shopDistance: '1.4 km',
+      brand: c.nursery_name || 'KrushiLink Certified Hub',
+      rating: `${c.nursery_rating || 4.8} (150)`,
+      subMarathi: `${c.name_mr || 'रोपवाटिका'} • ${c.root_health_grade || 'Grade A'} Root Health`,
+      price: Math.max(1, Math.round((c.price_per_plant || 3.5) * 50)), // 50-plant sapling tray
+      originalPrice: Math.round((c.price_per_plant || 3.5) * 50 * 1.2),
+      discountLabel: '20% OFF',
+      stockStatus: `In Stock / ${c.available_quantity || 1000} plants`,
+      packSize: `Tray of 50 Saplings`,
+      shopName: c.nursery_name || 'Certified Nursery',
+      shopDistance: `${c.nursery_district || 'Nashik'} • 2.5 km`,
+      district: c.nursery_district,
+      available_quantity: c.available_quantity || 1000,
+      description: c.description || `Certified healthy root sapling variety ${c.variety}.`,
       imageUrl:
-        'https://images.unsplash.com/photo-1605000797499-95a51c5269ae?auto=format&fit=crop&w=600&q=80',
-    },
-    {
-      id: 'prod-iffco-nano-dap-500ml',
-      tag: 'Fertilizer',
-      tagBg: '#cffafe',
-      tagColor: '#0891b2',
-      brand: 'IFFCO',
-      rating: '4.9 (310)',
-      name: 'IFFCO Nano DAP Liquid 500ml',
-      subMarathi: 'नॅनो डीएपी द्रव खत • Foliar Spray Tech',
-      price: 600,
-      originalPrice: 650,
-      discountLabel: '8% OFF',
-      stockStatus: 'In Stock / त्वरित उपलब्ध',
-      packSize: '500ml Bottle',
-      shopName: 'MahaAgri Sahakari Sanstha',
-      shopDistance: '3.1 km',
-      imageUrl:
-        'https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?auto=format&fit=crop&w=600&q=80',
-    },
-    {
-      id: 'prod-tata-tafgor-250ml',
-      tag: 'Protection',
-      tagBg: '#ffe4e6',
-      tagColor: '#e11d48',
-      brand: 'TATA RALLIS',
-      rating: '4.7 (89)',
-      name: 'Tata Rallis Tafgor Dimethoate 30% EC 250ml',
-      subMarathi: 'टाफगोर कीटकनाशक • Sucking Pests Specialist',
-      price: 290,
-      originalPrice: 330,
-      discountLabel: '12% OFF',
-      stockStatus: 'In Stock / त्वरित उपलब्ध',
-      packSize: '250ml Bottle',
-      shopName: 'Samarth Krushi Seva',
-      shopDistance: '2.8 km',
-      imageUrl:
-        'https://images.unsplash.com/photo-1587049352847-4a222e784d38?auto=format&fit=crop&w=600&q=80',
-    },
-    {
-      id: 'prod-jain-drip-pipe',
-      tag: 'Irrigation',
-      tagBg: '#e0f2fe',
-      tagColor: '#0284c7',
-      brand: 'JAIN IRRIGATION',
-      rating: '4.8 (204)',
-      name: 'Jain 16mm Drip Lateral Pipe 100m Bundle',
-      subMarathi: 'ठिबक सिंचन नळी • ISI Standard Class 2',
-      price: 1180,
-      originalPrice: 1400,
+        c.image_url ||
+        'https://images.unsplash.com/photo-1592841200221-a6898f307baa?auto=format&fit=crop&w=600&q=80',
+    }));
+  }, [cropsList]);
+
+  // Convert verified nurseries into unified CatalogProductItem
+  const nurseryProducts: CatalogProductItem[] = useMemo(() => {
+    return nurseriesList.map((n) => ({
+      id: `nursery-${n.id}`,
+      raw_id: n.id,
+      name: `${n.name} (Certified Hi-Tech Nursery)`,
+      category: 'Seeds & Seedlings',
+      tag: 'Nursery Hub',
+      tagBg: '#fef3c7',
+      tagColor: '#b45309',
+      brand: n.speciality || 'Govt Verified Nursery',
+      rating: `${n.rating || 4.8} (${n.review_count || 120})`,
+      subMarathi: `प्रमाणित रोपवाटिका • ${n.audit_badge || 'APMC Certified'}`,
+      price: 350,
+      originalPrice: 420,
       discountLabel: '15% OFF',
-      stockStatus: 'In Stock / त्वरित उपलब्ध',
-      packSize: '100m Roll',
-      shopName: 'Godavari Kisan Hardware',
-      shopDistance: '4.5 km',
+      stockStatus: `${(n.total_saplings_available || 50000).toLocaleString()} Saplings in Stock`,
+      packSize: 'Booking / Supply Slot',
+      shopName: n.name,
+      shopDistance: `${n.district || 'Nashik'} (${n.address || ''})`,
+      district: n.district,
+      available_quantity: n.total_saplings_available || 50000,
+      description: `APMC & MahaAgri certified hi-tech nursery in ${n.district}. Disease-free grafting and certified nursery audit score.`,
       imageUrl:
-        'https://images.unsplash.com/photo-1563514227147-6d2ff665a6a0?auto=format&fit=crop&w=600&q=80',
-    },
-    {
-      id: 'prod-multiplex-organic-npk',
-      tag: 'Organic',
-      tagBg: '#dcfce7',
-      tagColor: '#15803d',
-      brand: 'MULTIPLEX ORGANIC',
-      rating: '4.6 (64)',
-      name: 'Multiplex Organic Bio-NPK 1L',
-      subMarathi: 'सेंद्रिय जैविक खत • Soil Microbe Activator',
-      price: 420,
-      originalPrice: 480,
-      discountLabel: '12% OFF',
-      stockStatus: 'In Stock / त्वरित उपलब्ध',
-      packSize: '1L Bottle',
-      shopName: 'Vikas Krushi Dukan',
-      shopDistance: '1.9 km',
-      imageUrl:
-        'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?auto=format&fit=crop&w=600&q=80',
-    },
-  ];
+        n.image_url ||
+        'https://images.unsplash.com/photo-1592841200221-a6898f307baa?auto=format&fit=crop&w=600&q=80',
+    }));
+  }, [nurseriesList]);
+
+  // Real-time pool derivation based on active category
+  const activePool: CatalogProductItem[] = useMemo(() => {
+    if (selectedCategory === 'Fertilizers') {
+      return fertilizersList;
+    }
+    if (selectedCategory === 'Seeds & Seedlings') {
+      return [...seedsList, ...cropProducts, ...nurseryProducts];
+    }
+    if (selectedCategory === 'Pesticides') {
+      return pesticideProducts;
+    }
+    // 'All' - Everything across seeds, fertilizers, crops, nurseries, and crop protection
+    return [...seedsList, ...fertilizersList, ...cropProducts, ...nurseryProducts, ...pesticideProducts];
+  }, [selectedCategory, fertilizersList, seedsList, cropProducts, nurseryProducts, pesticideProducts]);
+
+  // Real-time filtering by search, stock, rating, and distance
+  const filteredProducts = useMemo(() => {
+    return activePool.filter((item) => {
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase().trim();
+        const matches =
+          item.name.toLowerCase().includes(q) ||
+          item.brand.toLowerCase().includes(q) ||
+          item.shopName.toLowerCase().includes(q) ||
+          item.subMarathi.toLowerCase().includes(q) ||
+          item.description.toLowerCase().includes(q);
+        if (!matches) return false;
+      }
+      if (activeFilters.inStock && item.available_quantity <= 0) {
+        return false;
+      }
+      if (activeFilters.rating4plus) {
+        const numericRating = parseFloat(item.rating) || 0;
+        if (numericRating < 4.0) return false;
+      }
+      if (activeFilters.within10km) {
+        const distMatch = item.shopDistance.match(/([\d.]+)\s*km/);
+        if (distMatch && parseFloat(distMatch[1]) > 10) return false;
+      }
+      return true;
+    });
+  }, [activePool, searchQuery, activeFilters]);
+
+  // Real-time dynamic sorting on every single sort button click
+  const sortedProducts = useMemo(() => {
+    const list = [...filteredProducts];
+    if (sortOption === 'price') {
+      list.sort((a, b) => a.price - b.price);
+    } else if (sortOption === 'rating') {
+      list.sort((a, b) => {
+        const rA = parseFloat(a.rating) || 0;
+        const rB = parseFloat(b.rating) || 0;
+        return rB - rA;
+      });
+    } else {
+      // popularity
+      list.sort((a, b) => (b.available_quantity || 100) - (a.available_quantity || 100));
+    }
+    return list;
+  }, [filteredProducts, sortOption]);
 
   return (
     <View style={styles.container}>
@@ -215,7 +337,9 @@ export const FarmerCatalogView: React.FC<FarmerCatalogViewProps> = ({
             </View>
             <View style={styles.locRow}>
               <Ionicons name="location" size={11} color="#64748b" />
-              <Text style={styles.locText}>Nashik, Maharashtra • 15 km</Text>
+              <Text style={styles.locText}>
+                {user?.district || 'Nashik'}, Maharashtra • 15 km
+              </Text>
             </View>
           </View>
         </View>
@@ -252,19 +376,19 @@ export const FarmerCatalogView: React.FC<FarmerCatalogViewProps> = ({
           </View>
         </View>
 
-        {/* Search Bar Input */}
+        {/* Search Bar Input (Empty by default) */}
         <View style={styles.searchBarBox}>
           <Ionicons name="search" size={20} color="#64748b" style={{ marginRight: 8 }} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search inputs, seeds, fertilizers..."
+            placeholder="Search inputs, seeds, fertilizers, nurseries..."
             placeholderTextColor="#94a3b8"
             value={searchQuery}
             onChangeText={setSearchQuery}
           />
           {searchQuery ? (
             <TouchableOpacity onPress={() => setSearchQuery('')} style={{ marginRight: 8 }}>
-              <Ionicons name="close" size={20} color="#64748b" />
+              <Ionicons name="close-circle" size={20} color="#64748b" />
             </TouchableOpacity>
           ) : null}
           <TouchableOpacity activeOpacity={0.7}>
@@ -272,21 +396,20 @@ export const FarmerCatalogView: React.FC<FarmerCatalogViewProps> = ({
           </TouchableOpacity>
         </View>
 
-        {/* Results Counter & Toggle View */}
+        {/* Real-time Results Counter & Info */}
         <View style={styles.resultsRow}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Ionicons name="compass-outline" size={14} color="#15803d" style={{ marginRight: 4 }} />
             <Text style={styles.resultsText}>
-              Showing <Text style={{ fontWeight: '800' }}>48 products</Text> near Nashik (15 km)
+              Showing <Text style={{ fontWeight: '800' }}>{sortedProducts.length} items</Text> near {user?.district || 'Nashik'} (15 km)
             </Text>
           </View>
           <TouchableOpacity style={styles.toggleViewBtn} activeOpacity={0.7}>
             <Ionicons name="swap-horizontal" size={14} color="#15803d" />
-
           </TouchableOpacity>
         </View>
 
-        {/* Horizontal Category Pills */}
+        {/* Horizontal Category Pills (Irrigation & Organic Removed) */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.catPillsScroll}>
           {categoryPills.map((pill) => {
             const isActive = selectedCategory === pill.id;
@@ -323,150 +446,185 @@ export const FarmerCatalogView: React.FC<FarmerCatalogViewProps> = ({
             <Ionicons name="chevron-down" size={12} color="#0f172a" />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.filtersBtn} activeOpacity={0.8}>
+          <TouchableOpacity
+            style={styles.filtersBtn}
+            onPress={() => {
+              // Quick reset or toggle
+              setActiveFilters({ within10km: false, inStock: false, rating4plus: false });
+            }}
+            activeOpacity={0.8}
+          >
             <Ionicons name="options-outline" size={15} color="#ffffff" />
-            <Text style={styles.filtersBtnText}>Filters (3)</Text>
+            <Text style={styles.filtersBtnText}>
+              Filters ({Object.values(activeFilters).filter(Boolean).length})
+            </Text>
           </TouchableOpacity>
         </View>
 
-        {/* Active Filter Tags */}
+        {/* Real-time Toggleable Filter Pills (None pre-selected) */}
         <View style={styles.activeTagsRow}>
-          {activeFilters.within10km ? (
-            <TouchableOpacity
-              style={styles.activeTag}
-              onPress={() =>
-                setActiveFilters((p) => ({ ...p, within10km: !p.within10km }))
-              }
-            >
-              <Text style={styles.activeTagText}>Within 10 km ✕</Text>
-            </TouchableOpacity>
-          ) : null}
+          <TouchableOpacity
+            style={[styles.filterTogglePill, activeFilters.within10km && styles.filterTogglePillActive]}
+            onPress={() => setActiveFilters((p) => ({ ...p, within10km: !p.within10km }))}
+            activeOpacity={0.7}
+          >
+            <Ionicons
+              name={activeFilters.within10km ? 'checkmark-circle' : 'location-outline'}
+              size={13}
+              color={activeFilters.within10km ? '#ffffff' : '#475569'}
+              style={{ marginRight: 4 }}
+            />
+            <Text style={[styles.filterTogglePillText, activeFilters.within10km && styles.filterTogglePillTextActive]}>
+              Within 10 km
+            </Text>
+          </TouchableOpacity>
 
-          {activeFilters.inStock ? (
-            <TouchableOpacity
-              style={styles.activeTag}
-              onPress={() =>
-                setActiveFilters((p) => ({ ...p, inStock: !p.inStock }))
-              }
-            >
-              <Text style={styles.activeTagText}>In Stock ✕</Text>
-            </TouchableOpacity>
-          ) : null}
+          <TouchableOpacity
+            style={[styles.filterTogglePill, activeFilters.inStock && styles.filterTogglePillActive]}
+            onPress={() => setActiveFilters((p) => ({ ...p, inStock: !p.inStock }))}
+            activeOpacity={0.7}
+          >
+            <Ionicons
+              name={activeFilters.inStock ? 'checkmark-circle' : 'cube-outline'}
+              size={13}
+              color={activeFilters.inStock ? '#ffffff' : '#475569'}
+              style={{ marginRight: 4 }}
+            />
+            <Text style={[styles.filterTogglePillText, activeFilters.inStock && styles.filterTogglePillTextActive]}>
+              In Stock
+            </Text>
+          </TouchableOpacity>
 
-          {activeFilters.rating4plus ? (
-            <TouchableOpacity
-              style={styles.activeTag}
-              onPress={() =>
-                setActiveFilters((p) => ({ ...p, rating4plus: !p.rating4plus }))
-              }
-            >
-              <Text style={styles.activeTagText}>Rating 4.0+ ✕</Text>
-            </TouchableOpacity>
-          ) : null}
+          <TouchableOpacity
+            style={[styles.filterTogglePill, activeFilters.rating4plus && styles.filterTogglePillActive]}
+            onPress={() => setActiveFilters((p) => ({ ...p, rating4plus: !p.rating4plus }))}
+            activeOpacity={0.7}
+          >
+            <Ionicons
+              name={activeFilters.rating4plus ? 'star' : 'star-outline'}
+              size={13}
+              color={activeFilters.rating4plus ? '#ffffff' : '#f59e0b'}
+              style={{ marginRight: 4 }}
+            />
+            <Text style={[styles.filterTogglePillText, activeFilters.rating4plus && styles.filterTogglePillTextActive]}>
+              Rating 4.0+
+            </Text>
+          </TouchableOpacity>
         </View>
 
-        {/* Collapsible Refine Row */}
-        <TouchableOpacity style={styles.refineAccordion} activeOpacity={0.7}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Ionicons name="funnel-outline" size={13} color="#475569" style={{ marginRight: 6 }} />
-            <Text style={styles.refineText}>Refine by Price, Radius &amp; Brands</Text>
+        {/* Loading Indicator */}
+        {isLoading && !isRefreshing ? (
+          <View style={{ paddingVertical: 30, alignItems: 'center' }}>
+            <ActivityIndicator size="large" color="#15803d" />
+            <Text style={{ marginTop: 8, fontSize: 13, color: '#64748b' }}>
+              Loading Mandi &amp; Database Products...
+            </Text>
           </View>
-          <Ionicons name="chevron-down" size={14} color="#475569" />
-        </TouchableOpacity>
+        ) : null}
 
-        {/* Products List */}
+        {/* Real-Time Database Products List */}
         <View style={styles.productsList}>
-          {defaultCatalogProducts.map((prod) => (
-            <View key={prod.id} style={styles.catalogCard}>
-              <View style={styles.cardHeaderRow}>
-                <View style={styles.cardImageCol}>
-                  <Image source={{ uri: prod.imageUrl }} style={styles.cardImage} />
-                  <View style={[styles.cardTag, { backgroundColor: prod.tagBg }]}>
-                    <Text style={[styles.cardTagText, { color: prod.tagColor }]}>
-                      {prod.tag}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={styles.cardDetailsCol}>
-                  <View style={styles.brandRatingRow}>
-                    <Text style={styles.brandText}>{prod.brand}</Text>
-                    <View style={styles.ratingRow}>
-                      <Ionicons name="star" size={12} color="#f59e0b" />
-                      <Text style={styles.ratingText}>{prod.rating}</Text>
-                    </View>
-                  </View>
-
-                  <Text style={styles.cardTitle}>{prod.name}</Text>
-                  <Text style={styles.cardSubMarathi}>{prod.subMarathi}</Text>
-
-                  <View style={styles.priceContainer}>
-                    <Text style={styles.catalogPrice}>₹{prod.price}</Text>
-                    <Text style={styles.catalogOriginalPrice}>₹{prod.originalPrice}</Text>
-                    <View style={styles.discountPill}>
-                      <Text style={styles.discountPillText}>{prod.discountLabel}</Text>
-                    </View>
-                  </View>
-                </View>
-              </View>
-
-              {/* Stock and Shop details bar */}
-              <View style={styles.metaRow}>
-                <View style={styles.stockPill}>
-                  <Ionicons name="checkmark-circle" size={12} color="#15803d" />
-                  <Text style={styles.stockPillText}>{prod.stockStatus}</Text>
-                </View>
-                <Text style={styles.packSizeText}>• {prod.packSize}</Text>
-              </View>
-
-              <View style={styles.shopLocationRow}>
-                <Ionicons name="storefront-outline" size={13} color="#64748b" />
-                <Text style={styles.shopLocationText}>
-                  {prod.shopName} ({prod.shopDistance})
-                </Text>
-              </View>
-
-              {/* Action Buttons Row */}
-              <View style={styles.actionButtonsRow}>
-                <TouchableOpacity
-                  style={styles.quickViewBtn}
-                  onPress={() =>
-                    onNavigate('product_details', {
-                      productId: prod.id,
-                      productName: prod.name,
-                    })
-                  }
-                  activeOpacity={0.8}
-                >
-                  <Ionicons name="information-circle-outline" size={16} color="#0f172a" />
-                  <Text style={styles.quickViewBtnText}>Quick View</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.catalogAddBtn}
-                  onPress={() => {
-                    addToCart({
-                      id: prod.id,
-                      name: prod.name,
-                      price: prod.price,
-                      original_price: prod.originalPrice,
-                      pack_size: prod.packSize,
-                      shop_name: prod.shopName,
-                      image_url: prod.imageUrl,
-                    });
-                    showToast(prod.name);
-                  }}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons name="cart" size={16} color="#ffffff" />
-                  <Text style={styles.catalogAddBtnText}>Add / खरेदी करा</Text>
-                </TouchableOpacity>
-              </View>
+          {sortedProducts.length === 0 && !isLoading ? (
+            <View style={styles.emptyContainer}>
+              <Ionicons name="search-outline" size={48} color="#94a3b8" />
+              <Text style={styles.emptyTitle}>No matching products found</Text>
+              <Text style={styles.emptySub}>
+                Try searching with another keyword or selecting a different category.
+              </Text>
             </View>
-          ))}
+          ) : (
+            sortedProducts.map((prod) => (
+              <View key={prod.id} style={styles.catalogCard}>
+                <View style={styles.cardHeaderRow}>
+                  <View style={styles.cardImageCol}>
+                    <Image source={{ uri: prod.imageUrl }} style={styles.cardImage} />
+                    <View style={[styles.cardTag, { backgroundColor: prod.tagBg }]}>
+                      <Text style={[styles.cardTagText, { color: prod.tagColor }]}>
+                        {prod.tag}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.cardDetailsCol}>
+                    <View style={styles.brandRatingRow}>
+                      <Text style={styles.brandText} numberOfLines={1}>{prod.brand}</Text>
+                      <View style={styles.ratingRow}>
+                        <Ionicons name="star" size={12} color="#f59e0b" />
+                        <Text style={styles.ratingText}>{prod.rating}</Text>
+                      </View>
+                    </View>
+
+                    <Text style={styles.cardTitle} numberOfLines={2}>{prod.name}</Text>
+                    <Text style={styles.cardSubMarathi} numberOfLines={1}>{prod.subMarathi}</Text>
+
+                    <View style={styles.priceContainer}>
+                      <Text style={styles.catalogPrice}>₹{prod.price}</Text>
+                      <Text style={styles.catalogOriginalPrice}>₹{prod.originalPrice}</Text>
+                      <View style={styles.discountPill}>
+                        <Text style={styles.discountPillText}>{prod.discountLabel}</Text>
+                      </View>
+                    </View>
+                  </View>
+                </View>
+
+                {/* Stock and Shop details bar */}
+                <View style={styles.metaRow}>
+                  <View style={styles.stockPill}>
+                    <Ionicons name="checkmark-circle" size={12} color="#15803d" />
+                    <Text style={styles.stockPillText}>{prod.stockStatus}</Text>
+                  </View>
+                  <Text style={styles.packSizeText}>• {prod.packSize}</Text>
+                </View>
+
+                <View style={styles.shopLocationRow}>
+                  <Ionicons name="storefront-outline" size={13} color="#64748b" />
+                  <Text style={styles.shopLocationText} numberOfLines={1}>
+                    {prod.shopName} ({prod.shopDistance})
+                  </Text>
+                </View>
+
+                {/* Action Buttons Row */}
+                <View style={styles.actionButtonsRow}>
+                  <TouchableOpacity
+                    style={styles.quickViewBtn}
+                    onPress={() =>
+                      onNavigate('product_details', {
+                        productId: prod.id,
+                        productName: prod.name,
+                      })
+                    }
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="information-circle-outline" size={16} color="#0f172a" />
+                    <Text style={styles.quickViewBtnText}>Quick View</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.catalogAddBtn}
+                    onPress={() => {
+                      addToCart({
+                        id: prod.id,
+                        name: prod.name,
+                        price: prod.price,
+                        original_price: prod.originalPrice,
+                        pack_size: prod.packSize,
+                        shop_name: prod.shopName,
+                        image_url: prod.imageUrl,
+                      });
+                      showToast(prod.name);
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="cart" size={16} color="#ffffff" />
+                    <Text style={styles.catalogAddBtnText}>Add / खरेदी करा</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))
+          )}
         </View>
 
-        <View style={{ height: 20 }} />
+        <View style={{ height: 30 }} />
       </ScrollView>
 
       {/* Sticky Bottom Navigation Bar */}
@@ -519,7 +677,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   backBtn: {
-    paddingRight: 8,
+    padding: 6,
+    marginRight: 6,
   },
   logoBadge: {
     width: 32,
@@ -532,99 +691,104 @@ const styles = StyleSheet.create({
   },
   brandTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '900',
     color: '#0f172a',
-    marginRight: 6,
   },
   farmerPill: {
     backgroundColor: '#dcfce7',
     paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingVertical: 1,
     borderRadius: 4,
+    marginLeft: 6,
   },
   farmerPillText: {
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: 9.5,
+    fontWeight: '800',
     color: '#15803d',
   },
   locRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 2,
-    gap: 3,
+    marginTop: 1,
   },
   locText: {
     fontSize: 11,
     color: '#64748b',
+    marginLeft: 3,
   },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
   iconBtn: {
-    padding: 6,
-    position: 'relative',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#f1f5f9',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   badgeDot: {
     position: 'absolute',
-    top: 4,
-    right: 4,
-    width: 8,
-    height: 8,
+    top: 7,
+    right: 8,
+    width: 7,
+    height: 7,
     borderRadius: 4,
     backgroundColor: '#ef4444',
   },
   scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 20,
+    paddingBottom: 80,
   },
   titleSection: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 10,
   },
   mainTitle: {
-    fontSize: 18,
+    fontSize: 19,
     fontWeight: '900',
     color: '#0f172a',
   },
   subTitleText: {
-    fontSize: 11,
+    fontSize: 11.5,
     color: '#64748b',
     marginTop: 2,
   },
   kisanVerifiedPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f0fdf4',
+    backgroundColor: '#ecfdf5',
     borderWidth: 1,
-    borderColor: '#bbf7d0',
+    borderColor: '#a7f3d0',
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 14,
-    gap: 4,
+    borderRadius: 12,
   },
   greenCircleDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#15803d',
+    backgroundColor: '#10b981',
+    marginRight: 5,
   },
   kisanVerifiedText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#15803d',
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#065f46',
   },
   searchBarBox: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#ffffff',
+    marginHorizontal: 16,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: '#cbd5e1',
-    borderRadius: 10,
     paddingHorizontal: 12,
     height: 44,
     marginBottom: 10,
@@ -638,62 +802,58 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    paddingHorizontal: 16,
+    marginBottom: 8,
   },
   resultsText: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#475569',
   },
   toggleViewBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  toggleViewText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#15803d',
+    padding: 4,
   },
   catPillsScroll: {
-    flexDirection: 'row',
-    marginBottom: 12,
+    paddingLeft: 16,
+    marginBottom: 10,
   },
   catPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 20,
     backgroundColor: '#ffffff',
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 20,
     marginRight: 8,
   },
   catPillActive: {
-    backgroundColor: '#14532d',
-    borderColor: '#14532d',
+    backgroundColor: '#15803d',
+    borderColor: '#15803d',
   },
   catPillText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#475569',
   },
   catPillTextActive: {
     color: '#ffffff',
-    fontWeight: '800',
   },
   sortFilterRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    paddingHorizontal: 16,
+    marginBottom: 8,
   },
   sortDropdownBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f1f5f9',
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
     borderRadius: 8,
-    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    gap: 4,
   },
   sortDropdownText: {
     fontSize: 12,
@@ -703,96 +863,109 @@ const styles = StyleSheet.create({
   filtersBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#15803d',
-    paddingHorizontal: 14,
-    paddingVertical: 7,
+    backgroundColor: '#0f172a',
     borderRadius: 8,
-    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    gap: 5,
   },
   filtersBtnText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#ffffff',
   },
   activeTagsRow: {
     flexDirection: 'row',
+    paddingHorizontal: 16,
+    marginBottom: 12,
     flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 10,
+    gap: 6,
   },
-  activeTag: {
-    backgroundColor: '#dcfce7',
-    borderWidth: 1,
-    borderColor: '#86efac',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 16,
-  },
-  activeTagText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#15803d',
-  },
-  refineAccordion: {
+  filterTogglePill: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
     backgroundColor: '#ffffff',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
-    marginBottom: 14,
+    borderColor: '#cbd5e1',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
   },
-  refineText: {
+  filterTogglePillActive: {
+    backgroundColor: '#15803d',
+    borderColor: '#15803d',
+  },
+  filterTogglePillText: {
     fontSize: 11,
-    fontWeight: '600',
     color: '#475569',
+    fontWeight: '600',
+  },
+  filterTogglePillTextActive: {
+    color: '#ffffff',
+    fontWeight: '700',
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    paddingVertical: 40,
+    paddingHorizontal: 20,
+  },
+  emptyTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#1e293b',
+    marginTop: 10,
+  },
+  emptySub: {
+    fontSize: 12,
+    color: '#64748b',
+    textAlign: 'center',
+    marginTop: 4,
   },
   productsList: {
-    gap: 14,
+    paddingHorizontal: 16,
+    gap: 12,
   },
   catalogCard: {
     backgroundColor: '#ffffff',
-    borderRadius: 14,
-    padding: 14,
+    borderRadius: 12,
+    padding: 12,
     borderWidth: 1,
     borderColor: '#e2e8f0',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
-    shadowRadius: 5,
-    elevation: 3,
+    shadowRadius: 4,
+    elevation: 2,
   },
   cardHeaderRow: {
     flexDirection: 'row',
-    marginBottom: 8,
+    gap: 12,
+    marginBottom: 10,
   },
   cardImageCol: {
-    width: 95,
-    height: 95,
-    borderRadius: 10,
-    overflow: 'hidden',
+    width: 90,
+    height: 90,
+    borderRadius: 8,
     position: 'relative',
-    marginRight: 12,
-    backgroundColor: '#f8fafc',
   },
   cardImage: {
     width: '100%',
     height: '100%',
+    borderRadius: 8,
+    backgroundColor: '#f1f5f9',
   },
   cardTag: {
     position: 'absolute',
-    top: 4,
-    left: 4,
-    paddingHorizontal: 6,
+    top: 5,
+    left: 5,
+    paddingHorizontal: 5,
     paddingVertical: 2,
     borderRadius: 4,
   },
   cardTagText: {
-    fontSize: 9,
+    fontSize: 8.5,
     fontWeight: '800',
+    textTransform: 'uppercase',
   },
   cardDetailsCol: {
     flex: 1,
@@ -809,6 +982,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#64748b',
     textTransform: 'uppercase',
+    maxWidth: '65%',
   },
   ratingRow: {
     flexDirection: 'row',
@@ -888,6 +1062,7 @@ const styles = StyleSheet.create({
   shopLocationText: {
     fontSize: 11,
     color: '#64748b',
+    flex: 1,
   },
   actionButtonsRow: {
     flexDirection: 'row',

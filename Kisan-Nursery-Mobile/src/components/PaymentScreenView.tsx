@@ -11,6 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { HeaderBrand } from '@/components/HeaderBrand';
 import { apiService } from '@/services/apiService';
 import { useAuth } from '@/context/AuthContext';
+import { RazorpayCheckoutModal, RazorpaySuccessData } from '@/components/RazorpayCheckoutModal';
 
 interface PaymentScreenViewProps {
   bookingData: any;
@@ -27,14 +28,21 @@ export const PaymentScreenView: React.FC<PaymentScreenViewProps> = ({
   const [selectedMethod, setSelectedMethod] = useState<string>('upi');
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string>('');
+  const [showRazorpayModal, setShowRazorpayModal] = useState<boolean>(false);
 
   const paymentOptions = [
     {
+      id: 'razorpay',
+      title: 'Razorpay Gateway (UPI, Cards, NetBanking)',
+      desc: 'Official 100% Escrow Protected • Key: rzp_test_U1yHpKgH9fX4ln',
+      icon: 'shield-checkmark',
+      recommended: true,
+    },
+    {
       id: 'upi',
-      title: 'UPI / Google Pay / PhonePe',
+      title: 'Direct UPI / Google Pay / PhonePe',
       desc: 'Instant 0% transaction fee via BHIM UPI',
       icon: 'phone-portrait-outline',
-      recommended: true,
     },
     {
       id: 'kcc',
@@ -56,11 +64,13 @@ export const PaymentScreenView: React.FC<PaymentScreenViewProps> = ({
     },
   ];
 
-  const handlePayNow = async () => {
+  const handleRazorpaySuccess = async (rzpData: RazorpaySuccessData) => {
+    setShowRazorpayModal(false);
     setIsProcessing(true);
     setErrorMessage('');
     try {
-      // Real-time API call to persist order into SQLite database
+      const nowFormatted = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ', ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+
       const orderPayload = {
         user_id: user?.id || 1,
         nursery_id: bookingData.crop?.nursery_id || 1,
@@ -72,18 +82,29 @@ export const PaymentScreenView: React.FC<PaymentScreenViewProps> = ({
         delivery_address: bookingData.deliveryAddress,
         delivery_district: bookingData.deliveryDistrict || 'Nashik',
         contact_phone: bookingData.contactPhone,
+        payment_method: `Razorpay (${rzpData.method})`,
+        payment_id: rzpData.payment_id,
+        razorpay_order_id: rzpData.order_id,
+        placed_at: nowFormatted,
+        delivered_at: 'Pending Delivery',
+        status: 'Confirmed',
       };
 
       const result = await apiService.createOrder(orderPayload);
       if (result) {
         await refreshOrders();
-        onPaymentSuccess(result);
+        onPaymentSuccess(result.order || result);
       }
     } catch (err: any) {
-      setErrorMessage(err.message || 'Payment processing failed. Please try again.');
+      setErrorMessage(err.message || 'Order registration failed. Please try again.');
     } finally {
       setIsProcessing(false);
     }
+  };
+
+  const handlePayNow = async () => {
+    // Open Razorpay Checkout Modal
+    setShowRazorpayModal(true);
   };
 
   return (
@@ -198,13 +219,28 @@ export const PaymentScreenView: React.FC<PaymentScreenViewProps> = ({
           ) : (
             <>
               <Text style={styles.payBtnText}>
-                Pay ₹{bookingData.advanceEscrow20?.toLocaleString()} & Confirm Booking
+                Pay ₹{bookingData.advanceEscrow20?.toLocaleString()} with Razorpay
               </Text>
               <Ionicons name="lock-closed" size={16} color="#ffffff" />
             </>
           )}
         </TouchableOpacity>
       </ScrollView>
+
+      {/* Official Razorpay Payment Sheet */}
+      <RazorpayCheckoutModal
+        visible={showRazorpayModal}
+        amount={bookingData.advanceEscrow20 || 360}
+        orderTitle={bookingData.crop?.name || 'Certified Seedlings'}
+        orderSubtitle="20% Advance Escrow Payment"
+        prefill={{
+          name: user?.name || undefined,
+          phone: bookingData.contactPhone,
+          email: user?.email || undefined,
+        }}
+        onSuccess={handleRazorpaySuccess}
+        onClose={() => setShowRazorpayModal(false)}
+      />
     </View>
   );
 };

@@ -1,10 +1,12 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
+import traceback
 
 from app.database.database import engine, Base
 from app.models import User, OTPVerification, Nursery, Crop, Order, Review, SavedLocation, Notification
-from app.routes import auth, nurseries, crops, orders, recommendations, saved_locations, notifications, reviews, admin
+from app.routes import auth, nurseries, crops, orders, recommendations, saved_locations, notifications, reviews, admin, payment, agriproducts
 from app.database.seed import seed_database
 
 from app.database.compat import ensure_compatibility
@@ -54,6 +56,17 @@ app.include_router(saved_locations.router)
 app.include_router(notifications.router)
 app.include_router(reviews.router)
 app.include_router(admin.router)
+app.include_router(payment.router)
+app.include_router(agriproducts.router)
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    print(f"[KrushiLink Server Error Caught] {request.method} {request.url.path}: {exc}")
+    traceback.print_exc()
+    return JSONResponse(
+        status_code=500,
+        content={"success": False, "detail": str(exc), "error": "InternalServerError"}
+    )
 
 @app.get("/")
 def root():

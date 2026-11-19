@@ -8,6 +8,7 @@ export interface UserProfile {
   email?: string | null;
   avatar_url?: string | null;
   role: string;
+  roles?: string;
   language: string;
   district: string;
   state: string;
@@ -21,6 +22,8 @@ export interface UserProfile {
   product_categories?: string;
   banner_url?: string | null;
   document_url?: string | null;
+  latitude?: number;
+  longitude?: number;
   is_approved?: boolean;
   is_otp_verified?: boolean;
 }
@@ -102,8 +105,38 @@ export interface OrderItem {
   created_at: string;
   farmer_name?: string;
   farmer_phone?: string;
+  contact_phone?: string;
   user_id?: number;
   nursery_id?: string;
+  placed_at?: string;
+  delivered_at?: string;
+  payment_method?: string;
+  payment_id?: string;
+  razorpay_order_id?: string;
+}
+
+export interface CatalogProductItem {
+  id: string;
+  raw_id?: number | string;
+  name: string;
+  category: string;
+  tag: string;
+  tagBg: string;
+  tagColor: string;
+  brand: string;
+  rating: string;
+  subMarathi: string;
+  price: number;
+  originalPrice: number;
+  discountLabel: string;
+  stockStatus: string;
+  packSize: string;
+  shopName: string;
+  shopDistance: string;
+  district?: string;
+  available_quantity: number;
+  description: string;
+  imageUrl: string;
 }
 
 export interface SavedLocationItem {
@@ -296,6 +329,9 @@ class ApiService {
             this.connectionStatus = 'connected';
             this.notifyListeners();
             return savedHost;
+          } else {
+            // Prune dead host from storage
+            AsyncStorage.removeItem('@krushilink_active_host').catch(() => { });
           }
         }
       } catch {
@@ -450,6 +486,10 @@ class ApiService {
       }
       this.connectionStatus = 'offline';
       this.notifyListeners();
+      // Auto-schedule reconnection attempt so app recovers as soon as backend is back
+      setTimeout(() => {
+        this.autoDiscoverWorkingHost(true).catch(() => {});
+      }, 3000);
       throw primaryErr;
     }
   }
@@ -543,8 +583,16 @@ class ApiService {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(profileData),
     });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.detail || 'Profile update failed');
+    const text = await res.text();
+    let json: any = {};
+    try {
+      json = JSON.parse(text);
+    } catch {
+      if (!res.ok) {
+        throw new Error(`Server error (${res.status}): ${text || 'Profile update failed'}`);
+      }
+    }
+    if (!res.ok) throw new Error(json.detail || json.message || 'Profile update failed');
     return json;
   }
 
@@ -744,6 +792,34 @@ class ApiService {
     }
   }
 
+  async getFertilizers(search?: string, district?: string, sort?: string): Promise<CatalogProductItem[]> {
+    try {
+      const params = new URLSearchParams();
+      if (search) params.append('search', search);
+      if (district && district !== 'All') params.append('district', district);
+      if (sort) params.append('sort', sort);
+      const res = await this.request(`/api/fertilizers${params.toString() ? `?${params.toString()}` : ''}`);
+      if (!res.ok) return [];
+      return await res.json();
+    } catch {
+      return [];
+    }
+  }
+
+  async getSeeds(search?: string, district?: string, sort?: string): Promise<CatalogProductItem[]> {
+    try {
+      const params = new URLSearchParams();
+      if (search) params.append('search', search);
+      if (district && district !== 'All') params.append('district', district);
+      if (sort) params.append('sort', sort);
+      const res = await this.request(`/api/seeds${params.toString() ? `?${params.toString()}` : ''}`);
+      if (!res.ok) return [];
+      return await res.json();
+    } catch {
+      return [];
+    }
+  }
+
   // AI & Soil Recommendations
   async getSoilRecommendations(district: string = 'Nashik'): Promise<any> {
     try {
@@ -806,6 +882,11 @@ class ApiService {
     contact_phone: string;
     status?: string;
     expected_delivery?: string;
+    placed_at?: string;
+    delivered_at?: string;
+    payment_method?: string;
+    payment_id?: string;
+    razorpay_order_id?: string;
   }): Promise<any> {
     const res = await this.request('/api/orders', {
       method: 'POST',
@@ -884,14 +965,71 @@ class ApiService {
     }
   }
 
-  async updateOrderStatus(orderId: number, status: string, trackingNumber?: string): Promise<any> {
+  async updateOrderStatus(orderId: number, status: string, trackingNumber?: string, deliveredAt?: string): Promise<any> {
     const res = await this.request(`/api/orders/${orderId}/status`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status, tracking_number: trackingNumber }),
+      body: JSON.stringify({ status, tracking_number: trackingNumber, delivered_at: deliveredAt }),
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.detail || 'Failed to update order status');
+    this.invalidateCache('orders');
+    return json;
+  }
+
+  async markOrderDelivered(orderId: number, deliveredAt?: string): Promise<any> {
+    const res = await this.request(`/api/orders/${orderId}/delivered`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ delivered_at: deliveredAt }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.detail || 'Failed to mark order delivered');
+    this.invalidateCache('orders');
+    return json;
+  }
+
+  // Razorpay Gateway Endpoints
+  async getPaymentConfig(): Promise<{ razorpay_key_id: string; currency: string }> {
+    try {
+      const res = await this.request('/api/payment/config');
+      if (res.ok) {
+        return await res.json();
+      }
+    } catch {
+      // fallback
+    }
+    return { razorpay_key_id: 'rzp_test_U1yHpKgH9fX4ln', currency: 'INR' };
+  }
+
+  async createRazorpayOrder(data: {
+    amount: number;
+    currency?: string;
+    receipt?: string;
+    notes?: Record<string, string>;
+  }): Promise<{ success: boolean; key_id: string; order_id: string; amount: number; currency: string }> {
+    const res = await this.request('/api/payment/razorpay/create-order', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.detail || 'Failed to create Razorpay order');
+    return json;
+  }
+
+  async verifyRazorpayPayment(data: {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature?: string;
+  }): Promise<{ success: boolean; verified: boolean; payment_id: string }> {
+    const res = await this.request('/api/payment/razorpay/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.detail || 'Payment verification failed');
     return json;
   }
 

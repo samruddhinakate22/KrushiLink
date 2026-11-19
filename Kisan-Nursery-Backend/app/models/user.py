@@ -14,6 +14,7 @@ class User(Base):
     banner_url = Column(String(255), nullable=True) # Landscape shop banner
     document_url = Column(String(255), nullable=True) # Uploaded registration document/license
     role = Column(String(50), default="farmer") # farmer, seller, nursery_owner, admin
+    roles = Column(String(100), default="farmer") # Single role or multi-role combo: e.g. farmer,nursery,seller
     language = Column(String(20), default="mr") # mr (Marathi), hi (Hindi), en (English)
     state = Column(String(100), default="Maharashtra")
     district = Column(String(100), default="Nashik")

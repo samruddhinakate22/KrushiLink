@@ -67,10 +67,10 @@ export const NurseryBookingsView: React.FC<NurseryBookingsViewProps> = ({ onNavi
           // Convert any new incoming nursery bookings to BookingItems
           const mapped = liveOrders.map((ord) => ({
             id: `BK-${ord.id || ord.order_number}`,
-            orderNumber: ord.order_number?.startsWith('#') ? ord.order_number : `#${ord.order_number}`,
+            orderNumber: String(ord.order_number || '').startsWith('#') ? String(ord.order_number) : `#${ord.order_number}`,
             farmerName: ord.farmer_name || 'Bhausaheb Thorat (भाऊसाहेब थोरात)',
-            phone: ord.farmer_phone || '+91 98221 44800',
-            location: ord.delivery_district ? `${ord.delivery_district}, Maharashtra` : 'Pimpalgaon Baswant, Nashik',
+            phone: ord.contact_phone || ord.farmer_phone || '+91 98221 44800',
+            location: ord.delivery_address || (ord.delivery_district ? `${ord.delivery_district}, Maharashtra` : 'Pimpalgaon Baswant, Nashik'),
             lat: 20.1747,
             lng: 73.9858,
             distanceKm: 24,

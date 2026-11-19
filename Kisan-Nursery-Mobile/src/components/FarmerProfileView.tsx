@@ -17,6 +17,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '@/context/AuthContext';
 import { FarmerBottomNav } from '@/components/FarmerBottomNav';
 import { resolveImageUrl } from '@/services/apiService';
+import { MultiRoleSwitchModal } from '@/components/MultiRoleSwitchModal';
 
 interface FarmerProfileViewProps {
   onNavigate: (screen: string, params?: any) => void;
@@ -29,6 +30,7 @@ export const FarmerProfileView: React.FC<FarmerProfileViewProps> = ({ onNavigate
   const [isUploading, setIsUploading] = useState<boolean>(false);
   const [showEditModal, setShowEditModal] = useState<boolean>(false);
   const [isSavingProfile, setIsSavingProfile] = useState<boolean>(false);
+  const [roleModalVisible, setRoleModalVisible] = useState<boolean>(false);
 
   // Edit form state
   const [editName, setEditName] = useState<string>(user?.name || '');
@@ -330,6 +332,95 @@ export const FarmerProfileView: React.FC<FarmerProfileViewProps> = ({ onNavigate
           </View>
         </View>
 
+        {/* Section: MULTI-STORE & BUSINESS ROLES */}
+        <Text style={styles.sectionHeader}>MULTI-STORE & BUSINESS ROLES / माझी खाती व व्यवसाय</Text>
+        
+        <View style={styles.multiRoleContainer}>
+          <View style={styles.multiRoleHeader}>
+            <View style={styles.multiRoleBadge}>
+              <Ionicons name="apps" size={14} color="#15803d" />
+              <Text style={styles.multiRoleBadgeText}>Unified Identity / एकच खाते</Text>
+            </View>
+            <TouchableOpacity 
+              style={styles.switchRolePill}
+              onPress={() => setRoleModalVisible(true)}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.switchRolePillText}>बदला / Switch</Text>
+              <Ionicons name="swap-horizontal" size={14} color="#ffffff" style={{ marginLeft: 4 }} />
+            </TouchableOpacity>
+          </View>
+
+          <Text style={styles.multiRoleDesc}>
+            {language === 'mr'
+              ? 'एकाच मोबाईल नंबर व खात्यावर शेतकरी, रोपवाटिका व कृषी सेवा केंद्र (दुकान) व्यवस्थापित करा.'
+              : language === 'hi'
+              ? 'एक ही मोबाइल नंबर व खाते पर किसान, नर्सरी व कृषि सेवा केंद्र (दुकान) प्रबंधित करें।'
+              : 'Manage Farmer, Nursery & Agro-Input shop seamlessly with a single phone & account.'}
+          </Text>
+
+          {/* Quick Switch Grid */}
+          <View style={styles.roleGrid}>
+            {/* Farmer (Current) */}
+            <View style={[styles.roleGridItem, styles.roleGridActive]}>
+              <View style={[styles.roleGridIcon, { backgroundColor: '#dcfce7' }]}>
+                <Ionicons name="leaf" size={20} color="#15803d" />
+              </View>
+              <Text style={styles.roleGridTitle}>
+                {language === 'mr' ? 'शेतकरी' : language === 'hi' ? 'किसान' : 'Farmer'}
+              </Text>
+              <View style={styles.activePill}>
+                <Text style={styles.activePillText}>सक्रिय / Active</Text>
+              </View>
+            </View>
+
+            {/* Nursery */}
+            <TouchableOpacity
+              style={styles.roleGridItem}
+              onPress={() => onNavigate('nursery_dashboard')}
+              activeOpacity={0.75}
+            >
+              <View style={[styles.roleGridIcon, { backgroundColor: '#fef3c7' }]}>
+                <Ionicons name="flower" size={20} color="#d97706" />
+              </View>
+              <Text style={styles.roleGridTitle}>
+                {language === 'mr' ? 'रोपवाटिका' : language === 'hi' ? 'नर्सरी' : 'Nursery'}
+              </Text>
+              <Text style={styles.roleGridAction}>जा / Go →</Text>
+            </TouchableOpacity>
+
+            {/* Seller */}
+            <TouchableOpacity
+              style={styles.roleGridItem}
+              onPress={() => onNavigate('seller_dashboard')}
+              activeOpacity={0.75}
+            >
+              <View style={[styles.roleGridIcon, { backgroundColor: '#e0e7ff' }]}>
+                <Ionicons name="cart" size={20} color="#4338ca" />
+              </View>
+              <Text style={styles.roleGridTitle}>
+                {language === 'mr' ? 'कृषी दुकान' : language === 'hi' ? 'कृषि दुकान' : 'Seller'}
+              </Text>
+              <Text style={styles.roleGridAction}>जा / Go →</Text>
+            </TouchableOpacity>
+
+            {/* Admin (Only if role === 'admin') */}
+            {user?.role === 'admin' && (
+              <TouchableOpacity
+                style={styles.roleGridItem}
+                onPress={() => onNavigate('admin_dashboard')}
+                activeOpacity={0.75}
+              >
+                <View style={[styles.roleGridIcon, { backgroundColor: '#fee2e2' }]}>
+                  <Ionicons name="shield-checkmark" size={20} color="#dc2626" />
+                </View>
+                <Text style={styles.roleGridTitle}>Admin</Text>
+                <Text style={styles.roleGridAction}>जा / Go →</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+
         {/* Section: ACCOUNT & FARM SETTINGS */}
         <Text style={styles.sectionHeader}>ACCOUNT & FARM SETTINGS / खाते आणि शेती माहिती</Text>
 
@@ -589,6 +680,21 @@ export const FarmerProfileView: React.FC<FarmerProfileViewProps> = ({ onNavigate
           </View>
         </View>
       </Modal>
+
+      {/* Multi-Role Switcher Modal */}
+      <MultiRoleSwitchModal
+        visible={roleModalVisible}
+        currentRole="farmer"
+        onClose={() => setRoleModalVisible(false)}
+        onNavigateScreen={onNavigate}
+        onSelectRole={(role) => {
+          setRoleModalVisible(false);
+          if (role === 'farmer') onNavigate('home');
+          else if (role === 'nursery') onNavigate('nursery_dashboard');
+          else if (role === 'seller') onNavigate('seller_dashboard');
+          else if (role === 'admin') onNavigate('admin_dashboard');
+        }}
+      />
 
       {/* Bottom Navigation */}
       <FarmerBottomNav activeTab="profile" onNavigate={onNavigate} />
@@ -1018,5 +1124,112 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
     color: '#ffffff',
+  },
+  multiRoleContainer: {
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 20,
+    borderWidth: 1.5,
+    borderColor: '#bbf7d0',
+    shadowColor: '#15803d',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  multiRoleHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  multiRoleBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f0fdf4',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#86efac',
+  },
+  multiRoleBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#15803d',
+    marginLeft: 4,
+  },
+  switchRolePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#15803d',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+  },
+  switchRolePillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+  multiRoleDesc: {
+    fontSize: 11,
+    color: '#64748b',
+    lineHeight: 16,
+    marginBottom: 12,
+  },
+  roleGrid: {
+    flexDirection: 'row',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  roleGridItem: {
+    flex: 1,
+    minWidth: 90,
+    backgroundColor: '#f8fafc',
+    borderRadius: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  roleGridActive: {
+    backgroundColor: '#f0fdf4',
+    borderColor: '#15803d',
+    borderWidth: 1.5,
+  },
+  roleGridIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+  },
+  roleGridTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0f172a',
+    textAlign: 'center',
+  },
+  activePill: {
+    marginTop: 4,
+    backgroundColor: '#dcfce7',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  activePillText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#15803d',
+  },
+  roleGridAction: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#2563eb',
+    marginTop: 4,
   },
 });

@@ -20,6 +20,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { apiService } from '@/services/apiService';
 import { LanguageKey } from '@/constants/translations';
+import { MultiRoleSwitchModal } from './MultiRoleSwitchModal';
 
 const { width } = Dimensions.get('window');
 
@@ -273,6 +274,7 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
   // Active language state (synced with AuthContext)
   const [adminLang, setAdminLang] = useState<LanguageKey>(language || 'en');
   const [langModalVisible, setLangModalVisible] = useState<boolean>(false);
+  const [roleModalVisible, setRoleModalVisible] = useState<boolean>(false);
   const [reportPeriod, setReportPeriod] = useState<string>('30d');
 
   // Sync when language changes in AuthContext
@@ -818,6 +820,18 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
           </View>
 
           <View style={styles.headerRight}>
+            {/* Quick Role Switcher */}
+            <TouchableOpacity
+              style={[styles.langBtn, { backgroundColor: isDark ? '#064e3b' : '#ecfdf5', borderColor: '#a7f3d0' }]}
+              onPress={() => setRoleModalVisible(true)}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="apps" size={15} color="#059669" />
+              <Text style={[styles.langBtnText, { color: '#065f46', marginLeft: 3 }]}>
+                {adminLang === 'mr' ? 'भूमिका' : adminLang === 'hi' ? 'रोल' : 'ROLE'}
+              </Text>
+            </TouchableOpacity>
+
             {/* Theme Switcher Button (Light / Dark) */}
             <TouchableOpacity
               style={[styles.langBtn, isDark && { backgroundColor: '#1e293b', borderColor: '#334155' }]}
@@ -3907,6 +3921,21 @@ export function AdminHomeDashboardView({ onNavigate }: AdminDashboardProps) {
           </View>
         </TouchableOpacity>
       </Modal>
+
+      {/* Multi-Role Switcher Modal */}
+      <MultiRoleSwitchModal
+        visible={roleModalVisible}
+        currentRole="admin"
+        onClose={() => setRoleModalVisible(false)}
+        onNavigateScreen={onNavigate}
+        onSelectRole={(role) => {
+          setRoleModalVisible(false);
+          if (role === 'farmer') onNavigate('home');
+          else if (role === 'nursery') onNavigate('nursery_dashboard');
+          else if (role === 'seller') onNavigate('seller_dashboard');
+          else if (role === 'admin') onNavigate('admin_dashboard');
+        }}
+      />
     </View>
   );
 }

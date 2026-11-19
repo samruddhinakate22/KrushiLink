@@ -82,6 +82,27 @@ export const BookingConfirmedView: React.FC<BookingConfirmedViewProps> = ({
             <Text style={styles.infoLabel}>Tracking Reference:</Text>
             <Text style={styles.trackingNumber}>{order.tracking_number || 'TRK-983210'}</Text>
           </View>
+
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Booking Placed (नोंदणी वेळ):</Text>
+            <Text style={[styles.infoVal, { fontWeight: '700' }]}>{order.placed_at || order.created_at || 'Just now'}</Text>
+          </View>
+
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Payment Gateway:</Text>
+            <Text style={[styles.infoVal, { color: '#0284c7', fontWeight: '700' }]}>
+              {order.payment_method || 'Razorpay Escrow'}
+            </Text>
+          </View>
+
+          {order.payment_id ? (
+            <View style={styles.infoRow}>
+              <Text style={styles.infoLabel}>Payment Transaction ID:</Text>
+              <Text style={[styles.infoVal, { fontFamily: 'monospace', fontSize: 11 }]}>
+                {order.payment_id}
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         {/* Nursery Preparation Notice */}

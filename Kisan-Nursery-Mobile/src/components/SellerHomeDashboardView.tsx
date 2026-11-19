@@ -22,6 +22,7 @@ import { apiService, resolveImageUrl, CropItem, OrderItem } from '@/services/api
 import { WebView } from 'react-native-webview';
 import { OpenStreetMapPicker, LocationCoordinates } from './OpenStreetMapPicker';
 import { LiveDeliveryTrackingMapModal } from './LiveDeliveryTrackingMapModal';
+import { MultiRoleSwitchModal } from './MultiRoleSwitchModal';
 
 interface SellerHomeDashboardViewProps {
   onNavigate: (screen: string, params?: any) => void;
@@ -45,6 +46,7 @@ export const SellerHomeDashboardView: React.FC<SellerHomeDashboardViewProps> = (
 
   // Core navigation tab state
   const [activeTab, setActiveTab] = useState<SellerTab>('dashboard');
+  const [roleModalVisible, setRoleModalVisible] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -3076,14 +3078,15 @@ export const SellerHomeDashboardView: React.FC<SellerHomeDashboardViewProps> = (
                   <View style={{ flex: 1, marginLeft: 10 }}>
                     <Text style={styles.farmerDetailName}>{ord.farmer_name || 'Rahul Patil'}</Text>
                     <Text style={styles.farmerDetailAddress}>
-                      📍 {ord.delivery_address || ord.delivery_district || 'Niphad, Nashik'} • {ord.farmer_phone || '+91 98231 *****'}
+                      📍 {ord.delivery_address || ord.delivery_district || 'Niphad, Nashik'} • {ord.contact_phone || ord.farmer_phone || '+91 98231 *****'}
                     </Text>
                   </View>
 
                   <TouchableOpacity
                     style={styles.farmerCallIconBtn}
                     onPress={() => {
-                      if (ord.farmer_phone) Linking.openURL(`tel:${ord.farmer_phone}`);
+                      const ph = ord.contact_phone || ord.farmer_phone;
+                      if (ph) Linking.openURL(`tel:${ph}`);
                     }}
                     activeOpacity={0.7}
                   >
@@ -4405,6 +4408,25 @@ export const SellerHomeDashboardView: React.FC<SellerHomeDashboardViewProps> = (
             </Text>
           </TouchableOpacity>
 
+          {/* Multi-Role Quick Switcher */}
+          <TouchableOpacity
+            style={[
+              styles.langPill,
+              {
+                backgroundColor: isDark ? '#064e3b' : '#ecfdf5',
+                borderColor: '#a7f3d0',
+                marginRight: 6,
+              },
+            ]}
+            onPress={() => setRoleModalVisible(true)}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="apps" size={13} color="#059669" style={{ marginRight: 3 }} />
+            <Text style={[styles.langPillText, { color: '#065f46', fontWeight: '800', fontSize: 10 }]}>
+              {language === 'mr' ? 'भूमिका' : language === 'hi' ? 'रोल' : 'ROLE'}
+            </Text>
+          </TouchableOpacity>
+
           <TouchableOpacity
             style={styles.langPill}
             onPress={handleLanguageToggle}
@@ -5236,6 +5258,21 @@ export const SellerHomeDashboardView: React.FC<SellerHomeDashboardViewProps> = (
           </Text>
         </TouchableOpacity>
       </View>
+
+      {/* Multi-Role Switcher Modal */}
+      <MultiRoleSwitchModal
+        visible={roleModalVisible}
+        currentRole="seller"
+        onClose={() => setRoleModalVisible(false)}
+        onNavigateScreen={onNavigate}
+        onSelectRole={(role) => {
+          setRoleModalVisible(false);
+          if (role === 'farmer') onNavigate('home');
+          else if (role === 'nursery') onNavigate('nursery_dashboard');
+          else if (role === 'seller') onNavigate('seller_dashboard');
+          else if (role === 'admin') onNavigate('admin_dashboard');
+        }}
+      />
     </View>
   );
 };

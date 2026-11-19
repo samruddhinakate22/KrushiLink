@@ -75,6 +75,8 @@ class UpdateProfileRequest(BaseModel):
     document_url: Optional[str] = None
     latitude: Optional[float] = None
     longitude: Optional[float] = None
+    role: Optional[str] = None
+    roles: Optional[str] = None
 
 class UploadAvatarBase64Request(BaseModel):
     user_id: int

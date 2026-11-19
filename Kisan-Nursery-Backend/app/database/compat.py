@@ -233,6 +233,55 @@ def _run_compat_migrations(conn):
     except Exception:
         pass
 
+    # 5. Orders table compatibility (Real-time timestamps & Razorpay integration)
+    cur.execute("PRAGMA table_info(orders)")
+    o_cols = {row[1] for row in cur.fetchall()}
+    compat_orders = [
+        ("farmer_name", "TEXT"),
+        ("placed_at", "TEXT"),
+        ("delivered_at", "TEXT"),
+        ("payment_method", "TEXT DEFAULT 'Razorpay'"),
+        ("payment_id", "TEXT"),
+        ("razorpay_order_id", "TEXT")
+    ]
+    for col, defn in compat_orders:
+        if col not in o_cols:
+            try:
+                cur.execute(f"ALTER TABLE orders ADD COLUMN {col} {defn}")
+            except Exception:
+                pass
+
+    # Backfill human-readable real-time timestamps for any existing orders
+    try:
+        cur.execute("SELECT id, created_at, status, placed_at, delivered_at, order_number FROM orders")
+        rows = cur.fetchall()
+        for r_id, r_created, r_status, r_placed, r_delivered, r_ordnum in rows:
+            updates = []
+            params = []
+            if not r_placed:
+                from datetime import datetime
+                try:
+                    dt = datetime.fromisoformat(str(r_created).replace('Z', ''))
+                    placed_str = dt.strftime("%d %b %Y, %I:%M %p")
+                except Exception:
+                    placed_str = datetime.now().strftime("%d %b %Y, %I:%M %p")
+                updates.append("placed_at = ?")
+                params.append(placed_str)
+            if not r_delivered and r_status and any(s in str(r_status).lower() for s in ["delivered", "completed", "सज्ज"]):
+                from datetime import datetime
+                try:
+                    dt = datetime.fromisoformat(str(r_created).replace('Z', ''))
+                    deliv_str = dt.strftime("%d %b %Y, %I:%M %p")
+                except Exception:
+                    deliv_str = datetime.now().strftime("%d %b %Y, %I:%M %p")
+                updates.append("delivered_at = ?")
+                params.append(deliv_str)
+            if updates:
+                params.append(r_id)
+                cur.execute(f"UPDATE orders SET {', '.join(updates)} WHERE id = ?", tuple(params))
+    except Exception as e:
+        print(f"[COMPAT NOTICE] Orders backfill notice: {e}")
+
 if __name__ == "__main__":
     ensure_compatibility()
     print("Compatibility verified & real-time inventory seeded successfully.")

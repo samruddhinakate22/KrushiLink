@@ -12,6 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/context/AuthContext';
 import { NurseryBottomNav } from '@/components/NurseryBottomNav';
+import { MultiRoleSwitchModal } from '@/components/MultiRoleSwitchModal';
 import { apiService } from '@/services/apiService';
 
 interface NurseryHomeDashboardViewProps {
@@ -22,6 +23,7 @@ export const NurseryHomeDashboardView: React.FC<NurseryHomeDashboardViewProps> =
   onNavigate,
 }) => {
   const { user, language, setLanguage } = useAuth();
+  const [roleModalVisible, setRoleModalVisible] = useState(false);
   const [isOpenForOrders, setIsOpenForOrders] = useState(true);
   const [totalSaplings, setTotalSaplings] = useState('68,500');
   const [totalVarieties, setTotalVarieties] = useState('42 Types');
@@ -105,6 +107,14 @@ export const NurseryHomeDashboardView: React.FC<NurseryHomeDashboardViewProps> =
 
         {/* Language & Notification Bell */}
         <View style={styles.headerRightActions}>
+          <TouchableOpacity
+            style={styles.roleSwitchBtn}
+            activeOpacity={0.7}
+            onPress={() => setRoleModalVisible(true)}
+          >
+            <Ionicons name="apps" size={17} color="#059669" />
+          </TouchableOpacity>
+
           <View style={styles.langCapsule}>
             <TouchableOpacity
               style={[styles.langOption, language === 'mr' && styles.langOptionActive]}
@@ -559,6 +569,21 @@ export const NurseryHomeDashboardView: React.FC<NurseryHomeDashboardViewProps> =
         </View>
       </ScrollView>
 
+      {/* Multi-Role Switcher Modal */}
+      <MultiRoleSwitchModal
+        visible={roleModalVisible}
+        currentRole="nursery"
+        onClose={() => setRoleModalVisible(false)}
+        onNavigateScreen={onNavigate}
+        onSelectRole={(role) => {
+          setRoleModalVisible(false);
+          if (role === 'farmer') onNavigate('home');
+          else if (role === 'nursery') onNavigate('nursery_dashboard');
+          else if (role === 'seller') onNavigate('seller_dashboard');
+          else if (role === 'admin') onNavigate('admin_dashboard');
+        }}
+      />
+
       {/* Bottom Navigation Bar */}
       <NurseryBottomNav activeTab="home" onNavigate={onNavigate} />
     </View>
@@ -645,6 +670,17 @@ const styles = StyleSheet.create({
   },
   langTextActive: {
     color: '#ffffff',
+  },
+  roleSwitchBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#ecfdf5',
+    borderWidth: 1,
+    borderColor: '#a7f3d0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 6,
   },
   notifBtn: {
     width: 36,

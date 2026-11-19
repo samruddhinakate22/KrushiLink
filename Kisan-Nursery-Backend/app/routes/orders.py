@@ -44,7 +44,7 @@ def list_all_orders(
             "id": order.id,
             "order_number": order.order_number,
             "user_id": order.user_id,
-            "farmer_name": user.name if user and user.name else "Farmer Member",
+            "farmer_name": order.farmer_name or (user.name if user and user.name else "Farmer Member"),
             "farmer_phone": order.contact_phone or (user.phone if user else "9822000000"),
             "nursery_id": order.nursery_id,
             "crop_name": order.crop_name,
@@ -59,7 +59,12 @@ def list_all_orders(
             "delivery_district": order.delivery_district,
             "transit_temperature": order.transit_temperature,
             "expected_delivery": order.expected_delivery,
-            "created_at": order.created_at.isoformat() if order.created_at else ""
+            "created_at": order.created_at.isoformat() if order.created_at else "",
+            "placed_at": order.placed_at or (order.created_at.strftime("%d %b %Y, %I:%M %p") if order.created_at else datetime.now().strftime("%d %b %Y, %I:%M %p")),
+            "delivered_at": order.delivered_at or ("Pending Delivery" if order.status not in ["Delivered", "Completed"] else (order.created_at.strftime("%d %b %Y, %I:%M %p") if order.created_at else datetime.now().strftime("%d %b %Y, %I:%M %p"))),
+            "payment_method": order.payment_method or "Razorpay Escrow",
+            "payment_id": order.payment_id or f"pay_{order.order_number}",
+            "razorpay_order_id": order.razorpay_order_id or ""
         }
         for order, user in results
     ]
@@ -106,7 +111,8 @@ def update_order_status(
     db: Session = Depends(get_db)
 ):
     """
-    Real-time status synchronization for seller action: Accept Order, Reject, Mark Ready for Dispatch.
+    Real-time status synchronization for seller action: Accept Order, Reject, Mark Ready for Dispatch, Delivered.
+    Stores exact delivery date and time in real time when order is delivered.
     """
     order = db.query(Order).filter(Order.id == order_id).first()
     if not order:
@@ -117,6 +123,12 @@ def update_order_status(
         order.tracking_number = request.tracking_number
     elif request.status in ["Dispatched", "In Transit"] and not order.tracking_number:
         order.tracking_number = f"TRK-MH-{uuid.uuid4().hex[:6].upper()}"
+
+    # Record real-time delivery timestamp when marked Delivered or Completed
+    if request.delivered_at:
+        order.delivered_at = request.delivered_at
+    elif request.status in ["Delivered", "Completed"] and not order.delivered_at:
+        order.delivered_at = datetime.now().strftime("%d %b %Y, %I:%M %p")
         
     db.commit()
     db.refresh(order)
@@ -128,7 +140,41 @@ def update_order_status(
             "id": order.id,
             "order_number": order.order_number,
             "status": order.status,
-            "tracking_number": order.tracking_number
+            "tracking_number": order.tracking_number,
+            "placed_at": order.placed_at,
+            "delivered_at": order.delivered_at
+        }
+    }
+
+
+@router.patch("/{order_id}/delivered")
+def mark_order_delivered(
+    order_id: int,
+    delivered_at: Optional[str] = None,
+    db: Session = Depends(get_db)
+):
+    """
+    Real-time customer or driver delivery confirmation endpoint.
+    Records the exact local timestamp when order is physically received.
+    """
+    order = db.query(Order).filter(Order.id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    order.status = "Delivered"
+    order.delivered_at = delivered_at or datetime.now().strftime("%d %b %Y, %I:%M %p")
+    db.commit()
+    db.refresh(order)
+
+    return {
+        "success": True,
+        "message": f"Order #{order.order_number} confirmed delivered on {order.delivered_at}",
+        "order": {
+            "id": order.id,
+            "order_number": order.order_number,
+            "status": order.status,
+            "placed_at": order.placed_at,
+            "delivered_at": order.delivered_at
         }
     }
 
@@ -137,10 +183,15 @@ def update_order_status(
 def create_order(request: OrderCreateRequest, db: Session = Depends(get_db)):
     order_num = f"KL-{uuid.uuid4().hex[:5].upper()}"
     tracking_num = f"TRK-MH-{uuid.uuid4().hex[:5].upper()}"
+    now_time = datetime.now().strftime("%d %b %Y, %I:%M %p")
     
+    farmer_user = db.query(User).filter(User.id == request.user_id).first()
+    resolved_farmer_name = request.farmer_name or (farmer_user.name if farmer_user and farmer_user.name else "Farmer Member")
+
     new_order = Order(
         order_number=order_num,
         user_id=request.user_id,
+        farmer_name=resolved_farmer_name,
         nursery_id=str(request.nursery_id) if request.nursery_id is not None else None,
         crop_name=request.crop_name,
         variety=request.variety,
@@ -154,7 +205,12 @@ def create_order(request: OrderCreateRequest, db: Session = Depends(get_db)):
         contact_phone=request.contact_phone,
         tracking_number=tracking_num,
         transit_temperature="22°C - 24°C Climate Monitored",
-        expected_delivery=request.expected_delivery or "Tomorrow, 2:00 PM"
+        expected_delivery=request.expected_delivery or "Tomorrow, 2:00 PM",
+        placed_at=request.placed_at or now_time,
+        delivered_at=request.delivered_at,
+        payment_method=request.payment_method or "Razorpay Escrow",
+        payment_id=request.payment_id or f"pay_rzp_{uuid.uuid4().hex[:8]}",
+        razorpay_order_id=request.razorpay_order_id or ""
     )
     db.add(new_order)
     db.commit()
@@ -166,6 +222,7 @@ def create_order(request: OrderCreateRequest, db: Session = Depends(get_db)):
         "order": {
             "id": new_order.id,
             "order_number": new_order.order_number,
+            "farmer_name": new_order.farmer_name,
             "crop_name": new_order.crop_name,
             "variety": new_order.variety,
             "quantity": new_order.quantity,
@@ -175,7 +232,12 @@ def create_order(request: OrderCreateRequest, db: Session = Depends(get_db)):
             "tracking_number": new_order.tracking_number,
             "delivery_address": new_order.delivery_address,
             "expected_delivery": new_order.expected_delivery,
-            "created_at": new_order.created_at.isoformat()
+            "created_at": new_order.created_at.isoformat(),
+            "placed_at": new_order.placed_at,
+            "delivered_at": new_order.delivered_at,
+            "payment_method": new_order.payment_method,
+            "payment_id": new_order.payment_id,
+            "razorpay_order_id": new_order.razorpay_order_id
         }
     }
 
@@ -186,6 +248,7 @@ def get_user_orders(user_id: int, db: Session = Depends(get_db)):
         {
             "id": o.id,
             "order_number": o.order_number,
+            "farmer_name": o.farmer_name,
             "crop_name": o.crop_name,
             "variety": o.variety,
             "quantity": o.quantity,
@@ -198,7 +261,12 @@ def get_user_orders(user_id: int, db: Session = Depends(get_db)):
             "delivery_district": o.delivery_district,
             "transit_temperature": o.transit_temperature,
             "expected_delivery": o.expected_delivery,
-            "created_at": o.created_at.isoformat()
+            "created_at": o.created_at.isoformat() if o.created_at else "",
+            "placed_at": o.placed_at or (o.created_at.strftime("%d %b %Y, %I:%M %p") if o.created_at else datetime.now().strftime("%d %b %Y, %I:%M %p")),
+            "delivered_at": o.delivered_at or ("Pending Delivery" if o.status not in ["Delivered", "Completed"] else (o.created_at.strftime("%d %b %Y, %I:%M %p") if o.created_at else datetime.now().strftime("%d %b %Y, %I:%M %p"))),
+            "payment_method": o.payment_method or "Razorpay Escrow",
+            "payment_id": o.payment_id or f"pay_{o.order_number}",
+            "razorpay_order_id": o.razorpay_order_id or ""
         }
         for o in orders
     ]
@@ -215,10 +283,16 @@ def get_order_tracking(order_id: int, db: Session = Depends(get_db)):
         "variety": order.variety,
         "quantity": order.quantity,
         "total_amount": order.total_amount,
+        "advance_escrow_paid": order.advance_escrow_paid,
         "status": order.status,
         "tracking_number": order.tracking_number,
         "delivery_address": order.delivery_address,
         "transit_temperature": order.transit_temperature,
         "expected_delivery": order.expected_delivery,
-        "created_at": order.created_at.isoformat()
+        "created_at": order.created_at.isoformat() if order.created_at else "",
+        "placed_at": order.placed_at or (order.created_at.strftime("%d %b %Y, %I:%M %p") if order.created_at else datetime.now().strftime("%d %b %Y, %I:%M %p")),
+        "delivered_at": order.delivered_at or ("Pending Delivery" if order.status not in ["Delivered", "Completed"] else (order.created_at.strftime("%d %b %Y, %I:%M %p") if order.created_at else datetime.now().strftime("%d %b %Y, %I:%M %p"))),
+        "payment_method": order.payment_method or "Razorpay Escrow",
+        "payment_id": order.payment_id or f"pay_{order.order_number}",
+        "razorpay_order_id": order.razorpay_order_id or ""
     }

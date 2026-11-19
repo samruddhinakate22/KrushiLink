@@ -3,9 +3,16 @@ import Constants from 'expo-constants';
 
 /**
  * The current active computer LAN IP discovered on the network.
+ * Primary: Windows Mobile Hotspot IP (192.168.137.1) and Ethernet (192.168.30.247)
  */
-export const ACTIVE_MACHINE_LAN_IP = '10.11.78.182';
-export const KNOWN_LAN_IPS = ['10.11.78.182', '192.168.1.5', '192.168.25.21', '192.168.137.1'];
+export const ACTIVE_MACHINE_LAN_IP = '192.168.137.1';
+export const KNOWN_LAN_IPS = [
+  '192.168.137.1',
+  '192.168.30.247',
+  '192.168.1.5',
+  '192.168.25.21',
+  '10.11.78.182'
+];
 
 let customApiUrlOverride: string | null = null;
 
@@ -111,21 +118,20 @@ export const getCandidateApiUrls = (): string[] => {
     return candidates;
   }
 
-  // 2. Metro/Expo auto-detected host IP (Physical Device & Simulator)
+  // 2. Active Machine LAN IPs (Direct Hotspot 192.168.137.1 & Ethernet 192.168.30.247)
+  addCandidate(`http://${ACTIVE_MACHINE_LAN_IP}:8000`);
+  KNOWN_LAN_IPS.forEach((ip) => addCandidate(`http://${ip}:8000`));
+
+  // 3. Metro/Expo auto-detected host IP (Physical Device & Simulator)
   const detected = getDetectedHost();
-  if (detected) {
+  if (detected && detected !== '10.11.78.182') {
     addCandidate(`http://${detected}:8000`);
   }
 
-  // 3. Environment variable if provided
+  // 4. Environment variable if provided
   if (process.env.EXPO_PUBLIC_API_URL) {
     addCandidate(process.env.EXPO_PUBLIC_API_URL);
   }
-
-  // 4. Current Machine LAN IP (Direct Wi-Fi / Hotspot testing)
-  addCandidate(`http://${ACTIVE_MACHINE_LAN_IP}:8000`);
-  // 4. Current Machine LAN IPs (Direct Wi-Fi / Hotspot testing)
-  KNOWN_LAN_IPS.forEach((ip) => addCandidate(`http://${ip}:8000`));
 
   // 5. Common Android Emulator Loopback
   addCandidate('http://10.0.2.2:8000');

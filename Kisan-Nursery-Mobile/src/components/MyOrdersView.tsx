@@ -127,7 +127,16 @@ export const MyOrdersView: React.FC<MyOrdersViewProps> = ({
                 <View style={styles.cardHeader}>
                   <View>
                     <Text style={styles.orderNo}>#{order.order_number || `KN-${order.id}982`}</Text>
-                    <Text style={styles.orderDate}>{order.created_at || 'Recent'}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
+                      <Ionicons name="time-outline" size={11} color="#059669" style={{ marginRight: 3 }} />
+                      <Text style={styles.orderDate}>Placed: {order.placed_at || order.created_at || 'Recent'}</Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 1 }}>
+                      <Ionicons name="cube-outline" size={11} color="#d97706" style={{ marginRight: 3 }} />
+                      <Text style={{ fontSize: 11, color: '#475569', fontWeight: '500' }}>
+                        Delivery: {order.delivered_at || order.expected_delivery || 'In Transit'}
+                      </Text>
+                    </View>
                   </View>
                   <View style={[styles.statusBadge, { backgroundColor: st.bg }]}>
                     <Text style={[styles.statusText, { color: st.text }]}>{st.label}</Text>
@@ -161,6 +170,15 @@ export const MyOrdersView: React.FC<MyOrdersViewProps> = ({
                     </Text>
                   </View>
                 </View>
+
+                {order.payment_id ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#f0fdf4', padding: 6, borderRadius: 8, marginTop: 8, borderWidth: 1, borderColor: '#bbf7d0' }}>
+                    <Ionicons name="shield-checkmark" size={13} color="#15803d" style={{ marginRight: 5 }} />
+                    <Text style={{ fontSize: 11, color: '#166534', fontWeight: '600' }}>
+                      {order.payment_method || 'Razorpay Escrow'} • Ref: {order.payment_id}
+                    </Text>
+                  </View>
+                ) : null}
 
                 <View style={styles.cardFooter}>
                   <View style={styles.tempBadge}>

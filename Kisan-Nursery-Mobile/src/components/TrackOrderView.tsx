@@ -43,12 +43,14 @@ export const TrackOrderView: React.FC<TrackOrderViewProps> = ({ orderId, onBack,
   if (isLoading) return <LoadingStateView message="Connecting to live climate sensors and GPS transit telemetry..." />;
   if (error || !order) return <ErrorStateView message={error || 'Unable to track order'} onRetry={onBack} />;
 
+  const isDelivered = order.status === 'Delivered' || order.status === 'Completed';
+
   const steps = [
     {
       title: 'Order Confirmed & Escrow Locked',
       desc: '20% advance secured in Govt. Escrow. Order dispatched to nursery.',
       done: true,
-      time: 'Completed',
+      time: order.placed_at || order.created_at || 'Completed',
     },
     {
       title: 'Root-Hardening & ICAR Audit Tagged',
@@ -59,15 +61,17 @@ export const TrackOrderView: React.FC<TrackOrderViewProps> = ({ orderId, onBack,
     {
       title: 'In Transit with Climate Monitoring',
       desc: `Live telemetry: ${order.transit_temperature || '22.4°C'} • 68% Humidity • Aerated transit`,
-      done: true,
-      active: true,
-      time: 'Live Now',
+      done: isDelivered || order.status === 'In Transit' || order.status === 'Dispatched',
+      active: !isDelivered,
+      time: isDelivered ? 'Passed' : 'Live Now',
     },
     {
-      title: 'Out for Farm Delivery & Inspection',
-      desc: 'Driver arrives at farm. Physical root check before remaining payment.',
-      done: false,
-      time: 'Expected Soon',
+      title: isDelivered ? 'Order Delivered & Root Verified' : 'Out for Farm Delivery & Inspection',
+      desc: isDelivered
+        ? `Delivered on ${order.delivered_at || 'Today'}. Tap root verified healthy.`
+        : 'Driver arrives at farm. Physical root check before remaining payment.',
+      done: isDelivered,
+      time: isDelivered ? (order.delivered_at || 'Delivered') : (order.expected_delivery || 'Expected Soon'),
     },
   ];
 
@@ -88,6 +92,30 @@ export const TrackOrderView: React.FC<TrackOrderViewProps> = ({ orderId, onBack,
 
           <Text style={styles.cropTitle}>{order.crop_name}</Text>
           <Text style={styles.varietySub}>Variety: {order.variety} • {order.quantity} Saplings</Text>
+
+          {/* Real-time Order Timestamps & Payment Strip */}
+          <View style={{ backgroundColor: 'rgba(255, 255, 255, 0.1)', borderRadius: 10, padding: 8, marginVertical: 8, gap: 4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Ionicons name="time-outline" size={13} color="#a7f3d0" style={{ marginRight: 5 }} />
+              <Text style={{ fontSize: 11, color: '#ecfdf5' }}>
+                नोंदणी दिनांक व वेळ (Placed): <Text style={{ fontWeight: '700', color: '#ffffff' }}>{order.placed_at || order.created_at || 'Recent'}</Text>
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Ionicons name="cube-outline" size={13} color="#fde047" style={{ marginRight: 5 }} />
+              <Text style={{ fontSize: 11, color: '#fef9c3' }}>
+                प्राप्त / वितरण वेळ (Delivered): <Text style={{ fontWeight: '700', color: '#ffffff' }}>{order.delivered_at || order.expected_delivery || 'In Transit'}</Text>
+              </Text>
+            </View>
+            {order.payment_id ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Ionicons name="shield-checkmark" size={13} color="#38bdf8" style={{ marginRight: 5 }} />
+                <Text style={{ fontSize: 10, color: '#bae6fd' }}>
+                  {order.payment_method || 'Razorpay Escrow'} • Ref: {order.payment_id}
+                </Text>
+              </View>
+            ) : null}
+          </View>
 
           {/* Telemetry Sensor Dashboard */}
           <View style={styles.telemetryBox}>
