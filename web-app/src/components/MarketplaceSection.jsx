@@ -479,7 +479,7 @@ export const MarketplaceSection = ({
                     fontWeight: '800',
                   }}
                 >
-                  ICAR Certified
+                  {language === 'mr' ? 'बियाणे व वाण' : language === 'hi' ? 'बीज और किस्में' : 'Seeds & Cultivars'}
                 </span>
               </div>
 
@@ -650,9 +650,122 @@ export const MarketplaceSection = ({
       </div>
 
       {/* ======================================================== */}
+      {/* E. Compact Product Preview ("Browse Agricultural Products")*/}
+      {/* ======================================================== */}
+      <div id="catalog-products" style={{ marginBottom: '48px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', flexWrap: 'wrap', gap: '10px' }}>
+          <div>
+            <h3 style={{ fontSize: '20px', fontWeight: '900', color: '#0f172a', margin: '0 0 4px 0' }}>
+              {t('browseProductsTitle')}
+            </h3>
+            <p style={{ fontSize: '13px', color: '#64748b', margin: 0 }}>
+              {t('browseProductsSubtitle')}
+            </p>
+          </div>
+
+          <button
+            onClick={() => onNavigateToCatalog ? onNavigateToCatalog() : onNavigateToShops()}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: '#059669',
+              fontWeight: '800',
+              fontSize: '13.5px',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '4px',
+            }}
+          >
+            <span>{t('viewAll')} ({products.length})</span>
+            <ArrowRight size={16} />
+          </button>
+        </div>
+
+        {loading ? (
+          <div style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
+            <Loader2 size={24} className="spin" style={{ margin: '0 auto 8px auto' }} />
+            <div>Loading certified catalog products...</div>
+          </div>
+        ) : (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))',
+              gap: '18px',
+            }}
+          >
+            {featuredProducts.map((prod) => (
+              <div
+                key={prod.crop_id || prod.id}
+                className="card"
+                style={{
+                  borderRadius: '16px',
+                  padding: '16px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  border: '1px solid #e2e8f0',
+                  boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
+                  transition: 'all 0.2s ease',
+                  cursor: 'pointer',
+                }}
+                onClick={() => onSelectProduct ? onSelectProduct(prod) : onNavigateToCatalog()}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.transform = 'translateY(-3px)';
+                  e.currentTarget.style.boxShadow = '0 8px 18px rgba(0,0,0,0.08)';
+                  e.currentTarget.style.borderColor = '#059669';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.transform = 'translateY(0)';
+                  e.currentTarget.style.boxShadow = '0 2px 6px rgba(0,0,0,0.03)';
+                  e.currentTarget.style.borderColor = '#e2e8f0';
+                }}
+              >
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                    <span className="badge badge-green" style={{ fontSize: '10.5px' }}>
+                      <ShieldCheck size={11} /> {prod.category}
+                    </span>
+                    <span style={{ fontSize: '11px', color: '#64748b' }}>
+                      {prod.variety}
+                    </span>
+                  </div>
+
+                  <h4 style={{ fontSize: '16px', fontWeight: '800', color: '#0f172a', margin: '4px 0 6px', lineHeight: '1.25' }}>
+                    {language === 'mr' && prod.name_mr ? `${prod.name_mr} (${prod.name})` : prod.name}
+                  </h4>
+
+                  {/* Genuine Price from database */}
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', marginBottom: '8px' }}>
+                    <span style={{ fontSize: '20px', fontWeight: '900', color: '#059669' }}>
+                      ₹{prod.price_per_plant}
+                    </span>
+                    <span style={{ fontSize: '11px', color: '#64748b' }}>/ {prod.unit || 'unit'}</span>
+                  </div>
+
+                  {/* Genuine Stock from database */}
+                  <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '6px 10px', fontSize: '11.5px', color: '#475569', marginBottom: '8px' }}>
+                    Available: <strong style={{ color: Number(prod.available_quantity) > 0 ? '#15803d' : '#ef4444' }}>{Number(prod.available_quantity || 0).toLocaleString('en-IN')}</strong> • Min: <strong>{prod.min_order_qty || 25}</strong>
+                  </div>
+                </div>
+
+                <div style={{ paddingTop: '10px', marginTop: '12px', borderTop: '1px solid #f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span style={{ fontSize: '12px', fontWeight: '800', color: '#059669' }}>
+                    View Details
+                  </span>
+                  <ArrowRight size={13} color="#059669" />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* ======================================================== */}
       {/* C. Featured Nurseries Section                            */}
       {/* ======================================================== */}
-      <div style={{ marginBottom: '48px' }}>
+      <div id="agro-centers" style={{ marginBottom: '48px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', flexWrap: 'wrap', gap: '10px' }}>
           <div>
             <h3 style={{ fontSize: '20px', fontWeight: '900', color: '#0f172a', margin: '0 0 4px 0' }}>
@@ -729,31 +842,24 @@ export const MarketplaceSection = ({
                 <div>
                   {/* Top Badges */}
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '10px' }}>
-                    <span className="badge badge-green" style={{ fontSize: '10.5px' }}>
-                      <ShieldCheck size={11} /> {nursery.audit_badge || 'Govt. Certified'}
-                    </span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '3px', fontSize: '11.5px', fontWeight: '800', color: '#b45309', background: '#fef3c7', padding: '2px 7px', borderRadius: '10px' }}>
-                      <Star size={12} fill="#f59e0b" color="#f59e0b" /> {nursery.rating || 4.9}
-                    </span>
+                    {(nursery.audit_badge || nursery.is_verified) ? (
+                      <span className="badge badge-green" style={{ fontSize: '10.5px' }}>
+                        <ShieldCheck size={11} /> {nursery.audit_badge || (language === 'mr' ? 'प्रमाणित केंद्र' : 'Verified Center')}
+                      </span>
+                    ) : (
+                      <span className="badge" style={{ fontSize: '10.5px', background: '#f1f5f9', color: '#475569' }}>
+                        {language === 'mr' ? 'नोंदणीकृत केंद्र' : 'Registered Center'}
+                      </span>
+                    )}
+                    {nursery.rating ? (
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '3px', fontSize: '11.5px', fontWeight: '800', color: '#b45309', background: '#fef3c7', padding: '2px 7px', borderRadius: '10px' }}>
+                        <Star size={12} fill="#f59e0b" color="#f59e0b" /> {nursery.rating}
+                      </span>
+                    ) : null}
                   </div>
 
-                  {/* Image */}
-                  {nursery.image_url && (
-                    <img
-                      src={nursery.image_url}
-                      alt={nursery.name}
-                      style={{
-                        width: '100%',
-                        height: '130px',
-                        objectFit: 'cover',
-                        borderRadius: '12px',
-                        marginBottom: '12px',
-                      }}
-                    />
-                  )}
-
                   {/* Name */}
-                  <h4 style={{ fontSize: '16px', fontWeight: '800', color: '#0f172a', margin: '0 0 4px 0', lineHeight: '1.3' }}>
+                  <h4 style={{ fontSize: '16px', fontWeight: '800', color: '#0f172a', margin: '6px 0 4px 0', lineHeight: '1.3' }}>
                     {language === 'mr' && nursery.name_mr ? nursery.name_mr : nursery.name}
                   </h4>
 
@@ -764,25 +870,29 @@ export const MarketplaceSection = ({
                   </div>
 
                   {/* Speciality */}
-                  <div style={{ fontSize: '12px', color: '#334155', background: '#f8fafc', padding: '6px 10px', borderRadius: '8px', marginBottom: '10px' }}>
-                    <strong>Speciality:</strong> {nursery.speciality}
-                  </div>
+                  {nursery.speciality && (
+                    <div style={{ fontSize: '12px', color: '#334155', background: '#f8fafc', padding: '6px 10px', borderRadius: '8px', marginBottom: '10px' }}>
+                      <strong>Speciality:</strong> {nursery.speciality}
+                    </div>
+                  )}
 
                   {/* Available Seedlings */}
-                  <div style={{ fontSize: '12px', fontWeight: '700', color: '#059669', display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '6px' }}>
-                    <Package size={13} />
-                    <span>{Number(nursery.total_saplings_available || 50000).toLocaleString('en-IN')} available seedlings</span>
-                  </div>
+                  {nursery.total_saplings_available ? (
+                    <div style={{ fontSize: '12px', fontWeight: '700', color: '#059669', display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '6px' }}>
+                      <Package size={13} />
+                      <span>{Number(nursery.total_saplings_available).toLocaleString('en-IN')} available seedlings</span>
+                    </div>
+                  ) : null}
 
                   {/* Price Information */}
-                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', fontSize: '12px', color: '#334155' }}>
-                    <span style={{ color: '#64748b', fontWeight: '600' }}>Price:</span>
-                    <span style={{ fontWeight: '900', color: '#059669', fontSize: '14px' }}>
-                      {entityStats[nursery.id]?.minPrice
-                        ? `From ₹${entityStats[nursery.id].minPrice} / seedling`
-                        : 'From ₹18 - ₹45 / seedling'}
-                    </span>
-                  </div>
+                  {entityStats[nursery.id]?.minPrice ? (
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', fontSize: '12px', color: '#334155' }}>
+                      <span style={{ color: '#64748b', fontWeight: '600' }}>Price:</span>
+                      <span style={{ fontWeight: '900', color: '#059669', fontSize: '14px' }}>
+                        From ₹{entityStats[nursery.id].minPrice} / seedling
+                      </span>
+                    </div>
+                  ) : null}
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '12px', marginTop: '14px', borderTop: '1px solid #f1f5f9' }}>
@@ -800,7 +910,7 @@ export const MarketplaceSection = ({
       {/* ======================================================== */}
       {/* D. Popular Agricultural Shops Section                    */}
       {/* ======================================================== */}
-      <div style={{ marginBottom: '48px' }}>
+      <div id="agri-shops" style={{ marginBottom: '48px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', flexWrap: 'wrap', gap: '10px' }}>
           <div>
             <h3 style={{ fontSize: '20px', fontWeight: '900', color: '#0f172a', margin: '0 0 4px 0' }}>
@@ -877,12 +987,20 @@ export const MarketplaceSection = ({
                 <div>
                   {/* Top Badges */}
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '10px' }}>
-                    <span className="badge badge-green" style={{ fontSize: '10.5px' }}>
-                      <ShieldCheck size={11} /> {shop.audit_badge || 'Verified Dealer'}
-                    </span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '3px', fontSize: '11.5px', fontWeight: '800', color: '#b45309', background: '#fef3c7', padding: '2px 7px', borderRadius: '10px' }}>
-                      <Star size={12} fill="#f59e0b" color="#f59e0b" /> {shop.rating || 4.8}
-                    </span>
+                    {(shop.audit_badge || shop.is_verified) ? (
+                      <span className="badge badge-green" style={{ fontSize: '10.5px' }}>
+                        <ShieldCheck size={11} /> {shop.audit_badge || (language === 'mr' ? 'अधिकृत विक्रेता' : 'Verified Dealer')}
+                      </span>
+                    ) : (
+                      <span className="badge" style={{ fontSize: '10.5px', background: '#f0f9ff', color: '#0369a1' }}>
+                        {language === 'mr' ? 'कृषी दुकान' : 'Agri Shop'}
+                      </span>
+                    )}
+                    {shop.rating ? (
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '3px', fontSize: '11.5px', fontWeight: '800', color: '#b45309', background: '#fef3c7', padding: '2px 7px', borderRadius: '10px' }}>
+                        <Star size={12} fill="#f59e0b" color="#f59e0b" /> {shop.rating}
+                      </span>
+                    ) : null}
                   </div>
 
                   {/* Name */}
@@ -891,9 +1009,11 @@ export const MarketplaceSection = ({
                   </h4>
 
                   {/* Owner & License */}
-                  <div style={{ fontSize: '12px', color: '#475569', marginBottom: '6px' }}>
-                    <strong>Owner:</strong> {shop.owner_name}
-                  </div>
+                  {shop.owner_name && (
+                    <div style={{ fontSize: '12px', color: '#475569', marginBottom: '6px' }}>
+                      <strong>Owner:</strong> {shop.owner_name}
+                    </div>
+                  )}
                   {shop.license_no && (
                     <div style={{ fontSize: '11.5px', color: '#64748b', marginBottom: '8px' }}>
                       Lic: <span style={{ fontFamily: 'monospace', fontWeight: '700' }}>{shop.license_no}</span>
@@ -908,29 +1028,31 @@ export const MarketplaceSection = ({
 
                   {/* Categories Supported */}
                   <div style={{ background: '#f0f9ff', border: '1px solid #e0f2fe', padding: '6px 10px', borderRadius: '8px', fontSize: '12px', color: '#0369a1', marginBottom: '8px' }}>
-                    <strong>Categories:</strong> {shop.speciality || 'Certified Seeds, Fertilizers & Protection'}
+                    <strong>Categories:</strong> {shop.speciality || (language === 'mr' ? 'बियाणे, खते व कृषी निविष्ठा' : 'Seeds, Fertilizers & Crop Protection')}
                   </div>
 
                   {/* Public Stock Information from authentic database relationships */}
-                  <div style={{ fontSize: '12px', fontWeight: '700', color: '#0284c7', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <Package size={13} />
-                    <span>
-                      {entityStats[shop.id]?.count
-                        ? `${entityStats[shop.id].count} verified product(s) in catalog • ${Number(entityStats[shop.id].totalStock).toLocaleString('en-IN')} units stock`
-                        : 'Live Public Inventory Connected'}
-                    </span>
-                  </div>
+                  {entityStats[shop.id]?.count ? (
+                    <div style={{ fontSize: '12px', fontWeight: '700', color: '#0284c7', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <Package size={13} />
+                      <span>
+                        {entityStats[shop.id].count} product(s) in catalog • {Number(entityStats[shop.id].totalStock).toLocaleString('en-IN')} units stock
+                      </span>
+                    </div>
+                  ) : null}
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '12px', marginTop: '14px', borderTop: '1px solid #f1f5f9' }}>
-                  <a
-                    href={`tel:${shop.phone}`}
-                    onClick={(e) => e.stopPropagation()}
-                    style={{ fontSize: '12px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px', textDecoration: 'none' }}
-                  >
-                    <Phone size={12} color="#059669" />
-                    <span>{shop.phone}</span>
-                  </a>
+                  {shop.phone ? (
+                    <a
+                      href={`tel:${shop.phone}`}
+                      onClick={(e) => e.stopPropagation()}
+                      style={{ fontSize: '12px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px', textDecoration: 'none' }}
+                    >
+                      <Phone size={12} color="#059669" />
+                      <span>{shop.phone}</span>
+                    </a>
+                  ) : <span />}
 
                   <span style={{ fontSize: '12px', fontWeight: '800', color: '#0284c7', display: 'flex', alignItems: 'center', gap: '3px' }}>
                     Browse Stock <ArrowRight size={14} />
@@ -943,131 +1065,6 @@ export const MarketplaceSection = ({
       </div>
 
       {/* ======================================================== */}
-      {/* E. Compact Product Preview ("Browse Agricultural Products")*/}
-      {/* ======================================================== */}
-      <div>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', flexWrap: 'wrap', gap: '10px' }}>
-          <div>
-            <h3 style={{ fontSize: '20px', fontWeight: '900', color: '#0f172a', margin: '0 0 4px 0' }}>
-              {t('browseProductsTitle')}
-            </h3>
-            <p style={{ fontSize: '13px', color: '#64748b', margin: 0 }}>
-              {t('browseProductsSubtitle')}
-            </p>
-          </div>
-
-          <button
-            onClick={() => onNavigateToCatalog ? onNavigateToCatalog() : onNavigateToShops()}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: '#059669',
-              fontWeight: '800',
-              fontSize: '13.5px',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-            }}
-          >
-            <span>{t('viewAll')} ({products.length})</span>
-            <ArrowRight size={16} />
-          </button>
-        </div>
-
-        {loading ? (
-          <div style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
-            <Loader2 size={24} className="spin" style={{ margin: '0 auto 8px auto' }} />
-            <div>Loading certified catalog products...</div>
-          </div>
-        ) : (
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))',
-              gap: '18px',
-            }}
-          >
-            {featuredProducts.map((prod) => (
-              <div
-                key={prod.crop_id || prod.id}
-                className="card"
-                style={{
-                  borderRadius: '16px',
-                  padding: '16px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  border: '1px solid #e2e8f0',
-                  boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
-                  transition: 'all 0.2s ease',
-                  cursor: 'pointer',
-                }}
-                onClick={() => onSelectProduct ? onSelectProduct(prod) : onNavigateToCatalog()}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.transform = 'translateY(-3px)';
-                  e.currentTarget.style.boxShadow = '0 8px 18px rgba(0,0,0,0.08)';
-                  e.currentTarget.style.borderColor = '#059669';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.transform = 'translateY(0)';
-                  e.currentTarget.style.boxShadow = '0 2px 6px rgba(0,0,0,0.03)';
-                  e.currentTarget.style.borderColor = '#e2e8f0';
-                }}
-              >
-                <div>
-                  {prod.image_url && (
-                    <img
-                      src={prod.image_url}
-                      alt={prod.name}
-                      style={{
-                        width: '100%',
-                        height: '130px',
-                        objectFit: 'cover',
-                        borderRadius: '10px',
-                        marginBottom: '10px',
-                      }}
-                    />
-                  )}
-
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-                    <span className="badge badge-green" style={{ fontSize: '10.5px' }}>
-                      {prod.category}
-                    </span>
-                    <span style={{ fontSize: '11px', color: '#64748b' }}>
-                      {prod.variety}
-                    </span>
-                  </div>
-
-                  <h4 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a', margin: '4px 0' }}>
-                    {language === 'mr' && prod.name_mr ? `${prod.name_mr} (${prod.name})` : prod.name}
-                  </h4>
-
-                  {/* Genuine Price from database */}
-                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', marginTop: '6px' }}>
-                    <span style={{ fontSize: '18px', fontWeight: '900', color: '#059669' }}>
-                      ₹{prod.price_per_plant}
-                    </span>
-                    <span style={{ fontSize: '11px', color: '#64748b' }}>/ unit</span>
-                  </div>
-
-                  {/* Genuine Stock from database */}
-                  <div style={{ fontSize: '11.5px', color: '#475569', marginTop: '4px' }}>
-                    Stock: <strong>{Number(prod.available_quantity || 0).toLocaleString('en-IN')} units</strong>
-                  </div>
-                </div>
-
-                <div style={{ paddingTop: '10px', marginTop: '12px', borderTop: '1px solid #f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: '12px', fontWeight: '800', color: '#059669' }}>
-                    View Details
-                  </span>
-                  <ArrowRight size={13} color="#059669" />
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </section>
+      </section>
   );
 };

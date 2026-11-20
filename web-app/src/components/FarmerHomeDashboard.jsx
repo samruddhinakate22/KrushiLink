@@ -4,7 +4,7 @@ import {
   ArrowRight, Award, Sprout, TrendingUp, CheckCircle2, ChevronRight,
   GitCompare, Truck, Clock, RefreshCw
 } from 'lucide-react';
-import { apiService } from '../services/apiService';
+import { apiService, resolveProductImage, handleImageFallback } from '../services/apiService';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 
@@ -84,13 +84,7 @@ export const FarmerHomeDashboard = ({ onNavigate, onSelectProduct, onSelectNurse
               <ShoppingBag size={18} /> Explore Catalog & Saplings
             </button>
 
-            <button
-              onClick={() => onNavigate('ai_recommendations')}
-              className="btn btn-secondary btn-lg"
-              style={{ background: 'rgba(255, 255, 255, 0.15)', color: '#ffffff', border: '1px solid rgba(255, 255, 255, 0.4)', backdropFilter: 'blur(8px)' }}
-            >
-              <Sparkles size={18} color="#fde047" /> AI Crop Advisory (पीक सल्लागार)
-            </button>
+
           </div>
         </div>
       </div>
@@ -111,19 +105,7 @@ export const FarmerHomeDashboard = ({ onNavigate, onSelectProduct, onSelectNurse
           </div>
         </div>
 
-        <div
-          className="card"
-          style={{ padding: '18px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '14px', borderLeft: '4px solid #15803d' }}
-          onClick={() => onNavigate('ai_recommendations')}
-        >
-          <div style={{ width: '46px', height: '46px', borderRadius: '10px', background: '#dcfce7', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#15803d' }}>
-            <Sparkles size={24} />
-          </div>
-          <div>
-            <h4 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a' }}>AI Soil Advisory</h4>
-            <p style={{ fontSize: '12px', color: '#64748b' }}>Best variety for your farm soil</p>
-          </div>
-        </div>
+
 
         <div
           className="card"
@@ -219,43 +201,63 @@ export const FarmerHomeDashboard = ({ onNavigate, onSelectProduct, onSelectNurse
           </button>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '16px' }}>
           {nurseries.slice(0, 4).map((n) => (
             <div
               key={n.id}
               className="card"
               style={{
-                padding: '16px',
+                padding: '18px',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
                 cursor: 'pointer',
+                borderRadius: '16px',
+                border: '1px solid #e2e8f0',
+                boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
+                transition: 'transform 0.15s ease, box-shadow 0.15s ease'
               }}
               onClick={() => onSelectNursery(n.id)}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.transform = 'translateY(-2px)';
+                e.currentTarget.style.boxShadow = '0 6px 16px rgba(0,0,0,0.06)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.transform = 'translateY(0)';
+                e.currentTarget.style.boxShadow = '0 2px 6px rgba(0,0,0,0.03)';
+              }}
             >
               <div>
-                <img
-                  src={n.image_url || 'https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?auto=format&fit=crop&w=400&q=80'}
-                  alt={n.name}
-                  style={{ width: '100%', height: '120px', borderRadius: '8px', objectFit: 'cover', marginBottom: '10px' }}
-                />
-                <span className="badge badge-green" style={{ fontSize: '10px', marginBottom: '4px' }}>
-                  <ShieldCheck size={10} /> {n.audit_badge || 'Govt. Audited (Class-A)'}
-                </span>
-                <h4 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a', marginTop: '4px', lineHeight: '1.2' }}>
-                  {n.name_mr ? `${n.name_mr}` : n.name}
+                {/* 1. Top Row: Verification Badge (left) & Star Rating (right) */}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '10px' }}>
+                  {(n.is_verified || n.audit_badge) ? (
+                    <span className="badge badge-green" style={{ fontSize: '10.5px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <ShieldCheck size={12} /> {n.audit_badge || 'MahaAgri APMC Verified Dealer'}
+                    </span>
+                  ) : <span />}
+
+                  {n.rating ? (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '3px', background: '#fef3c7', padding: '3px 8px', borderRadius: '12px', fontSize: '11.5px', fontWeight: '800', color: '#b45309' }}>
+                      <Star size={12} fill="#f59e0b" color="#f59e0b" />
+                      <span>{n.rating}</span>
+                    </div>
+                  ) : null}
+                </div>
+
+                {/* 2. Nursery Name (Prominently in bold) */}
+                <h4 style={{ fontSize: '16px', fontWeight: '900', color: '#0f172a', margin: '4px 0 10px', lineHeight: '1.3' }}>
+                  {n.name_mr ? n.name_mr : n.name}
                 </h4>
-                <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
-                  {n.speciality}
+
+                {/* 3. Specialization Information Box (Subtle light-gray container) */}
+                <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '8px 12px', fontSize: '12px', color: '#334155', marginBottom: '14px', lineHeight: '1.4' }}>
+                  <strong style={{ color: '#0f172a' }}>Speciality:</strong> {n.speciality || 'Certified Saplings & Inputs'}
                 </div>
               </div>
 
-              <div style={{ marginTop: '14px', paddingTop: '10px', borderTop: '1px solid #f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span style={{ fontSize: '13px', fontWeight: '700', color: '#b45309', display: 'flex', alignItems: 'center', gap: '3px' }}>
-                  <Star size={14} fill="#f59e0b" color="#f59e0b" /> {n.rating || 4.9}
-                </span>
-
-                <span style={{ fontSize: '12px', color: '#15803d', fontWeight: '700' }}>
+              {/* 4. Bottom Action Link */}
+              <div style={{ paddingTop: '10px', borderTop: '1px solid #f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
+                <span style={{ fontSize: '12.5px', color: '#15803d', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '4px' }}>
                   View Shop →
                 </span>
               </div>
@@ -284,7 +286,7 @@ export const FarmerHomeDashboard = ({ onNavigate, onSelectProduct, onSelectNurse
           </button>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '18px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '18px' }}>
           {crops.slice(0, 8).map((crop) => (
             <div
               key={crop.id || crop.crop_id}
@@ -295,54 +297,76 @@ export const FarmerHomeDashboard = ({ onNavigate, onSelectProduct, onSelectNurse
                 flexDirection: 'column',
                 justifyContent: 'space-between',
                 cursor: 'pointer',
+                borderRadius: '16px',
+                border: '1px solid #e2e8f0',
+                boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
+                transition: 'transform 0.15s ease, box-shadow 0.15s ease'
               }}
               onClick={() => onSelectProduct(crop)}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.transform = 'translateY(-2px)';
+                e.currentTarget.style.boxShadow = '0 6px 16px rgba(0,0,0,0.06)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.transform = 'translateY(0)';
+                e.currentTarget.style.boxShadow = '0 2px 6px rgba(0,0,0,0.03)';
+              }}
             >
               <div>
-                <div style={{ position: 'relative' }}>
-                  <img
-                    src={crop.image_url || 'https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?auto=format&fit=crop&w=400&q=80'}
-                    alt={crop.name}
-                    style={{ width: '100%', height: '140px', borderRadius: '10px', objectFit: 'cover' }}
-                  />
-                  <span
-                    className="badge badge-green"
-                    style={{ position: 'absolute', top: '8px', left: '8px', fontSize: '10px', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}
-                  >
-                    {crop.root_health_grade || 'Grade A+'}
+                {/* 1. Top Header Row: Certification Badge (left) & Location Badge (right) */}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '10px' }}>
+                  {(crop.root_health_grade || crop.is_certified) ? (
+                    <span className="badge badge-green" style={{ fontSize: '10.5px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <ShieldCheck size={12} /> {crop.root_health_grade || 'Grade A+ Certified'}
+                    </span>
+                  ) : <span />}
+
+                  {crop.nursery_district && (
+                    <span style={{ fontSize: '11px', fontWeight: '700', color: '#475569', background: '#f1f5f9', padding: '2px 8px', borderRadius: '10px', display: 'flex', alignItems: 'center', gap: '3px' }}>
+                      <MapPin size={11} color="#15803d" />
+                      {crop.nursery_district}
+                    </span>
+                  )}
+                </div>
+
+                {/* 2. Nursery Name (Green text) */}
+                <div style={{ fontSize: '12px', color: '#15803d', fontWeight: '700', marginBottom: '3px' }}>
+                  {crop.nursery_name || 'Kisan Certified Agro Center'}
+                </div>
+
+                {/* 3. Product Title (Prominently in bold) */}
+                <h4 style={{ fontSize: '16px', fontWeight: '800', color: '#0f172a', margin: '0 0 4px', lineHeight: '1.25' }}>
+                  {crop.name_mr ? `${crop.name_mr}` : crop.name}
+                </h4>
+
+                {/* 4. Variety (Clear display) */}
+                <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '8px' }}>
+                  Variety: <strong style={{ color: '#334155' }}>{crop.variety || 'Certified Variety'}</strong>
+                </div>
+
+                {/* 5. Pricing (Clearly highlighted) */}
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginBottom: '10px' }}>
+                  <span style={{ fontSize: '20px', fontWeight: '900', color: '#15803d' }}>
+                    ₹{crop.price_per_plant}
+                  </span>
+                  {crop.discount_price && Number(crop.discount_price) > 0 && Number(crop.discount_price) !== Number(crop.price_per_plant) && (
+                    <span style={{ fontSize: '12px', textDecoration: 'line-through', color: '#94a3b8' }}>
+                      ₹{crop.discount_price}
+                    </span>
+                  )}
+                  <span style={{ fontSize: '11px', color: '#64748b', fontWeight: '600' }}>
+                    / {crop.unit || (crop.category === 'Seeds' ? 'packet' : crop.category === 'Fertilizers' ? 'bag' : 'plant')}
                   </span>
                 </div>
 
-                <div style={{ marginTop: '10px' }}>
-                  <div style={{ fontSize: '11px', color: '#15803d', fontWeight: '700' }}>
-                    {crop.nursery_name || 'Kisan Certified Agro Center'}
-                  </div>
-                  <h4 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a', margin: '2px 0 4px', lineHeight: '1.3' }}>
-                    {crop.name_mr ? `${crop.name_mr}` : crop.name}
-                  </h4>
-                  <div style={{ fontSize: '12px', color: '#64748b' }}>
-                    Variety: <strong>{crop.variety}</strong>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '6px' }}>
-                    <span style={{ fontSize: '20px', fontWeight: '800', color: '#15803d' }}>
-                      ₹{crop.price_per_plant}
-                    </span>
-                    {crop.discount_price && (
-                      <span style={{ fontSize: '12px', textDecoration: 'line-through', color: '#94a3b8' }}>
-                        ₹{crop.discount_price}
-                      </span>
-                    )}
-                    <span style={{ fontSize: '11px', color: '#64748b' }}>/ plant</span>
-                  </div>
-
-                  <div style={{ fontSize: '11px', color: '#475569', marginTop: '2px' }}>
-                    Available: <strong>{crop.available_quantity}</strong> • Min Order: {crop.min_order_qty}
-                  </div>
+                {/* 6. Product Information Box: Stock & Minimum Order Quantity */}
+                <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '8px 12px', fontSize: '11.5px', color: '#475569', marginBottom: '10px' }}>
+                  Available: <strong style={{ color: Number(crop.available_quantity) > 0 ? '#15803d' : '#ef4444' }}>{crop.available_quantity}</strong> • Min Order: <strong>{crop.min_order_qty || 25}</strong>
                 </div>
               </div>
 
-              <div style={{ marginTop: '14px', paddingTop: '10px', borderTop: '1px solid #f1f5f9', display: 'flex', gap: '8px' }}>
+              {/* 7. Bottom Action */}
+              <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid #f1f5f9' }}>
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
@@ -353,7 +377,7 @@ export const FarmerHomeDashboard = ({ onNavigate, onSelectProduct, onSelectNurse
                     });
                   }}
                   className="btn btn-primary btn-sm"
-                  style={{ width: '100%', fontSize: '12px' }}
+                  style={{ width: '100%', fontSize: '12px', fontWeight: '700' }}
                 >
                   <ShoppingBag size={14} /> Add to Cart
                 </button>

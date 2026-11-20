@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="100%" height="100%">
+  <defs>
+    <linearGradient id="trayBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#e2e8f0"/>
+    </linearGradient>
+    <linearGradient id="trayPlastic" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="leafGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4ade80"/>
+      <stop offset="100%" stop-color="#15803d"/>
+    </linearGradient>
+    <filter id="trayShadow" x="-10%" y="-10%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-opacity="0.2"/>
+    </filter>
+  </defs>
+
+  <rect width="400" height="300" fill="url(#trayBg)"/>
+
+  <!-- Greenhouse Nursery Seedling Cavity Tray -->
+  <g filter="url(#trayShadow)" transform="translate(45, 50)">
+    <!-- Base Pro-Tray -->
+    <rect x="0" y="0" width="310" height="190" rx="10" fill="url(#trayPlastic)" stroke="#334155" stroke-width="2"/>
+
+    <!-- Grid of 15 Cavity Plugs (3 rows x 5 cols) -->
+    <!-- We will draw 15 cells with rich soil and young vegetable sprouts -->
+    <g>
+      <!-- Row 1 -->
+      <rect x="15" y="15" width="48" height="45" rx="5" fill="#451a03" stroke="#1e293b" stroke-width="2"/>
+      <rect x="73" y="15" width="48" height="45" rx="5" fill="#451a03" stroke="#1e293b" stroke-width="2"/>
+      <rect x="131" y="15" width="48" height="45" rx="5" fill="#451a03" stroke="#1e293b" stroke-width="2"/>
+      <rect x="189" y="15" width="48" height="45" rx="5" fill="#451a03" stroke="#1e293b" stroke-width="2"/>
+      <rect x="247" y="15" width="48" height="45" rx="5" fill="#451a03" stroke="#1e293b" stroke-width="2"/>
+
+      <!-- Row 2 -->
+      <rect x="15" y="70" width="48" height="45" rx="5" fill="#451a03" stroke="#1e293b" stroke-width="2"/>
+      <rect x="73" y="70" width="48" height="45" rx="5" fill="#451a03" stroke="#1e293b" stroke-width="2"/>
+      <rect x="131" y="70" width="48" height="45" rx="5" fill="#451a03" stroke="#1e293b" stroke-width="2"/>
+      <rect x="189" y="70" width="48" height="45" rx="5" fill="#451a03" stroke="#1e293b" stroke-width="2"/>
+      <rect x="247" y="70" width="48" height="45" rx="5" fill="#451a03" stroke="#1e293b" stroke-width="2"/>
+
+      <!-- Row 3 -->
+      <rect x="15" y="125" width="48" height="45" rx="5" fill="#451a03" stroke="#1e293b" stroke-width="2"/>
+      <rect x="73" y="125" width="48" height="45" rx="5" fill="#451a03" stroke="#1e293b" stroke-width="2"/>
+      <rect x="131" y="125" width="48" height="45" rx="5" fill="#451a03" stroke="#1e293b" stroke-width="2"/>
+      <rect x="189" y="125" width="48" height="45" rx="5" fill="#451a03" stroke="#1e293b" stroke-width="2"/>
+      <rect x="247" y="125" width="48" height="45" rx="5" fill="#451a03" stroke="#1e293b" stroke-width="2"/>
+    </g>
+
+    <!-- Vegetable Saplings in Each Plug -->
+    <!-- Helper macro for sprout: stem + two green cotyledon leaves -->
+    <!-- Row 1 sprouts -->
+    <g transform="translate(39, 37)"><path d="M 0,0 L 0,-14" stroke="#86efac" stroke-width="2.5"/><path d="M 0,-14 C -10,-20 -12,-10 0,-14 Z" fill="url(#leafGrad)"/><path d="M 0,-14 C 10,-20 12,-10 0,-14 Z" fill="url(#leafGrad)"/></g>
+    <g transform="translate(97, 37)"><path d="M 0,0 L 0,-15" stroke="#86efac" stroke-width="2.5"/><path d="M 0,-15 C -12,-22 -14,-12 0,-15 Z" fill="url(#leafGrad)"/><path d="M 0,-15 C 12,-22 14,-12 0,-15 Z" fill="url(#leafGrad)"/></g>
+    <g transform="translate(155, 37)"><path d="M 0,0 L 0,-13" stroke="#86efac" stroke-width="2.5"/><path d="M 0,-13 C -10,-18 -12,-8 0,-13 Z" fill="url(#leafGrad)"/><path d="M 0,-13 C 10,-18 12,-8 0,-13 Z" fill="url(#leafGrad)"/></g>
+    <g transform="translate(213, 37)"><path d="M 0,0 L 0,-16" stroke="#86efac" stroke-width="2.5"/><path d="M 0,-16 C -12,-23 -14,-13 0,-16 Z" fill="url(#leafGrad)"/><path d="M 0,-16 C 12,-23 14,-13 0,-16 Z" fill="url(#leafGrad)"/></g>
+    <g transform="translate(271, 37)"><path d="M 0,0 L 0,-14" stroke="#86efac" stroke-width="2.5"/><path d="M 0,-14 C -11,-20 -13,-10 0,-14 Z" fill="url(#leafGrad)"/><path d="M 0,-14 C 11,-20 13,-10 0,-14 Z" fill="url(#leafGrad)"/></g>
+
+    <!-- Row 2 sprouts -->
+    <g transform="translate(39, 92)"><path d="M 0,0 L 0,-15" stroke="#86efac" stroke-width="2.5"/><path d="M 0,-15 C -11,-22 -13,-12 0,-15 Z" fill="url(#leafGrad)"/><path d="M 0,-15 C 11,-22 13,-12 0,-15 Z" fill="url(#leafGrad)"/></g>
+    <g transform="translate(97, 92)"><path d="M 0,0 L 0,-17" stroke="#86efac" stroke-width="2.5"/><path d="M 0,-17 C -14,-25 -16,-15 0,-17 Z" fill="url(#leafGrad)"/><path d="M 0,-17 C 14,-25 16,-15 0,-17 Z" fill="url(#leafGrad)"/></g>
+    <g transform="translate(155, 92)"><path d="M 0,0 L 0,-16" stroke="#86efac" stroke-width="2.5"/><path d="M 0,-16 C -13,-24 -15,-14 0,-16 Z" fill="url(#leafGrad)"/><path d="M 0,-16 C 13,-24 15,-14 0,-16 Z" fill="url(#leafGrad)"/></g>
+    <g transform="translate(213, 92)"><path d="M 0,0 L 0,-15" stroke="#86efac" stroke-width="2.5"/><path d="M 0,-15 C -12,-22 -14,-12 0,-15 Z" fill="url(#leafGrad)"/><path d="M 0,-15 C 12,-22 14,-12 0,-15 Z" fill="url(#leafGrad)"/></g>
+    <g transform="translate(271, 92)"><path d="M 0,0 L 0,-14" stroke="#86efac" stroke-width="2.5"/><path d="M 0,-14 C -11,-21 -13,-11 0,-14 Z" fill="url(#leafGrad)"/><path d="M 0,-14 C 11,-21 13,-11 0,-14 Z" fill="url(#leafGrad)"/></g>
+
+    <!-- Row 3 sprouts -->
+    <g transform="translate(39, 147)"><path d="M 0,0 L 0,-16" stroke="#86efac" stroke-width="2.5"/><path d="M 0,-16 C -12,-23 -14,-13 0,-16 Z" fill="url(#leafGrad)"/><path d="M 0,-16 C 12,-23 14,-13 0,-16 Z" fill="url(#leafGrad)"/></g>
+    <g transform="translate(97, 147)"><path d="M 0,0 L 0,-15" stroke="#86efac" stroke-width="2.5"/><path d="M 0,-15 C -12,-22 -14,-12 0,-15 Z" fill="url(#leafGrad)"/><path d="M 0,-15 C 12,-22 14,-12 0,-15 Z" fill="url(#leafGrad)"/></g>
+    <g transform="translate(155, 147)"><path d="M 0,0 L 0,-18" stroke="#86efac" stroke-width="2.5"/><path d="M 0,-18 C -14,-26 -16,-16 0,-18 Z" fill="url(#leafGrad)"/><path d="M 0,-18 C 14,-26 16,-16 0,-18 Z" fill="url(#leafGrad)"/></g>
+    <g transform="translate(213, 147)"><path d="M 0,0 L 0,-15" stroke="#86efac" stroke-width="2.5"/><path d="M 0,-15 C -11,-22 -13,-12 0,-15 Z" fill="url(#leafGrad)"/><path d="M 0,-15 C 11,-22 13,-12 0,-15 Z" fill="url(#leafGrad)"/></g>
+    <g transform="translate(271, 147)"><path d="M 0,0 L 0,-16" stroke="#86efac" stroke-width="2.5"/><path d="M 0,-16 C -12,-23 -14,-13 0,-16 Z" fill="url(#leafGrad)"/><path d="M 0,-16 C 12,-23 14,-13 0,-16 Z" fill="url(#leafGrad)"/></g>
+  </g>
+
+  <!-- Pro-tray badge -->
+  <g transform="translate(15, 15)">
+    <rect width="160" height="24" rx="12" fill="#ffffff" opacity="0.9" stroke="#bbf7d0" stroke-width="1"/>
+    <text x="80" y="16" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#15803d" text-anchor="middle">🌱 HI-TECH NURSERY PLUG TRAY</text>
+  </g>
+</svg>

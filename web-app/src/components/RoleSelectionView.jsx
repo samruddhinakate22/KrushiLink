@@ -20,9 +20,49 @@ export const RoleSelectionView = ({
   onSelectFarmer,
   onSelectSeller,
   onSelectNursery,
+  onProceedWithRoles,
   onGoToLogin,
 }) => {
   const { language, setLanguage, t } = useAuth();
+  const [selectedRoles, setSelectedRoles] = React.useState([]);
+  const [primaryRole, setPrimaryRole] = React.useState(null);
+
+  const toggleRole = (roleKey) => {
+    setSelectedRoles((prev) => {
+      let updated;
+      if (prev.includes(roleKey)) {
+        updated = prev.filter((r) => r !== roleKey);
+        if (primaryRole === roleKey) {
+          setPrimaryRole(updated[0] || null);
+        }
+      } else {
+        updated = [...prev, roleKey];
+        if (!primaryRole) {
+          setPrimaryRole(roleKey);
+        }
+      }
+      return updated;
+    });
+  };
+
+  const handleStartRegistration = (roleKey) => {
+    const roles = selectedRoles.includes(roleKey)
+      ? selectedRoles
+      : [...selectedRoles, roleKey];
+    const prime = roleKey;
+    if (onProceedWithRoles) {
+      onProceedWithRoles(prime, roles);
+    } else {
+      if (prime === 'farmer') onSelectFarmer && onSelectFarmer();
+      else if (prime === 'seller') onSelectSeller && onSelectSeller();
+      else if (prime === 'nursery') onSelectNursery && onSelectNursery();
+    }
+  };
+
+  const handleProceedSticky = () => {
+    const prime = primaryRole || selectedRoles[0] || 'farmer';
+    handleStartRegistration(prime);
+  };
 
   return (
     <div
@@ -219,13 +259,65 @@ export const RoleSelectionView = ({
             color: '#475569',
             textAlign: 'center',
             maxWidth: '680px',
-            margin: '0 0 36px 0',
+            margin: '0 0 28px 0',
             lineHeight: '1.5',
             wordBreak: 'break-word',
           }}
         >
-          {t('roleSubheading')}
+          {language === 'mr'
+            ? 'तुम्ही एकापेक्षा जास्त रोल्स (उदा. रोपवाटिका + कृषी केंद्र) निवडू शकता. पहिल्या रोलची नोंदणी झाल्यावर थेट डॅशबोर्डवरून दुसऱ्या रोलची नोंदणी पूर्ण करता येईल.'
+            : 'You can select multiple roles (e.g. Nursery + Agri Shop). Complete your primary role registration first, then switch & setup remaining roles right from your dashboard.'}
         </p>
+
+        {/* Multi-role selection summary if multiple selected */}
+        {selectedRoles.length > 1 && (
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '900px',
+              backgroundColor: '#022C22',
+              color: '#ffffff',
+              borderRadius: '18px',
+              padding: '16px 22px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '16px',
+              boxShadow: '0 8px 24px rgba(2, 44, 34, 0.25)',
+              marginBottom: '26px',
+              flexWrap: 'wrap'
+            }}
+          >
+            <div>
+              <div style={{ fontSize: '14.5px', fontWeight: '800', color: '#6ee7b7' }}>
+                {selectedRoles.length} {language === 'mr' ? 'रोल्स निवडले' : 'Roles Selected'}: {selectedRoles.map((r) => r === 'nursery' ? (language === 'mr' ? 'रोपवाटिका' : 'Nursery Owner') : r === 'seller' ? (language === 'mr' ? 'कृषी केंद्र' : 'Agri Shop') : (language === 'mr' ? 'शेतकरी' : 'Farmer')).join(' + ')}
+              </div>
+              <div style={{ fontSize: '12px', color: '#a7f3d0', marginTop: '2px' }}>
+                {language === 'mr' ? 'पहिली नोंदणी' : 'Primary Registration'}: <strong>{primaryRole === 'nursery' ? (language === 'mr' ? 'रोपवाटिका' : 'Nursery Owner') : primaryRole === 'seller' ? (language === 'mr' ? 'कृषी केंद्र' : 'Agri Shop') : (language === 'mr' ? 'शेतकरी' : 'Farmer')}</strong>.
+              </div>
+            </div>
+            <button
+              onClick={handleProceedSticky}
+              style={{
+                backgroundColor: '#10B981',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '12px',
+                padding: '11px 20px',
+                fontSize: '13.5px',
+                fontWeight: '800',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                boxShadow: '0 4px 14px rgba(16, 185, 129, 0.4)'
+              }}
+            >
+              <span>{language === 'mr' ? 'नोंदणी सुरू करा' : 'Proceed to Registration'}</span>
+              <ArrowRight size={16} />
+            </button>
+          </div>
+        )}
 
         {/* 3-Column Responsive Card Grid */}
         <div
@@ -239,15 +331,18 @@ export const RoleSelectionView = ({
         >
           {/* ================= CARD 1: FARMER ================= */}
           <div
+            onClick={() => toggleRole('farmer')}
             style={{
-              backgroundColor: '#ffffff',
+              backgroundColor: selectedRoles.includes('farmer') ? '#f0fdf4' : '#ffffff',
               borderRadius: '24px',
               padding: '24px',
-              border: '1.5px solid #d1fae5',
-              boxShadow: '0 6px 20px rgba(5, 150, 105, 0.08)',
+              border: selectedRoles.includes('farmer') ? '2.5px solid #059669' : '1.5px solid #d1fae5',
+              boxShadow: selectedRoles.includes('farmer') ? '0 8px 24px rgba(5, 150, 105, 0.22)' : '0 6px 20px rgba(5, 150, 105, 0.08)',
               display: 'flex',
               flexDirection: 'column',
-              transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+              transition: 'all 0.2s ease',
+              cursor: 'pointer',
+              position: 'relative'
             }}
             onMouseEnter={(e) => {
               e.currentTarget.style.transform = 'translateY(-4px)';
@@ -255,7 +350,7 @@ export const RoleSelectionView = ({
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.transform = 'translateY(0)';
-              e.currentTarget.style.boxShadow = '0 6px 20px rgba(5, 150, 105, 0.08)';
+              e.currentTarget.style.boxShadow = selectedRoles.includes('farmer') ? '0 8px 24px rgba(5, 150, 105, 0.22)' : '0 6px 20px rgba(5, 150, 105, 0.08)';
             }}
           >
             {/* Top Badge */}
@@ -272,18 +367,39 @@ export const RoleSelectionView = ({
               >
                 {t('roleFarmerTag')}
               </span>
-              <span
-                style={{
-                  backgroundColor: '#dbeafe',
-                  color: '#1d4ed8',
-                  fontSize: '11px',
-                  fontWeight: '800',
-                  padding: '4px 10px',
-                  borderRadius: '12px',
-                }}
-              >
-                Kisan Direct
-              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                {selectedRoles.includes('farmer') ? (
+                  <span
+                    style={{
+                      backgroundColor: '#059669',
+                      color: '#ffffff',
+                      fontSize: '11px',
+                      fontWeight: '800',
+                      padding: '4px 10px',
+                      borderRadius: '12px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px'
+                    }}
+                  >
+                    <CheckCircle2 size={12} />
+                    {primaryRole === 'farmer' ? (language === 'mr' ? 'पहिली नोंदणी' : 'Primary') : (language === 'mr' ? 'निवडले' : 'Selected')}
+                  </span>
+                ) : (
+                  <span
+                    style={{
+                      backgroundColor: '#f1f5f9',
+                      color: '#64748b',
+                      fontSize: '11px',
+                      fontWeight: '700',
+                      padding: '4px 8px',
+                      borderRadius: '12px',
+                    }}
+                  >
+                    + {language === 'mr' ? 'निवडा' : 'Select'}
+                  </span>
+                )}
+              </div>
             </div>
 
             {/* Illustration Icon */}
@@ -350,7 +466,10 @@ export const RoleSelectionView = ({
 
             {/* Continue Button */}
             <button
-              onClick={onSelectFarmer}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleStartRegistration('farmer');
+              }}
               style={{
                 width: '100%',
                 backgroundColor: '#059669',
@@ -371,22 +490,29 @@ export const RoleSelectionView = ({
               onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#047857')}
               onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#059669')}
             >
-              <span>{t('roleContinueFarmer')}</span>
+              <span>
+                {selectedRoles.length > 1
+                  ? (primaryRole === 'farmer' ? (language === 'mr' ? 'शेतकरी नोंदणी करा (पहिली) →' : 'Register First as Farmer →') : (language === 'mr' ? 'शेतकरी प्राथमिक निवडून नोंदणी करा →' : 'Set as Primary & Register →'))
+                  : t('roleContinueFarmer')}
+              </span>
               <ArrowRight size={18} />
             </button>
           </div>
 
           {/* ================= CARD 2: AGRI SHOP SELLER ================= */}
           <div
+            onClick={() => toggleRole('seller')}
             style={{
-              backgroundColor: '#ffffff',
+              backgroundColor: selectedRoles.includes('seller') ? '#f0f9ff' : '#ffffff',
               borderRadius: '24px',
               padding: '24px',
-              border: '1.5px solid #bae6fd',
-              boxShadow: '0 6px 20px rgba(2, 132, 199, 0.08)',
+              border: selectedRoles.includes('seller') ? '2.5px solid #0284c7' : '1.5px solid #bae6fd',
+              boxShadow: selectedRoles.includes('seller') ? '0 8px 24px rgba(2, 132, 199, 0.22)' : '0 6px 20px rgba(2, 132, 199, 0.08)',
               display: 'flex',
               flexDirection: 'column',
-              transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+              transition: 'all 0.2s ease',
+              cursor: 'pointer',
+              position: 'relative'
             }}
             onMouseEnter={(e) => {
               e.currentTarget.style.transform = 'translateY(-4px)';
@@ -394,7 +520,7 @@ export const RoleSelectionView = ({
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.transform = 'translateY(0)';
-              e.currentTarget.style.boxShadow = '0 6px 20px rgba(2, 132, 199, 0.08)';
+              e.currentTarget.style.boxShadow = selectedRoles.includes('seller') ? '0 8px 24px rgba(2, 132, 199, 0.22)' : '0 6px 20px rgba(2, 132, 199, 0.08)';
             }}
           >
             {/* Top Badge */}
@@ -411,18 +537,39 @@ export const RoleSelectionView = ({
               >
                 {t('roleAgriShopTag')}
               </span>
-              <span
-                style={{
-                  backgroundColor: '#fef3c7',
-                  color: '#92400e',
-                  fontSize: '11px',
-                  fontWeight: '800',
-                  padding: '4px 10px',
-                  borderRadius: '12px',
-                }}
-              >
-                GST / License
-              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                {selectedRoles.includes('seller') ? (
+                  <span
+                    style={{
+                      backgroundColor: '#0284c7',
+                      color: '#ffffff',
+                      fontSize: '11px',
+                      fontWeight: '800',
+                      padding: '4px 10px',
+                      borderRadius: '12px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px'
+                    }}
+                  >
+                    <CheckCircle2 size={12} />
+                    {primaryRole === 'seller' ? (language === 'mr' ? 'पहिली नोंदणी' : 'Primary') : (language === 'mr' ? 'निवडले' : 'Selected')}
+                  </span>
+                ) : (
+                  <span
+                    style={{
+                      backgroundColor: '#f1f5f9',
+                      color: '#64748b',
+                      fontSize: '11px',
+                      fontWeight: '700',
+                      padding: '4px 8px',
+                      borderRadius: '12px',
+                    }}
+                  >
+                    + {language === 'mr' ? 'निवडा' : 'Select'}
+                  </span>
+                )}
+              </div>
             </div>
 
             {/* Illustration Icon */}
@@ -508,7 +655,10 @@ export const RoleSelectionView = ({
 
             {/* Continue Button */}
             <button
-              onClick={onSelectSeller}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleStartRegistration('seller');
+              }}
               style={{
                 width: '100%',
                 backgroundColor: '#0284c7',
@@ -529,22 +679,29 @@ export const RoleSelectionView = ({
               onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#0369a1')}
               onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#0284c7')}
             >
-              <span>{t('roleContinueAgriShop')}</span>
+              <span>
+                {selectedRoles.length > 1
+                  ? (primaryRole === 'seller' ? (language === 'mr' ? 'कृषी केंद्र नोंदणी करा (पहिली) →' : 'Register First as Agri Shop →') : (language === 'mr' ? 'कृषी केंद्र प्राथमिक निवडून नोंदणी करा →' : 'Set as Primary & Register →'))
+                  : t('roleContinueAgriShop')}
+              </span>
               <ArrowRight size={18} />
             </button>
           </div>
 
           {/* ================= CARD 3: NURSERY OWNER ================= */}
           <div
+            onClick={() => toggleRole('nursery')}
             style={{
-              backgroundColor: '#ffffff',
+              backgroundColor: selectedRoles.includes('nursery') ? '#fffbeb' : '#ffffff',
               borderRadius: '24px',
               padding: '24px',
-              border: '1.5px solid #fed7aa',
-              boxShadow: '0 6px 20px rgba(217, 119, 6, 0.08)',
+              border: selectedRoles.includes('nursery') ? '2.5px solid #d97706' : '1.5px solid #fed7aa',
+              boxShadow: selectedRoles.includes('nursery') ? '0 8px 24px rgba(217, 119, 6, 0.22)' : '0 6px 20px rgba(217, 119, 6, 0.08)',
               display: 'flex',
               flexDirection: 'column',
-              transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+              transition: 'all 0.2s ease',
+              cursor: 'pointer',
+              position: 'relative'
             }}
             onMouseEnter={(e) => {
               e.currentTarget.style.transform = 'translateY(-4px)';
@@ -552,7 +709,7 @@ export const RoleSelectionView = ({
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.transform = 'translateY(0)';
-              e.currentTarget.style.boxShadow = '0 6px 20px rgba(217, 119, 6, 0.08)';
+              e.currentTarget.style.boxShadow = selectedRoles.includes('nursery') ? '0 8px 24px rgba(217, 119, 6, 0.22)' : '0 6px 20px rgba(217, 119, 6, 0.08)';
             }}
           >
             {/* Top Badge */}
@@ -569,18 +726,39 @@ export const RoleSelectionView = ({
               >
                 {t('roleNurseryTag')}
               </span>
-              <span
-                style={{
-                  backgroundColor: '#ecfdf5',
-                  color: '#065f46',
-                  fontSize: '11px',
-                  fontWeight: '800',
-                  padding: '4px 10px',
-                  borderRadius: '12px',
-                }}
-              >
-                MahaAgri Grafts
-              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                {selectedRoles.includes('nursery') ? (
+                  <span
+                    style={{
+                      backgroundColor: '#d97706',
+                      color: '#ffffff',
+                      fontSize: '11px',
+                      fontWeight: '800',
+                      padding: '4px 10px',
+                      borderRadius: '12px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px'
+                    }}
+                  >
+                    <CheckCircle2 size={12} />
+                    {primaryRole === 'nursery' ? (language === 'mr' ? 'पहिली नोंदणी' : 'Primary') : (language === 'mr' ? 'निवडले' : 'Selected')}
+                  </span>
+                ) : (
+                  <span
+                    style={{
+                      backgroundColor: '#f1f5f9',
+                      color: '#64748b',
+                      fontSize: '11px',
+                      fontWeight: '700',
+                      padding: '4px 8px',
+                      borderRadius: '12px',
+                    }}
+                  >
+                    + {language === 'mr' ? 'निवडा' : 'Select'}
+                  </span>
+                )}
+              </div>
             </div>
 
             {/* Illustration Icon */}
@@ -666,7 +844,10 @@ export const RoleSelectionView = ({
 
             {/* Continue Button */}
             <button
-              onClick={onSelectNursery}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleStartRegistration('nursery');
+              }}
               style={{
                 width: '100%',
                 backgroundColor: '#d97706',
@@ -687,7 +868,11 @@ export const RoleSelectionView = ({
               onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#b45309')}
               onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#d97706')}
             >
-              <span>{t('roleContinueNursery')}</span>
+              <span>
+                {selectedRoles.length > 1
+                  ? (primaryRole === 'nursery' ? (language === 'mr' ? 'रोपवाटिका नोंदणी करा (पहिली) →' : 'Register First as Nursery →') : (language === 'mr' ? 'रोपवाटिका प्राथमिक निवडून नोंदणी करा →' : 'Set as Primary & Register →'))
+                  : t('roleContinueNursery')}
+              </span>
               <ArrowRight size={18} />
             </button>
           </div>

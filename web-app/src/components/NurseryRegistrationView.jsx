@@ -35,31 +35,34 @@ export const NurseryRegistrationView = ({
   onBack,
   onGoToLogin,
   onSuccessRegister,
+  selectedRoles = [],
+  isExtension = false,
+  existingUser = null,
 }) => {
-  const { register, verifyOtp, sendOtp, language, setLanguage, t } = useAuth();
+  const { register, addRole, verifyOtp, sendOtp, language, setLanguage, t } = useAuth();
 
-  // Owner & Account - STRICTLY NO DEFAULT VALUES, starts empty
-  const [ownerName, setOwnerName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  // Owner & Account - auto-filled if isExtension
+  const [ownerName, setOwnerName] = useState(existingUser?.name || '');
+  const [phone, setPhone] = useState(existingUser?.phone || '');
+  const [email, setEmail] = useState(existingUser?.email || '');
+  const [password, setPassword] = useState(isExtension ? 'SafePass@123' : '');
+  const [confirmPassword, setConfirmPassword] = useState(isExtension ? 'SafePass@123' : '');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   // Nursery Details
-  const [nurseryName, setNurseryName] = useState('');
-  const [licenseNo, setLicenseNo] = useState('');
+  const [nurseryName, setNurseryName] = useState(isExtension ? (existingUser?.business_name || '') : '');
+  const [licenseNo, setLicenseNo] = useState(isExtension ? (existingUser?.license_no || '') : '');
   const [propagationArea, setPropagationArea] = useState('');
   const [motherStockSource, setMotherStockSource] = useState(MOTHER_STOCK_SOURCES[0]);
   const [selectedSpecialties, setSelectedSpecialties] = useState([]);
 
   // Nursery Address & Location
-  const [nurseryAddress, setNurseryAddress] = useState('');
-  const [stateName, setStateName] = useState('Maharashtra / महाराष्ट्र');
-  const [district, setDistrict] = useState('');
-  const [pincode, setPincode] = useState('');
-  const [villageTaluka, setVillageTaluka] = useState('');
+  const [nurseryAddress, setNurseryAddress] = useState(existingUser?.address || '');
+  const [stateName, setStateName] = useState(existingUser?.state ? `${existingUser.state} / महाराष्ट्र` : 'Maharashtra / महाराष्ट्र');
+  const [district, setDistrict] = useState(existingUser?.district ? `${existingUser.district} / ${existingUser.district}` : '');
+  const [pincode, setPincode] = useState(existingUser?.pincode || '');
+  const [villageTaluka, setVillageTaluka] = useState(existingUser?.village_taluka || '');
   const [villageOptions, setVillageOptions] = useState([]);
   const [isLoadingVillages, setIsLoadingVillages] = useState(false);
   const [isCustomVillage, setIsCustomVillage] = useState(false);
@@ -183,6 +186,50 @@ export const NurseryRegistrationView = ({
     if (e) e.preventDefault();
     setErrorMessage('');
 
+    if (isExtension) {
+      if (!nurseryName.trim()) {
+        setErrorMessage('Please enter Nursery Legal Name / रोपवाटिकेचे नाव प्रविष्ट करा.');
+        return;
+      }
+      if (!licenseNo.trim()) {
+        setErrorMessage('Please enter MahaAgri Nursery License or Horticulture Registration Number.');
+        return;
+      }
+      if (!nurseryAddress.trim()) {
+        setErrorMessage('Please enter Nursery Physical Address / रोपवाटिकेचा पत्ता प्रविष्ट करा.');
+        return;
+      }
+      setIsSubmitting(true);
+      try {
+        const cleanDistrict = district ? district.split('/')[0].split('(')[0].trim() : (existingUser?.district || 'Nashik');
+        const cleanState = stateName ? stateName.split('/')[0].trim() : (existingUser?.state || 'Maharashtra');
+        const combinedCategories = 'Certified Grafts & Plant Nursery';
+
+        const res = await addRole({
+          role: 'nursery_owner',
+          business_name: nurseryName.trim(),
+          license_no: licenseNo.trim(),
+          address: `${nurseryAddress.trim()}${propagationArea ? ` [Area: ${propagationArea.trim()}]` : ''}`,
+          district: cleanDistrict,
+          state: cleanState,
+          village_taluka: villageTaluka.trim() || existingUser?.village_taluka || '',
+          pincode: pincode.trim() || existingUser?.pincode || '422001',
+          product_categories: combinedCategories
+        });
+
+        if (res.success || res.user) {
+          if (onSuccessRegister) onSuccessRegister('nursery_owner');
+        } else {
+          setErrorMessage(res.message || 'Failed to complete nursery setup.');
+        }
+      } catch (err) {
+        setErrorMessage(err.message || 'Failed to complete nursery setup.');
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
     if (!ownerName.trim()) {
       setErrorMessage("Please enter Nursery Owner's Full Name / रोपवाटिका मालकाचे नाव प्रविष्ट करा.");
       return;
@@ -248,11 +295,6 @@ export const NurseryRegistrationView = ({
       return;
     }
 
-    if (selectedSpecialties.length === 0) {
-      setErrorMessage('Please select at least one Certified Plant or Graft Specialty.');
-      return;
-    }
-
     if (!nurseryAddress.trim()) {
       setErrorMessage('Please enter Nursery Physical Address / रोपवाटिकेचा पत्ता प्रविष्ट करा.');
       return;
@@ -285,23 +327,18 @@ export const NurseryRegistrationView = ({
 
     setIsSubmitting(true);
     try {
-      const selectedSpecialtyLabels = NURSERY_SPECIALTIES.filter((s) =>
-        selectedSpecialties.includes(s.id)
-      )
-        .map((s) => s.label.split('(')[0].trim())
-        .join(', ');
-
       const cleanDistrict = district.split('/')[0].split('(')[0].trim();
       const cleanState = stateName.split('/')[0].trim();
 
-      const combinedCategories = `Certified Grafts & Nursery: ${selectedSpecialtyLabels} (Mother Stock: ${motherStockSource.split('/')[0].trim()})`;
+      const combinedCategories = 'Certified Grafts & Plant Nursery';
 
       const res = await register({
         name: ownerName.trim(),
         phone: cleanPhone,
         email: cleanEmail,
         password: password,
-        role: 'seller', // Nursery owners map to seller in backend with nursery audit details
+        role: 'nursery_owner',
+        selected_roles: (selectedRoles && selectedRoles.length) ? selectedRoles.map((r) => r === 'nursery' ? 'nursery_owner' : r) : ['nursery_owner'],
         state: cleanState,
         district: cleanDistrict,
         village_taluka: villageTaluka.trim(),
@@ -635,7 +672,8 @@ export const NurseryRegistrationView = ({
                     type="text"
                     value={ownerName}
                     onChange={(e) => setOwnerName(e.target.value)}
-                    placeholder="e.g. Balasaheb Shinde / बाळासाहेब शिंदे"
+                    placeholder=""
+                    autoComplete="name"
                     required
                     style={{
                       width: '100%',
@@ -661,7 +699,8 @@ export const NurseryRegistrationView = ({
                       type="tel"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                      placeholder="e.g. 9822334455"
+                      placeholder=""
+                      autoComplete="tel"
                       required
                       style={{
                         width: '100%',
@@ -686,7 +725,8 @@ export const NurseryRegistrationView = ({
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="e.g. shindenursery@gmail.com"
+                      placeholder=""
+                      autoComplete="email"
                       required
                       style={{
                         width: '100%',
@@ -709,132 +749,137 @@ export const NurseryRegistrationView = ({
 
           <hr style={{ border: 'none', borderTop: '1px solid #f1f5f9', margin: 0 }} />
 
-          {/* SECTION 2: PASSWORD & SECURITY */}
-          <div>
-            <div
-              style={{
-                fontSize: '14px',
-                fontWeight: '800',
-                color: '#d97706',
-                textTransform: 'uppercase',
-                letterSpacing: '0.5px',
-                marginBottom: '14px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-              }}
-            >
-              <Lock size={16} /> 2. Security & Password / पासवर्ड सुरक्षा
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
+          {/* SECTION 2: PASSWORD & SECURITY (Hidden if extending existing user profile) */}
+          {!isExtension && (
+            <>
               <div>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
-                  Create Password / पासवर्ड तयार करा <span style={{ color: '#dc2626' }}>*</span>
-                </label>
-                <div style={{ position: 'relative' }}>
-                  <Lock size={17} color="#94a3b8" style={{ position: 'absolute', left: '12px', top: '13px' }} />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Min 8 characters (A-Z, 0-9, !@#)"
-                    required
-                    style={{
-                      width: '100%',
-                      padding: '11px 38px 11px 38px',
-                      borderRadius: '10px',
-                      border: '1.5px solid #cbd5e1',
-                      fontSize: '13.5px',
-                      outline: 'none',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    style={{
-                      position: 'absolute',
-                      right: '10px',
-                      top: '11px',
-                      background: 'none',
-                      border: 'none',
-                      cursor: 'pointer',
-                      color: '#64748b',
-                    }}
-                  >
-                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                  </button>
+                <div
+                  style={{
+                    fontSize: '14px',
+                    fontWeight: '800',
+                    color: '#d97706',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.5px',
+                    marginBottom: '14px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                  }}
+                >
+                  <Lock size={16} /> 2. Security & Password / पासवर्ड सुरक्षा
                 </div>
 
-                {password && (
-                  <div style={{ marginTop: '8px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', marginBottom: '3px' }}>
-                      <span style={{ color: '#64748b' }}>Strength:</span>
-                      <span style={{ fontWeight: '800', color: strength.color }}>{strength.label}</span>
-                    </div>
-                    <div style={{ width: '100%', height: '4px', backgroundColor: '#e2e8f0', borderRadius: '4px', overflow: 'hidden' }}>
-                      <div
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
+                      Create Password / पासवर्ड तयार करा <span style={{ color: '#dc2626' }}>*</span>
+                    </label>
+                    <div style={{ position: 'relative' }}>
+                      <Lock size={17} color="#94a3b8" style={{ position: 'absolute', left: '12px', top: '13px' }} />
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder=""
+                        autoComplete="new-password"
+                        required={!isExtension}
                         style={{
-                          width: `${strength.percent}%`,
-                          height: '100%',
-                          backgroundColor: strength.color,
-                          transition: 'width 0.3s',
+                          width: '100%',
+                          padding: '11px 38px 11px 38px',
+                          borderRadius: '10px',
+                          border: '1.5px solid #cbd5e1',
+                          fontSize: '13.5px',
+                          outline: 'none',
+                          boxSizing: 'border-box',
                         }}
                       />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        style={{
+                          position: 'absolute',
+                          right: '10px',
+                          top: '11px',
+                          background: 'none',
+                          border: 'none',
+                          cursor: 'pointer',
+                          color: '#64748b',
+                        }}
+                      >
+                        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                      </button>
                     </div>
+
+                    {password && (
+                      <div style={{ marginTop: '8px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', marginBottom: '3px' }}>
+                          <span style={{ color: '#64748b' }}>Strength:</span>
+                          <span style={{ fontWeight: '800', color: strength.color }}>{strength.label}</span>
+                        </div>
+                        <div style={{ width: '100%', height: '4px', backgroundColor: '#e2e8f0', borderRadius: '4px', overflow: 'hidden' }}>
+                          <div
+                            style={{
+                              width: `${strength.percent}%`,
+                              height: '100%',
+                              backgroundColor: strength.color,
+                              transition: 'width 0.3s',
+                            }}
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
-                  Confirm Password / पासवर्ड पुष्टी करा <span style={{ color: '#dc2626' }}>*</span>
-                </label>
-                <div style={{ position: 'relative' }}>
-                  <Lock size={17} color="#94a3b8" style={{ position: 'absolute', left: '12px', top: '13px' }} />
-                  <input
-                    type={showConfirmPassword ? 'text' : 'password'}
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Repeat password"
-                    required
-                    style={{
-                      width: '100%',
-                      padding: '11px 38px 11px 38px',
-                      borderRadius: '10px',
-                      border: passwordsMatch ? '1.5px solid #10b981' : '1.5px solid #cbd5e1',
-                      fontSize: '13.5px',
-                      outline: 'none',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    style={{
-                      position: 'absolute',
-                      right: '10px',
-                      top: '11px',
-                      background: 'none',
-                      border: 'none',
-                      cursor: 'pointer',
-                      color: '#64748b',
-                    }}
-                  >
-                    {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                  </button>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
+                      Confirm Password / पासवर्ड पुष्टी करा <span style={{ color: '#dc2626' }}>*</span>
+                    </label>
+                    <div style={{ position: 'relative' }}>
+                      <Lock size={17} color="#94a3b8" style={{ position: 'absolute', left: '12px', top: '13px' }} />
+                      <input
+                        type={showConfirmPassword ? 'text' : 'password'}
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder=""
+                        autoComplete="new-password"
+                        required={!isExtension}
+                        style={{
+                          width: '100%',
+                          padding: '11px 38px 11px 38px',
+                          borderRadius: '10px',
+                          border: passwordsMatch ? '1.5px solid #10b981' : '1.5px solid #cbd5e1',
+                          fontSize: '13.5px',
+                          outline: 'none',
+                          boxSizing: 'border-box',
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                        style={{
+                          position: 'absolute',
+                          right: '10px',
+                          top: '11px',
+                          background: 'none',
+                          border: 'none',
+                          cursor: 'pointer',
+                          color: '#64748b',
+                        }}
+                      >
+                        {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                      </button>
+                    </div>
+                    {passwordsMatch && (
+                      <span style={{ fontSize: '11px', color: '#10b981', fontWeight: '700', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <Check size={12} /> Passwords match / पासवर्ड जुळले
+                      </span>
+                    )}
+                  </div>
                 </div>
-                {passwordsMatch && (
-                  <span style={{ fontSize: '11px', color: '#10b981', fontWeight: '700', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <Check size={12} /> Passwords match / पासवर्ड जुळले
-                  </span>
-                )}
               </div>
-            </div>
-          </div>
-
-          <hr style={{ border: 'none', borderTop: '1px solid #f1f5f9', margin: 0 }} />
+              <hr style={{ border: 'none', borderTop: '1px solid #f1f5f9', margin: 0 }} />
+            </>
+          )}
 
           {/* SECTION 3: NURSERY ACCREDITATION & DETAILS */}
           <div>
@@ -863,7 +908,8 @@ export const NurseryRegistrationView = ({
                   type="text"
                   value={nurseryName}
                   onChange={(e) => setNurseryName(e.target.value)}
-                  placeholder="e.g. Sahyadri Hi-Tech Nursery & Orchards"
+                  placeholder=""
+                  autoComplete="organization"
                   required
                   style={{
                     width: '100%',
@@ -885,7 +931,8 @@ export const NurseryRegistrationView = ({
                   type="text"
                   value={licenseNo}
                   onChange={(e) => setLicenseNo(e.target.value)}
-                  placeholder="e.g. MH-NUR-2024-8839"
+                  placeholder=""
+                  autoComplete="off"
                   required
                   style={{
                     width: '100%',
@@ -909,7 +956,7 @@ export const NurseryRegistrationView = ({
                   type="text"
                   value={propagationArea}
                   onChange={(e) => setPropagationArea(e.target.value)}
-                  placeholder="e.g. 4 Acres Polyhouse & Mother Orchard"
+                  placeholder=""
                   style={{
                     width: '100%',
                     padding: '11px 12px',
@@ -920,84 +967,6 @@ export const NurseryRegistrationView = ({
                     boxSizing: 'border-box',
                   }}
                 />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
-                  Mother Stock Source / मातृवृक्ष प्रमाणन स्रोत
-                </label>
-                <select
-                  value={motherStockSource}
-                  onChange={(e) => setMotherStockSource(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '11px 12px',
-                    borderRadius: '10px',
-                    border: '1.5px solid #cbd5e1',
-                    fontSize: '13px',
-                    backgroundColor: '#ffffff',
-                    outline: 'none',
-                    boxSizing: 'border-box',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {MOTHER_STOCK_SOURCES.map((src) => (
-                    <option key={src} value={src}>
-                      {src}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Specialties */}
-            <div>
-              <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '8px' }}>
-                Certified Grafts & Saplings Available / उपलब्ध कलमे व रोपे <span style={{ color: '#dc2626' }}>*</span>
-              </label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px' }}>
-                {NURSERY_SPECIALTIES.map((spec) => {
-                  const isSelected = selectedSpecialties.includes(spec.id);
-                  return (
-                    <button
-                      key={spec.id}
-                      type="button"
-                      onClick={() => toggleSpecialty(spec.id)}
-                      style={{
-                        padding: '10px 12px',
-                        borderRadius: '12px',
-                        border: isSelected ? '1.5px solid #d97706' : '1px solid #cbd5e1',
-                        backgroundColor: isSelected ? '#fffbeb' : '#ffffff',
-                        color: isSelected ? '#92400e' : '#475569',
-                        fontSize: '12.5px',
-                        fontWeight: isSelected ? '800' : '600',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        textAlign: 'left',
-                        transition: 'all 0.15s ease',
-                      }}
-                    >
-                      <div
-                        style={{
-                          width: '18px',
-                          height: '18px',
-                          borderRadius: '4px',
-                          border: isSelected ? '1.5px solid #d97706' : '1.5px solid #94a3b8',
-                          backgroundColor: isSelected ? '#d97706' : '#ffffff',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          flexShrink: 0,
-                        }}
-                      >
-                        {isSelected && <Check size={13} color="#ffffff" />}
-                      </div>
-                      <span>{spec.label}</span>
-                    </button>
-                  );
-                })}
               </div>
             </div>
           </div>
@@ -1064,7 +1033,8 @@ export const NurseryRegistrationView = ({
                     type="text"
                     value={pincode}
                     onChange={(e) => handlePincodeChange(e.target.value)}
-                    placeholder="e.g. 422303"
+                    placeholder=""
+                    autoComplete="postal-code"
                     maxLength={6}
                     required
                     style={{
@@ -1164,7 +1134,8 @@ export const NurseryRegistrationView = ({
                       type="text"
                       value={villageTaluka}
                       onChange={(e) => setVillageTaluka(e.target.value)}
-                      placeholder="e.g. Pimpalgaon Baswant / निफाड"
+                      placeholder=""
+                      autoComplete="address-level2"
                       required
                       style={{
                         flex: 1,
@@ -1204,7 +1175,8 @@ export const NurseryRegistrationView = ({
               <textarea
                 value={nurseryAddress}
                 onChange={(e) => setNurseryAddress(e.target.value)}
-                placeholder="e.g. Gat No. 89/2, Nashik-Aurangabad Highway, Near Toll Plaza"
+                placeholder=""
+                autoComplete="street-address"
                 rows={2}
                 required
                 style={{
@@ -1290,10 +1262,10 @@ export const NurseryRegistrationView = ({
             {isSubmitting ? (
               <>
                 <Loader2 size={18} className="animate-spin" />
-                <span>Registering Certified Nursery...</span>
+                <span>{isExtension ? 'Completing Setup...' : 'Registering Certified Nursery...'}</span>
               </>
             ) : (
-              <span>Register Certified Nursery / रोपवाटिका नोंदणी करा</span>
+              <span>{isExtension ? 'Complete Setup & Open Dashboard / नोंदणी पूर्ण करा व डॅशबोर्ड सुरू करा' : 'Register Certified Nursery / रोपवाटिका नोंदणी करा'}</span>
             )}
           </button>
 
@@ -1409,9 +1381,11 @@ export const NurseryRegistrationView = ({
             <div style={{ marginBottom: '18px' }}>
               <input
                 type="text"
+                inputMode="numeric"
                 value={enteredOtp}
                 onChange={(e) => setEnteredOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder="• • • • • •"
+                placeholder=""
+                autoComplete="one-time-code"
                 maxLength={6}
                 style={{
                   width: '100%',

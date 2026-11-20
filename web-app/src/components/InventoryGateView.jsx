@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { SellerDashboardView } from './SellerDashboardView';
+import { NurseryOwnerDashboardView } from './NurseryOwnerDashboardView';
 
 export const InventoryGateView = ({
   onBack,
@@ -24,8 +25,11 @@ export const InventoryGateView = ({
       Boolean(user.business_name) ||
       Boolean(user.license_no));
 
-  // If already authorized, render the SellerDashboardView directly on the inventory tab!
+  // If already authorized, render the appropriate role dashboard
   if (isAuthorizedSeller) {
+    if (user?.role === 'nursery_owner' || user?.product_categories?.toLowerCase().includes('nursery')) {
+      return <NurseryOwnerDashboardView onPreviewPublic={onBack} />;
+    }
     return <SellerDashboardView initialTab="inventory" onBack={onBack} />;
   }
 

@@ -141,6 +141,8 @@ export const AuthModals = ({ isOpen, onClose, initialMode = 'login', onSuccess }
                 type="text"
                 required
                 className="form-control"
+                placeholder=""
+                autoComplete="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
@@ -152,6 +154,8 @@ export const AuthModals = ({ isOpen, onClose, initialMode = 'login', onSuccess }
                 type="text"
                 required
                 className="form-control"
+                placeholder=""
+                autoComplete="tel"
                 value={regPhone}
                 onChange={(e) => setRegPhone(e.target.value)}
               />
@@ -163,6 +167,8 @@ export const AuthModals = ({ isOpen, onClose, initialMode = 'login', onSuccess }
                 type="email"
                 required
                 className="form-control"
+                placeholder=""
+                autoComplete="email"
                 value={regEmail}
                 onChange={(e) => setRegEmail(e.target.value)}
               />
@@ -174,6 +180,8 @@ export const AuthModals = ({ isOpen, onClose, initialMode = 'login', onSuccess }
                 type="password"
                 required
                 className="form-control"
+                placeholder=""
+                autoComplete="new-password"
                 value={regPassword}
                 onChange={(e) => setRegPassword(e.target.value)}
               />
@@ -187,7 +195,8 @@ export const AuthModals = ({ isOpen, onClose, initialMode = 'login', onSuccess }
                     type="text"
                     required
                     className="form-control"
-                    placeholder="e.g. Patil Krushi Seva Kendra"
+                    placeholder=""
+                    autoComplete="organization"
                     value={businessName}
                     onChange={(e) => setBusinessName(e.target.value)}
                   />
@@ -199,7 +208,8 @@ export const AuthModals = ({ isOpen, onClose, initialMode = 'login', onSuccess }
                     type="text"
                     required
                     className="form-control"
-                    placeholder="e.g. MH-NSK-2024-1102"
+                    placeholder=""
+                    autoComplete="off"
                     value={licenseNo}
                     onChange={(e) => setLicenseNo(e.target.value)}
                   />

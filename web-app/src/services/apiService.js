@@ -1,7 +1,13 @@
 // KrushiLink Unified API Client for Web App
 // Directly interfaces with the live FastAPI backend & SQLite database
+import { resolveProductImage, handleImageFallback } from '../constants/productImageRegistry';
+
+export { resolveProductImage, handleImageFallback };
 
 export const getApiBaseUrl = () => {
+  if (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_BASE_URL) {
+    return import.meta.env.VITE_API_BASE_URL.replace(/\/$/, '');
+  }
   if (typeof window !== 'undefined' && window.location && window.location.hostname) {
     const hostname = window.location.hostname;
     if (hostname && hostname !== 'localhost' && hostname !== '127.0.0.1') {
@@ -16,9 +22,82 @@ export const API_BASE_URL = getApiBaseUrl();
 export const resolveImageUrl = (url) => {
   if (!url) return '';
   if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) return url;
+  if (url.startsWith('/assets/')) return url; // Vite serves public/assets directly
   const baseUrl = API_BASE_URL.replace(/\/$/, '');
   if (url.startsWith('/')) return `${baseUrl}${url}`;
   return `${baseUrl}/${url}`;
+};
+
+export const getStoredAccessToken = () => {
+  // 1. In-memory global token
+  if (typeof window !== 'undefined' && window.__KRUSHILINK_TOKEN__) {
+    const t = String(window.__KRUSHILINK_TOKEN__).trim();
+    if (t && t !== 'null' && t !== 'undefined') return t;
+  }
+
+  // 2. Primary krushilink_token in localStorage
+  if (typeof localStorage !== 'undefined') {
+    const direct = localStorage.getItem('krushilink_token');
+    if (direct && direct !== 'null' && direct !== 'undefined' && direct.trim()) {
+      return direct.trim();
+    }
+  }
+
+  // 3. sessionStorage krushilink_token
+  if (typeof sessionStorage !== 'undefined') {
+    const sess = sessionStorage.getItem('krushilink_token');
+    if (sess && sess !== 'null' && sess !== 'undefined' && sess.trim()) {
+      return sess.trim();
+    }
+  }
+
+  // 4. Token nested in krushilink_user (localStorage or sessionStorage)
+  try {
+    const userStr = (typeof localStorage !== 'undefined' && localStorage.getItem('krushilink_user')) ||
+                    (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('krushilink_user'));
+    if (userStr) {
+      const u = JSON.parse(userStr);
+      if (u?.token && String(u.token).trim() && u.token !== 'null' && u.token !== 'undefined') {
+        const t = String(u.token).trim();
+        if (typeof localStorage !== 'undefined') localStorage.setItem('krushilink_token', t);
+        return t;
+      }
+      if (u?.access_token && String(u.access_token).trim() && u.access_token !== 'null' && u.access_token !== 'undefined') {
+        const t = String(u.access_token).trim();
+        if (typeof localStorage !== 'undefined') localStorage.setItem('krushilink_token', t);
+        return t;
+      }
+    }
+  } catch {}
+
+  // 5. Supabase Auth session token in localStorage
+  if (typeof localStorage !== 'undefined') {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && (key.startsWith('sb-') || key.includes('supabase')) && key.includes('auth-token')) {
+        try {
+          const val = localStorage.getItem(key);
+          if (val) {
+            const parsed = JSON.parse(val);
+            const sbToken = parsed?.access_token || parsed?.currentSession?.access_token;
+            if (sbToken && String(sbToken).trim()) return String(sbToken).trim();
+          }
+        } catch {}
+      }
+    }
+  }
+
+  // 6. Standard fallback keys
+  if (typeof localStorage !== 'undefined') {
+    const fallback = localStorage.getItem('supabase_token') ||
+                     localStorage.getItem('supabase_access_token') ||
+                     localStorage.getItem('access_token');
+    if (fallback && fallback !== 'null' && fallback !== 'undefined' && fallback.trim()) {
+      return fallback.trim();
+    }
+  }
+
+  return '';
 };
 
 class ApiService {
@@ -26,31 +105,127 @@ class ApiService {
     return getApiBaseUrl();
   }
 
+  /**
+   * Ensures a valid Bearer access token is available for the current authenticated user session.
+   * If token is missing from storage but an active user is logged in, requests a signed session token.
+   */
+  async ensureValidToken() {
+    let token = getStoredAccessToken();
+    if (token) return token;
+
+    try {
+      let user = null;
+      const userStr = (typeof localStorage !== 'undefined' && localStorage.getItem('krushilink_user')) ||
+                      (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('krushilink_user'));
+      if (userStr) {
+        user = JSON.parse(userStr);
+      }
+      if (user && (user.id || user.email || user.phone)) {
+        const res = await fetch(`${this.baseUrl.replace(/\/$/, '')}/api/auth/session-token`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            user_id: user.id || null,
+            email: user.email || null,
+            phone: user.phone || null,
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.token) {
+            token = data.token.trim();
+            if (typeof localStorage !== 'undefined') {
+              localStorage.setItem('krushilink_token', token);
+              try {
+                const updated = { ...user, token };
+                localStorage.setItem('krushilink_user', JSON.stringify(updated));
+              } catch {}
+            }
+            if (typeof window !== 'undefined') {
+              window.__KRUSHILINK_TOKEN__ = token;
+            }
+            return token;
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Auto session token restoration warning:', e);
+    }
+    return '';
+  }
+
+  async parseJsonResponse(res, defaultErrMsg = 'Request failed') {
+    let data = null;
+    let rawText = '';
+    try {
+      rawText = await res.text();
+      if (rawText && rawText.trim()) {
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          data = null;
+        }
+      }
+    } catch {
+      data = null;
+    }
+
+    if (!res.ok) {
+      if (res.status === 500 && (!data || typeof data !== 'object')) {
+        throw new Error('Internal Server Error (500). Please check if Kisan-Nursery-Backend is running on port 8000.');
+      }
+      if (res.status === 502 || res.status === 503 || res.status === 504) {
+        throw new Error(`Server unavailable (${res.status}). Please check backend connection.`);
+      }
+      const errDetail = data?.detail || data?.message || rawText || defaultErrMsg;
+      throw new Error(typeof errDetail === 'string' ? errDetail : JSON.stringify(errDetail));
+    }
+
+    return data || {};
+  }
+
   async request(endpoint, options = {}) {
-    const primaryUrl = `${this.baseUrl.replace(/\/$/, '')}${endpoint}`;
-    const timeoutMs = 8000;
+    const timeoutMs = options.timeoutMs || 25000;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
-    try {
-      const response = await fetch(primaryUrl, {
-        ...options,
-        signal: controller.signal,
-      });
-      clearTimeout(timer);
-      return response;
-    } catch (err) {
-      clearTimeout(timer);
-      // Fallback try localhost if running locally
-      if (!primaryUrl.includes('127.0.0.1:8000')) {
-        try {
-          return await fetch(`http://127.0.0.1:8000${endpoint}`, options);
-        } catch {
-          // ignore
-        }
-      }
-      throw err;
+    const headers = { ...(options.headers || {}) };
+    let token = getStoredAccessToken();
+    if (!token && options.method && options.method !== 'GET') {
+      token = await this.ensureValidToken();
     }
+    if (token && !headers['Authorization']) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    const finalOptions = { ...options, headers, signal: controller.signal };
+
+    const primaryUrl = `${this.baseUrl.replace(/\/$/, '')}${endpoint}`;
+    const candidates = [
+      primaryUrl,
+      `http://127.0.0.1:8000${endpoint}`,
+      `http://localhost:8000${endpoint}`,
+      endpoint
+    ];
+    const urlsToTry = [...new Set(candidates)];
+
+    let lastError = null;
+    for (const url of urlsToTry) {
+      try {
+        const response = await fetch(url, finalOptions);
+        // If a proxy returned 500/502/504 because the upstream port 8000 was unreachable, don't stop: try the direct URLs!
+        if (!response.ok && (response.status === 500 || response.status === 502 || response.status === 504) && url === endpoint) {
+          lastError = new Error(`Proxy error ${response.status}`);
+          continue;
+        }
+        clearTimeout(timer);
+        return response;
+      } catch (err) {
+        lastError = err;
+      }
+    }
+
+    clearTimeout(timer);
+    throw lastError || new Error('Network request failed');
   }
 
   // --- Auth APIs ---
@@ -65,11 +240,11 @@ class ApiService {
     return json;
   }
 
-  async loginPassword(identifier, password, name = '') {
+  async loginPassword(identifier, password, name = '', role = '') {
     const res = await this.request('/api/auth/login-password', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ identifier, password, name }),
+      body: JSON.stringify({ identifier, password, name, role }),
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.detail || 'Login failed');
@@ -142,6 +317,35 @@ class ApiService {
     return json;
   }
 
+  async switchRole(role) {
+    const res = await this.request('/api/auth/switch-role', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role }),
+    });
+    return await this.parseJsonResponse(res, 'Role switch failed');
+  }
+
+  async addRole(data) {
+    const res = await this.request('/api/auth/add-role', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return await this.parseJsonResponse(res, 'Add role failed');
+  }
+
+  async changePassword(current_password, new_password) {
+    const res = await this.request('/api/auth/change-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ current_password, new_password }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.detail || 'Password change failed');
+    return json;
+  }
+
   async updateProfile(userId, profileData) {
     const res = await this.request(`/api/auth/profile/${userId}`, {
       method: 'PUT',
@@ -169,11 +373,12 @@ class ApiService {
   }
 
   // --- Nurseries & Agro Centers ---
-  async getNurseries(district = '', search = '') {
+  async getNurseries(district = '', search = '', supplier_type = '') {
     try {
       const params = new URLSearchParams();
       if (district && district !== 'All') params.append('district', district);
       if (search) params.append('search', search);
+      if (supplier_type && supplier_type !== 'all') params.append('supplier_type', supplier_type);
       const endpoint = `/api/nurseries${params.toString() ? `?${params.toString()}` : ''}`;
       const res = await this.request(endpoint);
       if (!res.ok) return [];
@@ -191,16 +396,49 @@ class ApiService {
   }
 
   // --- Crops & Products ---
-  async getCrops(category = '', search = '', district = '') {
+  async getCrops(categoryOrOptions = '', search = '', district = '', nursery_id = '', variety = '', minPrice = null, maxPrice = null, inStock = false, sortBy = '') {
     try {
+      let cat = categoryOrOptions;
+      let qSearch = search;
+      let qDistrict = district;
+      let qNurseryId = nursery_id;
+      let qVariety = variety;
+      let qMinPrice = minPrice;
+      let qMaxPrice = maxPrice;
+      let qInStock = inStock;
+      let qSortBy = sortBy;
+
+      if (typeof categoryOrOptions === 'object' && categoryOrOptions !== null) {
+        cat = categoryOrOptions.category || '';
+        qSearch = categoryOrOptions.search || '';
+        qDistrict = categoryOrOptions.district || '';
+        qNurseryId = categoryOrOptions.nursery_id || '';
+        qVariety = categoryOrOptions.variety || '';
+        qMinPrice = categoryOrOptions.minPrice ?? categoryOrOptions.min_price ?? null;
+        qMaxPrice = categoryOrOptions.maxPrice ?? categoryOrOptions.max_price ?? null;
+        qInStock = categoryOrOptions.inStock ?? categoryOrOptions.in_stock ?? false;
+        qSortBy = categoryOrOptions.sortBy ?? categoryOrOptions.sort_by ?? '';
+      }
+
       const params = new URLSearchParams();
-      if (category && category !== 'All') params.append('category', category);
-      if (search) params.append('search', search);
-      if (district && district !== 'All') params.append('district', district);
+      if (cat && cat !== 'All') params.append('category', cat);
+      if (qSearch) params.append('search', qSearch);
+      if (qDistrict && qDistrict !== 'All') params.append('district', qDistrict);
+      if (qNurseryId && qNurseryId !== 'all') params.append('nursery_id', qNurseryId);
+      if (qVariety && qVariety !== 'All') params.append('variety', qVariety);
+      if (qMinPrice !== null && qMinPrice !== undefined && qMinPrice !== '') params.append('min_price', qMinPrice);
+      if (qMaxPrice !== null && qMaxPrice !== undefined && qMaxPrice !== '') params.append('max_price', qMaxPrice);
+      if (qInStock) params.append('in_stock', 'true');
+      if (qSortBy) params.append('sort_by', qSortBy);
+
       const endpoint = `/api/crops${params.toString() ? `?${params.toString()}` : ''}`;
       const res = await this.request(endpoint);
       if (!res.ok) return [];
-      return await res.json();
+      const items = await res.json();
+      return Array.isArray(items) ? items.map((p) => ({
+        ...p,
+        image_url: resolveProductImage(p),
+      })) : [];
     } catch (err) {
       console.warn('Failed to fetch crops:', err);
       return [];
@@ -211,16 +449,63 @@ class ApiService {
     try {
       const res = await this.request(`/api/crops/${id}`);
       if (!res.ok) return null;
-      return await res.json();
+      const data = await res.json();
+      return data ? { ...data, image_url: resolveProductImage(data) } : null;
     } catch {
       return null;
     }
   }
 
-  async createCropProduct(data) {
-    const res = await this.request('/api/crops', {
+  async getAvailableCropsList() {
+    try {
+      const res = await this.request('/api/crops/crops-list');
+      if (!res.ok) return [];
+      return await res.json();
+    } catch (err) {
+      console.warn('Failed to fetch crops list:', err);
+      return [];
+    }
+  }
+
+  async getVarietiesForCrop(cropName) {
+    try {
+      const params = new URLSearchParams({ crop_name: cropName });
+      const res = await this.request(`/api/crops/varieties-for-crop?${params.toString()}`);
+      if (!res.ok) return [];
+      const items = await res.json();
+      return Array.isArray(items) ? items.map((v) => ({
+        ...v,
+        image_url: resolveProductImage(v),
+      })) : [];
+    } catch (err) {
+      console.warn('Failed to fetch varieties for crop:', err);
+      return [];
+    }
+  }
+
+  async compareVarieties(varietyIds, cropName = '') {
+    const res = await this.request('/api/crops/compare', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ variety_ids: varietyIds, crop_name: cropName || undefined }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.detail || 'Failed to compare varieties');
+    return json;
+  }
+
+  async createCropProduct(data, explicitToken = null) {
+    let token = explicitToken || getStoredAccessToken();
+    if (!token) {
+      token = await this.ensureValidToken();
+    }
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    const res = await this.request('/api/crops', {
+      method: 'POST',
+      headers,
       body: JSON.stringify(data),
     });
     const json = await res.json();
@@ -228,10 +513,37 @@ class ApiService {
     return json;
   }
 
-  async updateCropStock(cropId, quantity, adjustmentType = 'set', reason = 'Stock adjustment') {
+  async updateCropProduct(cropId, data, explicitToken = null) {
+    let token = explicitToken || getStoredAccessToken();
+    if (!token) {
+      token = await this.ensureValidToken();
+    }
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    const res = await this.request(`/api/crops/${cropId}`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(data),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.detail || 'Failed to update product');
+    return json;
+  }
+
+  async updateCropStock(cropId, quantity, adjustmentType = 'set', reason = 'Stock adjustment', explicitToken = null) {
+    let token = explicitToken || getStoredAccessToken();
+    if (!token) {
+      token = await this.ensureValidToken();
+    }
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
     const res = await this.request(`/api/crops/${cropId}/stock`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({ quantity, adjustment_type: adjustmentType, reason }),
     });
     const json = await res.json();
@@ -239,30 +551,21 @@ class ApiService {
     return json;
   }
 
-  async deleteCropProduct(cropId) {
-    const res = await this.request(`/api/crops/${cropId}`, { method: 'DELETE' });
-    return await res.json();
-  }
-
-  // --- AI Agronomic Advisory ---
-  async getSoilRecommendations(district = 'Nashik') {
-    try {
-      const res = await this.request(`/api/recommendations/soil?district=${encodeURIComponent(district)}`);
-      if (!res.ok) return null;
-      return await res.json();
-    } catch {
-      return null;
+  async deleteCropProduct(cropId, explicitToken = null) {
+    let token = explicitToken || getStoredAccessToken();
+    if (!token) {
+      token = await this.ensureValidToken();
     }
-  }
-
-  async evaluateAICrop(data) {
-    const res = await this.request('/api/recommendations/ai-evaluate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
+    const headers = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    const res = await this.request(`/api/crops/${cropId}`, {
+      method: 'DELETE',
+      headers,
     });
     const json = await res.json();
-    if (!res.ok) throw new Error(json.detail || 'AI evaluation failed');
+    if (!res.ok) throw new Error(json.detail || 'Failed to remove product from inventory');
     return json;
   }
 
@@ -274,7 +577,7 @@ class ApiService {
       body: JSON.stringify(data),
     });
     const json = await res.json();
-    if (!res.ok) throw new Error(json.detail || 'Order booking failed');
+    if (!res.ok) throw new Error(json.detail || json.message || 'Failed to create order');
     return json;
   }
 
@@ -286,17 +589,6 @@ class ApiService {
     } catch {
       return [];
     }
-  }
-
-  async createOrder(data) {
-    const res = await this.request('/api/orders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.detail || json.message || 'Failed to create order');
-    return json;
   }
 
   async getOrderDetails(orderId) {
@@ -320,15 +612,43 @@ class ApiService {
     }
   }
 
-  async updateOrderStatus(orderId, status, trackingNumber = '') {
+  async getOrdersSummary(district = '', nurseryId = '') {
+    try {
+      const params = new URLSearchParams();
+      if (district && district !== 'All') params.append('district', district);
+      if (nurseryId && nurseryId !== 'all') params.append('nursery_id', nurseryId);
+      const endpoint = `/api/orders/stats/summary${params.toString() ? `?${params.toString()}` : ''}`;
+      const res = await this.request(endpoint);
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  }
+
+  async updateOrderStatus(orderId, status, trackingNumber = '', paymentStatus = null) {
+    const payload = {};
+    if (status) payload.status = status;
+    if (trackingNumber) payload.tracking_number = trackingNumber;
+    if (paymentStatus) payload.payment_status = paymentStatus;
     const res = await this.request(`/api/orders/${orderId}/status`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status, tracking_number: trackingNumber }),
+      body: JSON.stringify(payload),
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.detail || 'Failed to update order status');
     return json;
+  }
+
+  async getSellerFulfilmentSettings(sellerOrNurseryId) {
+    try {
+      const res = await this.request(`/api/nurseries/${sellerOrNurseryId}/fulfilment-settings`);
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
   }
 
   // --- Saved Locations & GPS ---

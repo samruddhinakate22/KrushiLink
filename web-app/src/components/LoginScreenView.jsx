@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   ArrowLeft, User, CreditCard, Lock, Eye, EyeOff, Sparkles,
   Info, Check, ArrowRight, ShieldCheck, CheckCircle2,
-  ExternalLink, Network, Mail, Phone, Store,
+  ExternalLink, Network, Mail, Phone, Store, Sprout,
   AlertCircle, X, Loader2
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -67,6 +67,7 @@ export const LoginScreenView = ({
   const { loginPassword, googleLogin, sendOtp, verifyOtp, language, setLanguage, user } = useAuth();
 
   // Form State - strictly starts empty matching mobile app (NO artificial demo data)
+  const [selectedRole, setSelectedRole] = useState('seller');
   const [fullName, setFullName] = useState('');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -166,7 +167,7 @@ export const LoginScreenView = ({
 
     setIsSubmitting(true);
     try {
-      const res = await loginPassword(finalIdentifier, password, fullName.trim() || undefined);
+      const res = await loginPassword(finalIdentifier, password, fullName.trim() || undefined, selectedRole);
       if (res.success || res.user) {
         if (res.requires_otp) {
           const targetId = res.identifier || finalIdentifier;
@@ -178,12 +179,9 @@ export const LoginScreenView = ({
           setOtpError('');
           setOtpModalVisible(true);
         } else if (res.user) {
-          if (res.user.role === 'admin') {
-            if (onSuccessLogin) onSuccessLogin('admin');
-            return;
-          }
-          setAuthenticatedUser(res.user);
-          setRoleModalVisible(true);
+          const targetRole = res.user.active_role || res.user.role || selectedRole || 'farmer';
+          if (onSuccessLogin) onSuccessLogin(targetRole);
+          return;
         }
       } else {
         setErrorMessage(res.message || 'Login failed. Please check credentials.');
@@ -192,7 +190,7 @@ export const LoginScreenView = ({
       const msg = err?.message || '';
       if (msg.includes('Failed to fetch') || msg.includes('Network request failed')) {
         setErrorMessage(
-          'Connecting to KrushiLink server... Server is active at http://127.0.0.1:8000. Please check connection and try again.'
+          'Unable to connect to KrushiLink backend server at http://127.0.0.1:8000. Please ensure the backend server is running.'
         );
       } else {
         setErrorMessage(
@@ -219,8 +217,9 @@ export const LoginScreenView = ({
         setOtpError('');
         setOtpModalVisible(true);
       } else if (res.user) {
-        setAuthenticatedUser(res.user);
-        setRoleModalVisible(true);
+        const targetRole = res.user.default_role || res.user.role || 'farmer';
+        if (onSuccessLogin) onSuccessLogin(targetRole);
+        return;
       }
     } catch (err) {
       setErrorMessage(err?.message || 'Google authentication failed.');
@@ -242,8 +241,10 @@ export const LoginScreenView = ({
       const res = await verifyOtp(otpIdentifier, cleaned, fullName || authenticatedUser?.name || '');
       if (res.success || res.user) {
         setOtpModalVisible(false);
-        if (res.user) setAuthenticatedUser(res.user);
-        setRoleModalVisible(true);
+        const targetUser = res.user || authenticatedUser;
+        const targetRole = targetUser?.default_role || targetUser?.role || 'farmer';
+        if (onSuccessLogin) onSuccessLogin(targetRole);
+        return;
       } else {
         setOtpError(res.message || 'Invalid or expired OTP. Please try again.');
       }
@@ -542,6 +543,106 @@ export const LoginScreenView = ({
           }}
         >
           <form onSubmit={handleLoginSubmit}>
+            {/* Workspace / Role Selector */}
+            <div style={{ marginBottom: '18px' }}>
+              <label
+                style={{
+                  display: 'block',
+                  fontSize: '11px',
+                  fontWeight: '800',
+                  color: '#475569',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.5px',
+                  marginBottom: '8px',
+                }}
+              >
+                Choose Workspace / कार्यक्षेत्र निवडा
+              </label>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr 1fr',
+                  gap: '6px',
+                  backgroundColor: '#f1f5f9',
+                  padding: '4px',
+                  borderRadius: '12px',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setSelectedRole('seller')}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '8px 4px',
+                    borderRadius: '9px',
+                    border: 'none',
+                    backgroundColor: selectedRole === 'seller' ? '#064e3b' : 'transparent',
+                    color: selectedRole === 'seller' ? '#ffffff' : '#475569',
+                    fontWeight: selectedRole === 'seller' ? '800' : '600',
+                    fontSize: '11px',
+                    cursor: 'pointer',
+                    transition: 'all 0.2s',
+                    boxShadow: selectedRole === 'seller' ? '0 2px 6px rgba(6, 78, 59, 0.25)' : 'none',
+                  }}
+                >
+                  <Store size={15} style={{ marginBottom: '3px' }} />
+                  <span>Agri Seller</span>
+                  <span style={{ fontSize: '9px', opacity: 0.85 }}>कृषी केंद्र</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedRole('nursery_owner')}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '8px 4px',
+                    borderRadius: '9px',
+                    border: 'none',
+                    backgroundColor: selectedRole === 'nursery_owner' ? '#047857' : 'transparent',
+                    color: selectedRole === 'nursery_owner' ? '#ffffff' : '#475569',
+                    fontWeight: selectedRole === 'nursery_owner' ? '800' : '600',
+                    fontSize: '11px',
+                    cursor: 'pointer',
+                    transition: 'all 0.2s',
+                    boxShadow: selectedRole === 'nursery_owner' ? '0 2px 6px rgba(4, 120, 87, 0.25)' : 'none',
+                  }}
+                >
+                  <Sprout size={15} style={{ marginBottom: '3px' }} />
+                  <span>Nursery</span>
+                  <span style={{ fontSize: '9px', opacity: 0.85 }}>रोपवाटिका</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedRole('farmer')}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '8px 4px',
+                    borderRadius: '9px',
+                    border: 'none',
+                    backgroundColor: selectedRole === 'farmer' ? '#15803d' : 'transparent',
+                    color: selectedRole === 'farmer' ? '#ffffff' : '#475569',
+                    fontWeight: selectedRole === 'farmer' ? '800' : '600',
+                    fontSize: '11px',
+                    cursor: 'pointer',
+                    transition: 'all 0.2s',
+                    boxShadow: selectedRole === 'farmer' ? '0 2px 6px rgba(21, 128, 61, 0.25)' : 'none',
+                  }}
+                >
+                  <IoniconsLeaf size={15} style={{ marginBottom: '3px' }} />
+                  <span>Farmer</span>
+                  <span style={{ fontSize: '9px', opacity: 0.85 }}>शेतकरी</span>
+                </button>
+              </div>
+            </div>
+
             {/* Field: Farmer Name */}
             <div style={{ marginBottom: '16px' }}>
               <label
@@ -570,7 +671,8 @@ export const LoginScreenView = ({
                 <User size={20} color="#64748b" style={{ marginRight: '8px', flexShrink: 0 }} />
                 <input
                   type="text"
-                  placeholder="e.g. Rahul Patil / राहुल पाटील"
+                  placeholder=""
+                  autoComplete="name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   style={{
@@ -627,7 +729,8 @@ export const LoginScreenView = ({
                 <CreditCard size={20} color="#64748b" style={{ marginRight: '8px', flexShrink: 0 }} />
                 <input
                   type="text"
-                  placeholder="e.g. 98765 43210 or ramesh@farmer.in"
+                  placeholder=""
+                  autoComplete="username"
                   value={identifier}
                   onChange={(e) => {
                     setErrorMessage('');
@@ -687,7 +790,8 @@ export const LoginScreenView = ({
                 <Lock size={20} color="#64748b" style={{ marginRight: '8px', flexShrink: 0 }} />
                 <input
                   type={showPassword ? 'text' : 'password'}
-                  placeholder="••••••••••"
+                  placeholder=""
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => {
                     setErrorMessage('');
@@ -831,36 +935,6 @@ export const LoginScreenView = ({
               </span>
               <div style={{ flex: 1, height: '1px', backgroundColor: '#e2e8f0' }} />
             </div>
-
-            {/* Google Auth Button */}
-            <button
-              type="button"
-              onClick={() => setGoogleModalVisible(true)}
-              style={{
-                width: '100%',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #cbd5e1',
-                borderRadius: '12px',
-                padding: '12px',
-                fontSize: '12.5px',
-                fontWeight: '700',
-                color: '#334155',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                cursor: 'pointer',
-                transition: 'background 0.15s',
-              }}
-            >
-              <svg width="18" height="18" viewBox="0 0 48 48">
-                <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-                <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
-                <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
-                <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
-              </svg>
-              <span>Continue with Google / गुगलसह सुरू ठेवा</span>
-            </button>
           </form>
         </div>
 
@@ -897,138 +971,6 @@ export const LoginScreenView = ({
             <span>Create an Account / नवीन खाते तयार करा</span>
             <ExternalLink size={16} />
           </button>
-          <div style={{ fontSize: '10.5px', color: '#475569' }}>
-            (Role Selection: Farmer, Agri Shop Seller, or Nursery Owner • Admin by invitation only)
-          </div>
-        </div>
-
-        {/* Auth Routing Resolution Card (Matching Mobile Image 1) */}
-        <div
-          style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '16px',
-            border: '1px solid #e2e8f0',
-            padding: '14px',
-            marginBottom: '16px',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '12px',
-              paddingBottom: '8px',
-              borderBottom: '1px solid #f1f5f9',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Network size={18} color="#059669" />
-              <span style={{ fontSize: '13px', fontWeight: '800', color: '#0f172a' }}>
-                Auth Routing Resolution
-              </span>
-            </div>
-            <div
-              style={{
-                backgroundColor: '#d1fae5',
-                padding: '3px 8px',
-                borderRadius: '12px',
-                fontSize: '10.5px',
-                fontWeight: '700',
-                color: '#065f46',
-              }}
-            >
-              Live DB Engine
-            </div>
-          </div>
-
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: '8px',
-            }}
-          >
-            {/* Box 1: Farmer */}
-            <div
-              style={{
-                backgroundColor: '#f8fafc',
-                borderRadius: '10px',
-                border: '1px solid #f1f5f9',
-                padding: '10px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                <div style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#10b981' }} />
-                <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#1e293b' }}>
-                  Farmer / शेतकरी
-                </span>
-              </div>
-              <div style={{ fontSize: '10px', color: '#64748b', lineHeight: '14px' }}>
-                → Direct to Farmer Marketplace & Mandi
-              </div>
-            </div>
-
-            {/* Box 2: Approved Seller */}
-            <div
-              style={{
-                backgroundColor: '#f8fafc',
-                borderRadius: '10px',
-                border: '1px solid #f1f5f9',
-                padding: '10px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                <div style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#f59e0b' }} />
-                <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#1e293b' }}>
-                  Approved Seller
-                </span>
-              </div>
-              <div style={{ fontSize: '10px', color: '#64748b', lineHeight: '14px' }}>
-                → Input Dealer Orders & Stock Hub
-              </div>
-            </div>
-
-            {/* Box 3: Pending Seller */}
-            <div
-              style={{
-                backgroundColor: '#f8fafc',
-                borderRadius: '10px',
-                border: '1px solid #f1f5f9',
-                padding: '10px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                <div style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#ef4444' }} />
-                <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#1e293b' }}>
-                  Pending Seller
-                </span>
-              </div>
-              <div style={{ fontSize: '10px', color: '#64748b', lineHeight: '14px' }}>
-                → Verification Pending Status Screen
-              </div>
-            </div>
-
-            {/* Box 4: Authorized Admin */}
-            <div
-              style={{
-                backgroundColor: '#f8fafc',
-                borderRadius: '10px',
-                border: '1px solid #f1f5f9',
-                padding: '10px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                <div style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#6366f1' }} />
-                <span style={{ fontSize: '11.5px', fontWeight: '800', color: '#1e293b' }}>
-                  Authorized Admin
-                </span>
-              </div>
-              <div style={{ fontSize: '10px', color: '#64748b', lineHeight: '14px' }}>
-                → Admin Governance Console
-              </div>
-            </div>
-          </div>
         </div>
 
         {/* Footer Security Badge (Matching Mobile Image 1) */}
@@ -1124,14 +1066,18 @@ export const LoginScreenView = ({
                   marginBottom: '8px',
                 }}
               >
-                {(authenticatedUser?.role || user?.role) === 'seller' ? (
-                  <Store size={15} />
+                {((authenticatedUser?.role || user?.role) === 'nursery_owner' || (authenticatedUser?.role || user?.role) === 'nursery') ? (
+                  <Sprout size={15} color="#ffffff" />
+                ) : (authenticatedUser?.role || user?.role) === 'seller' ? (
+                  <Store size={15} color="#ffffff" />
                 ) : (
                   <IoniconsLeaf size={15} color="#ffffff" />
                 )}
                 <span>
-                  {(authenticatedUser?.role || user?.role) === 'seller'
-                    ? 'Identified Role: SELLER / विक्रेता'
+                  {((authenticatedUser?.role || user?.role) === 'nursery_owner' || (authenticatedUser?.role || user?.role) === 'nursery')
+                    ? 'Identified Role: NURSERY OWNER / रोपवाटिका मालक'
+                    : (authenticatedUser?.role || user?.role) === 'seller'
+                    ? 'Identified Role: AGRI SELLER / विक्रेता'
                     : 'Identified Role: FARMER / शेतकरी'}
                 </span>
               </div>
@@ -1417,7 +1363,8 @@ export const LoginScreenView = ({
                 type="text"
                 inputMode="numeric"
                 maxLength={6}
-                placeholder="• • • • • •"
+                placeholder=""
+                autoComplete="one-time-code"
                 value={enteredOtp}
                 onChange={(e) => setEnteredOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 style={{

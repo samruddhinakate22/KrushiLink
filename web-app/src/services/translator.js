@@ -8,10 +8,29 @@ export const DICTIONARY = {
   "home": { mr: "मुख्यपृष्ठ", hi: "होम", en: "Home" },
   "catalog": { mr: "उत्पादने व रोपे", hi: "उत्पाद और पौधे", en: "Catalog & Products" },
   "nearbyNurseries": { mr: "जवळची रोपवाटिका व कृषी केंद्र", hi: "पास की नर्सरी व कृषि केंद्र", en: "Nearby Agro Centers" },
-  "aiRecommendation": { mr: "एआय पीक सल्लागार", hi: "एआई फसल सलाहकार", en: "AI Crop Advisory" },
   "cropDiseaseNav": { mr: "पीक रोग निदान", hi: "फसल रोग निदान", en: "Crop Disease Detection" },
   "agriShopsNav": { mr: "कृषी दुकाने", hi: "कृषि दुकानें", en: "Agri Shops" },
   "compareVarieties": { mr: "वाण तुलना", hi: "किस्म तुलना", en: "Compare Varieties" },
+  "selectCropPrompt": { mr: "तुलना करण्यासाठी प्रथम पीक निवडा", hi: "तुलना के लिए पहले फसल चुनें", en: "Select a Crop to Compare Varieties" },
+  "selectCropLabel": { mr: "पीक निवडा", hi: "फसल चुनें", en: "Select Crop" },
+  "selectCropPlaceholder": { mr: "-- पीक निवडा (उदा. गहू, कांदा, टोमॅटो) --", hi: "-- फसल चुनें (उदा. गेहूं, प्याज, टमाटर) --", en: "-- Select a Crop (e.g. Wheat, Onion, Tomato) --" },
+  "chooseVarietiesToCompare": { mr: "तुलना करण्यासाठी वाण निवडा", hi: "तुलना के लिए किस्में चुनें", en: "Choose Varieties to Compare" },
+  "selectAtLeastTwoVarieties": { mr: "तुलना करण्यासाठी किमान २ वाण निवडा", hi: "तुलना के लिए कम से कम २ किस्में चुनें", en: "Select at least 2 varieties to compare" },
+  "selectOneMoreVariety": { mr: "तुलना सुरू करण्यासाठी आणखी किमान १ वाण निवडा", hi: "तुलना शुरू करने के लिए कम से कम १ और किस्म चुनें", en: "Select at least 1 more variety to compare" },
+  "maxFourVarietiesNote": { mr: "तुम्ही जास्तीत जास्त ४ वाणांची तुलना करू शकता", hi: "आप अधिकतम ४ किस्मों की तुलना कर सकते हैं", en: "You can compare up to 4 varieties" },
+  "noVarietiesForCrop": { mr: "या पिकासाठी कोणतेही वाण उपलब्ध नाही", hi: "इस फसल के लिए कोई किस्म उपलब्ध नहीं है", en: "No varieties found for this crop" },
+  "sameCropRule": { mr: "निवडलेले सर्व वाण एकाच पिकाचे असावेत", hi: "चयनित सभी किस्में एक ही फसल की होनी चाहिए", en: "All selected varieties must belong to the same crop" },
+  "changeCrop": { mr: "पीक बदला", hi: "फसल बदलें", en: "Change Crop" },
+  "newComparison": { mr: "नवीन तुलना", hi: "नई तुलना", en: "New Comparison" },
+  "comparingVarietiesFor": { mr: "या पिकाच्या वाणांची तुलना:", hi: "इस फसल की किस्मों की तुलना:", en: "Comparing Varieties for:" },
+  "cultivarAttributes": { mr: "वाण वैशिष्ट्ये व निकष", hi: "किस्म विशेषताएं और मापदंड", en: "Cultivar Attributes" },
+  "cropDuration": { mr: "पिकाचा कालावधी (दिवस)", hi: "फसल अवधि (दिन)", en: "Crop Duration (Days)" },
+  "days": { mr: "दिवस", hi: "दिन", en: "Days" },
+  "waterRequirements": { mr: "पाण्याची गरज", hi: "पानी की आवश्यकता", en: "Water Requirements" },
+  "expectedYield": { mr: "अपेक्षित उत्पादन (टन/एकर)", hi: "अपेक्षित उत्पादन (टन/एकड़)", en: "Expected Yield (Tons/Acre)" },
+  "diseaseResistance": { mr: "रोगप्रतिकारकता व गुणधर्म", hi: "रोग प्रतिरोधकता व विशेषताएं", en: "Disease Resistance & Traits" },
+  "notAvailable": { mr: "उपलब्ध नाही", hi: "उपलब्ध नहीं", en: "Not available" },
+  "compareNow": { mr: "वाण तुलना करा", hi: "किस्म तुलना करें", en: "Compare Varieties" },
   "myOrders": { mr: "माझे ऑर्डर्स", hi: "मेरे ऑर्डर्स", en: "My Orders" },
   "profile": { mr: "शेतकरी प्रोफाइल", hi: "किसान प्रोफाइल", en: "Profile" },
   "sellerDashboard": { mr: "विक्रेता डॅशबोर्ड", hi: "विक्रेता डैशबोर्ड", en: "Seller Dashboard" },
@@ -275,14 +294,14 @@ export const DICTIONARY = {
     hi: "सीधा कृषि बाजार"
   },
   "marketplaceSectionTitle": {
-    en: "Explore KrushiLink Marketplace",
-    mr: "कृषी लिंक बाजारपेठ एक्सप्लोर करा",
-    hi: "कृषि लिंक मार्केटप्लेस एक्सप्लोर करें"
+    en: "Explore KrushiLink",
+    mr: "कृषी लिंक एक्सप्लोर करा",
+    hi: "कृषि लिंक एक्सप्लोर करें"
   },
   "marketplaceSectionSubtitle": {
-    en: "Search and browse certified nurseries, authorized seed suppliers, and trusted agricultural retailers with live inventory.",
-    mr: "प्रमाणित रोपवाटिका, अधिकृत बियाणे पुरवठादार आणि थेट साठ्यासह विश्वासार्ह कृषी दुकाने शोधा.",
-    hi: "प्रमाणित नर्सरी, अधिकृत बीज आपूर्तिकर्ता और लाइव स्टॉक वाली विश्वसनीय कृषि दुकानें खोजें।"
+    en: "Search and browse nurseries, seed suppliers, and agricultural retailers with available inventory.",
+    mr: "रोपवाटिका, बियाणे पुरवठादार आणि उपलब्ध साठ्यासह कृषी दुकाने शोधा.",
+    hi: "नर्सरी, बीज आपूर्तिकर्ता और उपलब्ध स्टॉक वाली कृषि दुकानें खोजें।"
   },
   "marketplaceSearchPlaceholder": {
     en: "Search nurseries, crops, seeds, fertilizers, or agricultural shops...",
@@ -325,9 +344,9 @@ export const DICTIONARY = {
     hi: "प्रमुख प्रमाणित नर्सरी"
   },
   "featuredNurseriesSubtitle": {
-    en: "ICAR & MahaAgri audited plant propagation centers with verified mother orchards.",
-    mr: "शासकीय प्रमाणित आणि हमीचे वाण पुरवठा करणारी प्रमुख केंद्र.",
-    hi: "सरकारी प्रमाणित और गुणवत्तायुक्त पौधे उपलब्ध कराने वाले प्रमुख केंद्र।"
+    en: "Plant propagation centers and nursery sapling providers.",
+    mr: "नोंदणीकृत रोपवाटिका व रोपे पुरवठादार केंद्र.",
+    hi: "पंजीकृत पौधशाला केंद्र और पौध आपूर्तिकर्ता।"
   },
   "popularShopsTitle": {
     en: "Popular Agricultural Shops",
@@ -335,9 +354,9 @@ export const DICTIONARY = {
     hi: "लोकप्रिय कृषि दुकानें व केंद्र"
   },
   "popularShopsSubtitle": {
-    en: "Verified agricultural input dealers, seed retailers, and fertilizer distributors.",
-    mr: "प्रमाणित कृषी निविष्ठा विक्रेते, बियाणे आणि खत पुरवठादार.",
-    hi: "प्रमाणित कृषि इनपुट विक्रेता, बीज और खाद वितरक।"
+    en: "Agricultural input dealers, seed retailers, and fertilizer distributors.",
+    mr: "कृषी निविष्ठा विक्रेते, बियाणे आणि खत पुरवठादार.",
+    hi: "कृषि इनपुट विक्रेता, बीज और खाद वितरक।"
   },
   "browseProductsTitle": {
     en: "Browse Agricultural Products",
@@ -345,9 +364,9 @@ export const DICTIONARY = {
     hi: "कृषि उत्पाद और पौधे देखें"
   },
   "browseProductsSubtitle": {
-    en: "Genuine available stock, live transparent rates, and certified batch tracking.",
-    mr: "थेट उपलब्ध साठा, पारदर्शक बाजारभाव आणि प्रमाणित बॅच हमी.",
-    hi: "लाइव उपलब्ध स्टॉक, पारदर्शी बाजार भाव और प्रमाणित बैच गारंटी।"
+    en: "Available crops, seeds, and agricultural supplies from registered centers.",
+    mr: "नोंदणीकृत केंद्राकडील उपलब्ध पिके, बियाणे आणि कृषी उत्पादने.",
+    hi: "पंजीकृत केंद्रों से उपलब्ध फसलें, बीज और कृषि सामग्री।"
   },
   "viewAll": {
     en: "View All",
@@ -568,11 +587,6 @@ export const DICTIONARY = {
     en: "Hybrid Vegetable Seedlings",
     mr: "संकरित भाजीपाला रोपे",
     hi: "संकरित सब्जी पौधे"
-  },
-  "aiSoilRec": {
-    en: "AI Soil Recommendation",
-    mr: "एआय पीक व माती सल्ला",
-    hi: "एआई मिट्टी व फसल सलाह"
   },
   "osmNurseryLocator": {
     en: "OpenStreetMap Nursery Locator",

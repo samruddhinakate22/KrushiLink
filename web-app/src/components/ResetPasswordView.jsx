@@ -567,7 +567,8 @@ export const ResetPasswordView = ({
                   <Mail size={18} color="#64748b" style={{ marginRight: '8px', flexShrink: 0 }} />
                   <input
                     type="email"
-                    placeholder={t('registeredEmailPlaceholder')}
+                    placeholder=""
+                    autoComplete="email"
                     value={emailInput}
                     onChange={(e) => {
                       setErrorMessage('');
@@ -754,7 +755,8 @@ export const ResetPasswordView = ({
                   <Lock size={18} color="#64748b" style={{ marginRight: '8px', flexShrink: 0 }} />
                   <input
                     type={showNewPassword ? 'text' : 'password'}
-                    placeholder="••••••••••"
+                    placeholder=""
+                    autoComplete="new-password"
                     value={newPassword}
                     onChange={(e) => {
                       setErrorMessage('');
@@ -816,7 +818,8 @@ export const ResetPasswordView = ({
                   <Lock size={18} color="#64748b" style={{ marginRight: '8px', flexShrink: 0 }} />
                   <input
                     type={showConfirmPassword ? 'text' : 'password'}
-                    placeholder="••••••••••"
+                    placeholder=""
+                    autoComplete="new-password"
                     value={confirmPassword}
                     onChange={(e) => {
                       setErrorMessage('');

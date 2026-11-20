@@ -7,7 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { apiService } from '../services/apiService';
 import { OpenStreetMapPickerModal } from './OpenStreetMapPickerModal';
 
-export const FarmerProfileView = () => {
+export const FarmerProfileView = ({ onLogout }) => {
   const { user, savedLocations, refreshLocations, notifications, t, logout, syncUserData } = useAuth();
 
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -112,7 +112,7 @@ export const FarmerProfileView = () => {
             <button onClick={() => setIsEditModalOpen(true)} className="btn btn-secondary btn-sm">
               <Edit3 size={15} /> Edit Profile
             </button>
-            <button onClick={logout} className="btn btn-secondary btn-sm" style={{ color: '#ef4444' }}>
+            <button onClick={onLogout || logout} className="btn btn-secondary btn-sm" style={{ color: '#ef4444' }}>
               Logout
             </button>
           </div>

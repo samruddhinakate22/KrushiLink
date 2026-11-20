@@ -5,22 +5,30 @@ import {
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import { resolveProductImage, handleImageFallback } from '../services/apiService';
 
 export const ProductDetailsModal = ({ isOpen, onClose, product, onProceedToBooking }) => {
   const { addToCart } = useCart();
   const { t } = useAuth();
 
-  const minQty = product?.min_order_qty || 25;
+  const isSeedOrFert = product?.category === 'Seeds' || product?.category === 'Fertilizers' || (product?.id && product.id >= 1000);
+  const minQty = product?.min_order_qty != null && !isNaN(Number(product.min_order_qty))
+    ? Number(product.min_order_qty)
+    : (isSeedOrFert ? 1 : 25);
   const maxStock = product?.available_quantity != null && !isNaN(Number(product.available_quantity))
     ? Number(product.available_quantity)
     : (product?.stock != null && !isNaN(Number(product.stock)) ? Number(product.stock) : Infinity);
+  const stepQty = isSeedOrFert || minQty <= 5 ? 1 : 25;
 
   const getValidInitialQty = (p) => {
-    const raw = Number(p?.quantity) || p?.min_order_qty || 50;
+    const isSpecial = p?.category === 'Seeds' || p?.category === 'Fertilizers' || (p?.id && p.id >= 1000);
+    const min = p?.min_order_qty != null && !isNaN(Number(p.min_order_qty))
+      ? Number(p.min_order_qty)
+      : (isSpecial ? 1 : 25);
+    const raw = Number(p?.quantity) || min;
     const max = p?.available_quantity != null && !isNaN(Number(p.available_quantity))
       ? Number(p.available_quantity)
       : (p?.stock != null && !isNaN(Number(p.stock)) ? Number(p.stock) : Infinity);
-    const min = p?.min_order_qty || 25;
     return Math.min(max, Math.max(min, raw));
   };
 
@@ -48,6 +56,11 @@ export const ProductDetailsModal = ({ isOpen, onClose, product, onProceedToBooki
             <span className="badge badge-amber" style={{ fontSize: '11px' }}>
               {product.category || 'Fruit Crop'}
             </span>
+            {product.subcategory && (
+              <span className="badge badge-blue" style={{ fontSize: '11px' }}>
+                {product.subcategory}
+              </span>
+            )}
           </div>
           <button className="modal-close-btn" onClick={onClose}>
             <X size={20} />
@@ -59,14 +72,15 @@ export const ProductDetailsModal = ({ isOpen, onClose, product, onProceedToBooki
             {/* Left: Product Image & Nursery Info */}
             <div>
               <img
-                src={product.image_url || 'https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?auto=format&fit=crop&w=600&q=80'}
+                src={resolveProductImage(product)}
                 alt={product.name}
+                onError={(e) => handleImageFallback(e, product.category)}
                 style={{ width: '100%', height: '240px', objectFit: 'cover', borderRadius: '12px' }}
               />
 
               <div style={{ marginTop: '16px', background: '#f8fafc', padding: '14px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
                 <div style={{ fontSize: '11px', fontWeight: '700', color: '#15803d', textTransform: 'uppercase' }}>
-                  SOURCE NURSERY / पुरवठादार रोपवाटिका
+                  {isSeedOrFert ? (product.category === 'Seeds' ? 'SOURCE SEED SUPPLIER / प्रमाणित बियाणे पुरवठादार' : 'SOURCE AGRO STORE / अधिकृत कृषी केंद्र') : 'SOURCE NURSERY / पुरवठादार रोपवाटिका'}
                 </div>
                 <h4 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a', marginTop: '2px' }}>
                   {product.nursery_name || 'Kisan Certified Agro Center'}
@@ -81,7 +95,7 @@ export const ProductDetailsModal = ({ isOpen, onClose, product, onProceedToBooki
                     className="btn btn-secondary btn-sm"
                     style={{ marginTop: '10px', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
                   >
-                    <Phone size={14} color="#15803d" /> Call Nursery ({product.nursery_phone})
+                    <Phone size={14} color="#15803d" /> Call {isSeedOrFert ? 'Supplier' : 'Nursery'} ({product.nursery_phone})
                   </a>
                 )}
               </div>
@@ -102,7 +116,7 @@ export const ProductDetailsModal = ({ isOpen, onClose, product, onProceedToBooki
                 <span style={{ fontSize: '28px', fontWeight: '800', color: '#15803d' }}>
                   ₹{unitPrice}
                 </span>
-                <span style={{ fontSize: '13px', color: '#64748b' }}>per plant / प्रति रोप</span>
+                <span style={{ fontSize: '13px', color: '#64748b' }}>per {product.unit || (product.category === 'Seeds' ? 'packet' : product.category === 'Fertilizers' ? 'bag' : 'plant')} / प्रति {product.category === 'Seeds' ? 'पॅकेट' : product.category === 'Fertilizers' ? 'बॅग' : 'रोप'}</span>
                 {product.discount_price && product.discount_price < unitPrice && (
                   <span style={{ fontSize: '14px', textDecoration: 'line-through', color: '#94a3b8' }}>
                     ₹{product.discount_price}
@@ -142,7 +156,7 @@ export const ProductDetailsModal = ({ isOpen, onClose, product, onProceedToBooki
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '4px 10px' }}>
                   <button
-                    onClick={() => setQuantity(Math.max(minQty, quantity - 25))}
+                    onClick={() => setQuantity(Math.max(minQty, quantity - stepQty))}
                     disabled={quantity <= minQty}
                     style={{ color: quantity <= minQty ? '#cbd5e1' : '#64748b', cursor: quantity <= minQty ? 'not-allowed' : 'pointer' }}
                   >
@@ -152,7 +166,7 @@ export const ProductDetailsModal = ({ isOpen, onClose, product, onProceedToBooki
                     {quantity}
                   </span>
                   <button
-                    onClick={() => setQuantity(Math.min(maxStock, quantity + 25))}
+                    onClick={() => setQuantity(Math.min(maxStock, quantity + stepQty))}
                     disabled={quantity >= maxStock}
                     style={{ color: quantity >= maxStock ? '#cbd5e1' : '#15803d', cursor: quantity >= maxStock ? 'not-allowed' : 'pointer' }}
                   >
@@ -161,7 +175,7 @@ export const ProductDetailsModal = ({ isOpen, onClose, product, onProceedToBooki
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
                   <span style={{ fontSize: '12px', color: '#64748b' }}>
-                    (Min: {minQty} saplings{maxStock < Infinity ? ` • In Stock: ${maxStock}` : ''})
+                    (Min: {minQty} {product.unit || (product.category === 'Seeds' ? 'packet(s)' : product.category === 'Fertilizers' ? 'bag(s)' : 'saplings')}{maxStock < Infinity ? ` • In Stock: ${maxStock}` : ''})
                   </span>
                   {maxStock < Infinity && quantity >= maxStock && (
                     <span style={{ fontSize: '11px', color: '#b45309', fontWeight: '700' }}>

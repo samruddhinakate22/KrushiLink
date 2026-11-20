@@ -25,29 +25,32 @@ export const SellerRegistrationView = ({
   onBack,
   onGoToLogin,
   onSuccessRegister,
+  selectedRoles = [],
+  isExtension = false,
+  existingUser = null,
 }) => {
-  const { register, verifyOtp, sendOtp, language, setLanguage, t } = useAuth();
+  const { register, addRole, verifyOtp, sendOtp, language, setLanguage, t } = useAuth();
 
-  // Owner & Account - STRICTLY NO DEFAULT VALUES, starts empty
-  const [ownerName, setOwnerName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  // Owner & Account - auto-filled if isExtension
+  const [ownerName, setOwnerName] = useState(existingUser?.name || '');
+  const [phone, setPhone] = useState(existingUser?.phone || '');
+  const [email, setEmail] = useState(existingUser?.email || '');
+  const [password, setPassword] = useState(isExtension ? 'SafePass@123' : '');
+  const [confirmPassword, setConfirmPassword] = useState(isExtension ? 'SafePass@123' : '');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   // Shop & Business
-  const [businessName, setBusinessName] = useState('');
-  const [licenseNo, setLicenseNo] = useState('');
+  const [businessName, setBusinessName] = useState(isExtension ? (existingUser?.business_name || '') : '');
+  const [licenseNo, setLicenseNo] = useState(isExtension ? (existingUser?.license_no || '') : '');
   const [selectedCategories, setSelectedCategories] = useState([]);
 
   // Shop Address & Location
-  const [shopAddress, setShopAddress] = useState('');
-  const [stateName, setStateName] = useState('Maharashtra / महाराष्ट्र');
-  const [district, setDistrict] = useState('');
-  const [pincode, setPincode] = useState('');
-  const [villageCity, setVillageCity] = useState('');
+  const [shopAddress, setShopAddress] = useState(existingUser?.address || '');
+  const [stateName, setStateName] = useState(existingUser?.state ? `${existingUser.state} / महाराष्ट्र` : 'Maharashtra / महाराष्ट्र');
+  const [district, setDistrict] = useState(existingUser?.district ? `${existingUser.district} / ${existingUser.district}` : '');
+  const [pincode, setPincode] = useState(existingUser?.pincode || '');
+  const [villageCity, setVillageCity] = useState(existingUser?.village_taluka || '');
   const [villageOptions, setVillageOptions] = useState([]);
   const [isLoadingVillages, setIsLoadingVillages] = useState(false);
   const [isCustomVillage, setIsCustomVillage] = useState(false);
@@ -171,6 +174,52 @@ export const SellerRegistrationView = ({
     if (e) e.preventDefault();
     setErrorMessage('');
 
+    if (isExtension) {
+      if (!businessName.trim()) {
+        setErrorMessage('Please enter Registered Shop/Agri Center Name / कृषी केंद्राचे नाव प्रविष्ट करा.');
+        return;
+      }
+      if (!licenseNo.trim()) {
+        setErrorMessage('Please enter Fertilizer, Seed, or Pesticide License / GST Number.');
+        return;
+      }
+      if (!shopAddress.trim()) {
+        setErrorMessage('Please enter Shop Physical Address / दुकानाचा पत्ता प्रविष्ट करा.');
+        return;
+      }
+      setIsSubmitting(true);
+      try {
+        const cleanDistrict = district ? district.split('/')[0].split('(')[0].trim() : (existingUser?.district || 'Nashik');
+        const cleanState = stateName ? stateName.split('/')[0].trim() : (existingUser?.state || 'Maharashtra');
+        const selectedCategoryNames = PRODUCT_CATEGORIES.filter((c) =>
+          selectedCategories.includes(c.id)
+        ).map((c) => c.label.split('(')[0].trim()).join(', ');
+
+        const res = await addRole({
+          role: 'seller',
+          business_name: businessName.trim(),
+          license_no: licenseNo.trim(),
+          address: shopAddress.trim(),
+          district: cleanDistrict,
+          state: cleanState,
+          village_taluka: villageCity.trim() || existingUser?.village_taluka || '',
+          pincode: pincode.trim() || existingUser?.pincode || '422001',
+          product_categories: selectedCategoryNames || 'Fertilizers, Seeds & Protection'
+        });
+
+        if (res.success || res.user) {
+          if (onSuccessRegister) onSuccessRegister('seller');
+        } else {
+          setErrorMessage(res.message || 'Failed to complete seller setup.');
+        }
+      } catch (err) {
+        setErrorMessage(err.message || 'Failed to complete seller setup.');
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
     if (!ownerName.trim()) {
       setErrorMessage("Please enter Owner's Full Name / मालकाचे पूर्ण नाव प्रविष्ट करा.");
       return;
@@ -288,6 +337,7 @@ export const SellerRegistrationView = ({
         email: cleanEmail,
         password: password,
         role: 'seller',
+        selected_roles: (selectedRoles && selectedRoles.length) ? selectedRoles.map((r) => r === 'nursery' ? 'nursery_owner' : r) : ['seller'],
         state: cleanState,
         district: cleanDistrict,
         village_taluka: villageCity.trim(),
@@ -621,7 +671,8 @@ export const SellerRegistrationView = ({
                     type="text"
                     value={ownerName}
                     onChange={(e) => setOwnerName(e.target.value)}
-                    placeholder="e.g. Dnyaneshwar Patil / ज्ञानेश्वर पाटील"
+                    placeholder=""
+                    autoComplete="name"
                     required
                     style={{
                       width: '100%',
@@ -647,7 +698,8 @@ export const SellerRegistrationView = ({
                       type="tel"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                      placeholder="e.g. 9822001122"
+                      placeholder=""
+                      autoComplete="tel"
                       required
                       style={{
                         width: '100%',
@@ -672,7 +724,8 @@ export const SellerRegistrationView = ({
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="e.g. patilagro@gmail.com"
+                      placeholder=""
+                      autoComplete="email"
                       required
                       style={{
                         width: '100%',
@@ -695,132 +748,137 @@ export const SellerRegistrationView = ({
 
           <hr style={{ border: 'none', borderTop: '1px solid #f1f5f9', margin: 0 }} />
 
-          {/* SECTION 2: PASSWORD & SECURITY */}
-          <div>
-            <div
-              style={{
-                fontSize: '14px',
-                fontWeight: '800',
-                color: '#0284c7',
-                textTransform: 'uppercase',
-                letterSpacing: '0.5px',
-                marginBottom: '14px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-              }}
-            >
-              <Lock size={16} /> 2. Security & Password / पासवर्ड सुरक्षा
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
+          {/* SECTION 2: PASSWORD & SECURITY (Hidden if extending existing user profile) */}
+          {!isExtension && (
+            <>
               <div>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
-                  Create Password / पासवर्ड तयार करा <span style={{ color: '#dc2626' }}>*</span>
-                </label>
-                <div style={{ position: 'relative' }}>
-                  <Lock size={17} color="#94a3b8" style={{ position: 'absolute', left: '12px', top: '13px' }} />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Min 8 characters (A-Z, 0-9, !@#)"
-                    required
-                    style={{
-                      width: '100%',
-                      padding: '11px 38px 11px 38px',
-                      borderRadius: '10px',
-                      border: '1.5px solid #cbd5e1',
-                      fontSize: '13.5px',
-                      outline: 'none',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    style={{
-                      position: 'absolute',
-                      right: '10px',
-                      top: '11px',
-                      background: 'none',
-                      border: 'none',
-                      cursor: 'pointer',
-                      color: '#64748b',
-                    }}
-                  >
-                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                  </button>
+                <div
+                  style={{
+                    fontSize: '14px',
+                    fontWeight: '800',
+                    color: '#0284c7',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.5px',
+                    marginBottom: '14px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                  }}
+                >
+                  <Lock size={16} /> 2. Security & Password / पासवर्ड सुरक्षा
                 </div>
 
-                {password && (
-                  <div style={{ marginTop: '8px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', marginBottom: '3px' }}>
-                      <span style={{ color: '#64748b' }}>Strength:</span>
-                      <span style={{ fontWeight: '800', color: strength.color }}>{strength.label}</span>
-                    </div>
-                    <div style={{ width: '100%', height: '4px', backgroundColor: '#e2e8f0', borderRadius: '4px', overflow: 'hidden' }}>
-                      <div
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
+                      Create Password / पासवर्ड तयार करा <span style={{ color: '#dc2626' }}>*</span>
+                    </label>
+                    <div style={{ position: 'relative' }}>
+                      <Lock size={17} color="#94a3b8" style={{ position: 'absolute', left: '12px', top: '13px' }} />
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder=""
+                        autoComplete="new-password"
+                        required={!isExtension}
                         style={{
-                          width: `${strength.percent}%`,
-                          height: '100%',
-                          backgroundColor: strength.color,
-                          transition: 'width 0.3s',
+                          width: '100%',
+                          padding: '11px 38px 11px 38px',
+                          borderRadius: '10px',
+                          border: '1.5px solid #cbd5e1',
+                          fontSize: '13.5px',
+                          outline: 'none',
+                          boxSizing: 'border-box',
                         }}
                       />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        style={{
+                          position: 'absolute',
+                          right: '10px',
+                          top: '11px',
+                          background: 'none',
+                          border: 'none',
+                          cursor: 'pointer',
+                          color: '#64748b',
+                        }}
+                      >
+                        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                      </button>
                     </div>
+
+                    {password && (
+                      <div style={{ marginTop: '8px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', marginBottom: '3px' }}>
+                          <span style={{ color: '#64748b' }}>Strength:</span>
+                          <span style={{ fontWeight: '800', color: strength.color }}>{strength.label}</span>
+                        </div>
+                        <div style={{ width: '100%', height: '4px', backgroundColor: '#e2e8f0', borderRadius: '4px', overflow: 'hidden' }}>
+                          <div
+                            style={{
+                              width: `${strength.percent}%`,
+                              height: '100%',
+                              backgroundColor: strength.color,
+                              transition: 'width 0.3s',
+                            }}
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
-                  Confirm Password / पासवर्ड पुष्टी करा <span style={{ color: '#dc2626' }}>*</span>
-                </label>
-                <div style={{ position: 'relative' }}>
-                  <Lock size={17} color="#94a3b8" style={{ position: 'absolute', left: '12px', top: '13px' }} />
-                  <input
-                    type={showConfirmPassword ? 'text' : 'password'}
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Repeat password"
-                    required
-                    style={{
-                      width: '100%',
-                      padding: '11px 38px 11px 38px',
-                      borderRadius: '10px',
-                      border: passwordsMatch ? '1.5px solid #10b981' : '1.5px solid #cbd5e1',
-                      fontSize: '13.5px',
-                      outline: 'none',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    style={{
-                      position: 'absolute',
-                      right: '10px',
-                      top: '11px',
-                      background: 'none',
-                      border: 'none',
-                      cursor: 'pointer',
-                      color: '#64748b',
-                    }}
-                  >
-                    {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                  </button>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
+                      Confirm Password / पासवर्ड पुष्टी करा <span style={{ color: '#dc2626' }}>*</span>
+                    </label>
+                    <div style={{ position: 'relative' }}>
+                      <Lock size={17} color="#94a3b8" style={{ position: 'absolute', left: '12px', top: '13px' }} />
+                      <input
+                        type={showConfirmPassword ? 'text' : 'password'}
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder=""
+                        autoComplete="new-password"
+                        required={!isExtension}
+                        style={{
+                          width: '100%',
+                          padding: '11px 38px 11px 38px',
+                          borderRadius: '10px',
+                          border: passwordsMatch ? '1.5px solid #10b981' : '1.5px solid #cbd5e1',
+                          fontSize: '13.5px',
+                          outline: 'none',
+                          boxSizing: 'border-box',
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                        style={{
+                          position: 'absolute',
+                          right: '10px',
+                          top: '11px',
+                          background: 'none',
+                          border: 'none',
+                          cursor: 'pointer',
+                          color: '#64748b',
+                        }}
+                      >
+                        {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                      </button>
+                    </div>
+                    {passwordsMatch && (
+                      <span style={{ fontSize: '11px', color: '#10b981', fontWeight: '700', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <Check size={12} /> Passwords match / पासवर्ड जुळले
+                      </span>
+                    )}
+                  </div>
                 </div>
-                {passwordsMatch && (
-                  <span style={{ fontSize: '11px', color: '#10b981', fontWeight: '700', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <Check size={12} /> Passwords match / पासवर्ड जुळले
-                  </span>
-                )}
               </div>
-            </div>
-          </div>
-
-          <hr style={{ border: 'none', borderTop: '1px solid #f1f5f9', margin: 0 }} />
+              <hr style={{ border: 'none', borderTop: '1px solid #f1f5f9', margin: 0 }} />
+            </>
+          )}
 
           {/* SECTION 3: SHOP & BUSINESS DETAILS */}
           <div>
@@ -849,7 +907,8 @@ export const SellerRegistrationView = ({
                   type="text"
                   value={businessName}
                   onChange={(e) => setBusinessName(e.target.value)}
-                  placeholder="e.g. Patil Krushi Seva Kendra"
+                  placeholder=""
+                  autoComplete="organization"
                   required
                   style={{
                     width: '100%',
@@ -871,7 +930,8 @@ export const SellerRegistrationView = ({
                   type="text"
                   value={licenseNo}
                   onChange={(e) => setLicenseNo(e.target.value)}
-                  placeholder="e.g. LIC-SEED-2024-MH or GSTIN"
+                  placeholder=""
+                  autoComplete="off"
                   required
                   style={{
                     width: '100%',
@@ -1000,7 +1060,8 @@ export const SellerRegistrationView = ({
                     type="text"
                     value={pincode}
                     onChange={(e) => handlePincodeChange(e.target.value)}
-                    placeholder="e.g. 422003"
+                    placeholder=""
+                    autoComplete="postal-code"
                     maxLength={6}
                     required
                     style={{
@@ -1100,7 +1161,8 @@ export const SellerRegistrationView = ({
                       type="text"
                       value={villageCity}
                       onChange={(e) => setVillageCity(e.target.value)}
-                      placeholder="e.g. Niphad Market / नाशिक"
+                      placeholder=""
+                      autoComplete="address-level2"
                       required
                       style={{
                         flex: 1,
@@ -1140,7 +1202,8 @@ export const SellerRegistrationView = ({
               <textarea
                 value={shopAddress}
                 onChange={(e) => setShopAddress(e.target.value)}
-                placeholder="e.g. Shop No. 4, Main Bazar Road, Opposite Bus Stand"
+                placeholder=""
+                autoComplete="street-address"
                 rows={2}
                 required
                 style={{
@@ -1226,10 +1289,10 @@ export const SellerRegistrationView = ({
             {isSubmitting ? (
               <>
                 <Loader2 size={18} className="animate-spin" />
-                <span>Registering Agri Shop...</span>
+                <span>{isExtension ? 'Completing Setup...' : 'Registering Agri Shop...'}</span>
               </>
             ) : (
-              <span>Register Agri Shop / दुकान नोंदणी करा</span>
+              <span>{isExtension ? 'Complete Setup & Open Dashboard / नोंदणी पूर्ण करा व डॅशबोर्ड सुरू करा' : 'Register Agri Shop / दुकान नोंदणी करा'}</span>
             )}
           </button>
 
@@ -1345,9 +1408,11 @@ export const SellerRegistrationView = ({
             <div style={{ marginBottom: '18px' }}>
               <input
                 type="text"
+                inputMode="numeric"
                 value={enteredOtp}
                 onChange={(e) => setEnteredOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder="• • • • • •"
+                placeholder=""
+                autoComplete="one-time-code"
                 maxLength={6}
                 style={{
                   width: '100%',

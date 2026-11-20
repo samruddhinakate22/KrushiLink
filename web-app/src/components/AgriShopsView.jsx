@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import {
   Store, Search, MapPin, Phone, ShieldCheck, Star, Package,
-  ArrowRight, ArrowLeft, Filter, Tag, CheckCircle2, ChevronRight, X, ExternalLink
+  ArrowRight, ArrowLeft, Filter, Tag, CheckCircle2, ChevronRight, X, ExternalLink,
+  Truck, Check
 } from 'lucide-react';
 import { apiService } from '../services/apiService';
 import { useAuth } from '../context/AuthContext';
@@ -18,25 +19,67 @@ export const AgriShopsView = ({ onBack, onSelectProduct, onSelectShop }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [activeCategory, setActiveCategory] = useState('all');
   const [selectedShopForProducts, setSelectedShopForProducts] = useState(null);
+  const [modalProducts, setModalProducts] = useState([]);
+  const [modalLoading, setModalLoading] = useState(false);
 
   useEffect(() => {
-    loadData();
+    if (!selectedShopForProducts) {
+      setModalProducts([]);
+      return;
+    }
+    const localProds = getShopProducts(selectedShopForProducts.id);
+    if (localProds && localProds.length > 0) {
+      setModalProducts(localProds);
+    } else {
+      setModalLoading(true);
+      apiService.getNurseryDetails(selectedShopForProducts.id)
+        .then((data) => {
+          if (data && Array.isArray(data.crops) && data.crops.length > 0) {
+            setModalProducts(data.crops);
+          } else {
+            setModalProducts([]);
+          }
+        })
+        .catch((err) => {
+          console.warn('Failed to load shop details:', err);
+          setModalProducts([]);
+        })
+        .finally(() => setModalLoading(false));
+    }
+  }, [selectedShopForProducts]);
+
+  useEffect(() => {
+    loadData(districtFilter);
   }, [districtFilter]);
 
-  const loadData = async () => {
+  const loadData = async (targetDistrict = districtFilter) => {
     setLoading(true);
     try {
       const [shopsData, productsData] = await Promise.all([
-        apiService.getNurseries(districtFilter === 'All' ? '' : districtFilter),
-        apiService.getCrops('', '', districtFilter === 'All' ? '' : districtFilter),
+        apiService.getNurseries(targetDistrict === 'All' ? '' : targetDistrict),
+        apiService.getCrops('', '', targetDistrict === 'All' ? '' : targetDistrict),
       ]);
-      const onlyShops = Array.isArray(shopsData) ? shopsData.filter((s) => !isNurseryCenter(s)) : [];
+      let onlyShops = Array.isArray(shopsData) ? shopsData.filter((s) => !isNurseryCenter(s)) : [];
+      // Fallback: If district filtering resulted in 0 shops, fetch all registered shops across Maharashtra so user is never stranded
+      if (onlyShops.length === 0 && targetDistrict !== 'All') {
+        const fallbackShops = await apiService.getNurseries('');
+        onlyShops = Array.isArray(fallbackShops) ? fallbackShops.filter((s) => !isNurseryCenter(s)) : [];
+      }
       setShops(onlyShops);
       setProducts(productsData);
     } catch (err) {
       console.warn('Failed to load agro shops:', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleCategoryClick = async (catId) => {
+    setActiveCategory(catId);
+    if (catId === 'all') {
+      setSearchTerm('');
+      setDistrictFilter('All');
+      await loadData('All');
     }
   };
 
@@ -53,16 +96,18 @@ export const AgriShopsView = ({ onBack, onSelectProduct, onSelectShop }) => {
     if (!matchesSearch) return false;
 
     if (activeCategory === 'seeds') {
-      return (shop.speciality && (shop.speciality.toLowerCase().includes('seed') || shop.speciality.toLowerCase().includes('बियाणे')));
+      return (
+        shop.supplier_type === 'seed_supplier' ||
+        (shop.speciality && (shop.speciality.toLowerCase().includes('seed') || shop.speciality.toLowerCase().includes('बियाणे'))) ||
+        (shop.license_no && shop.license_no.includes('-SEED-'))
+      );
     }
     if (activeCategory === 'fertilizers') {
-      return (shop.speciality && (shop.speciality.toLowerCase().includes('fert') || shop.speciality.toLowerCase().includes('खत') || shop.speciality.toLowerCase().includes('nano')));
-    }
-    if (activeCategory === 'protection') {
-      return (shop.speciality && (shop.speciality.toLowerCase().includes('pesticide') || shop.speciality.toLowerCase().includes('insect') || shop.speciality.toLowerCase().includes('fungi') || shop.speciality.toLowerCase().includes('protection')));
-    }
-    if (activeCategory === 'irrigation') {
-      return (shop.speciality && (shop.speciality.toLowerCase().includes('drip') || shop.speciality.toLowerCase().includes('irrig') || shop.speciality.toLowerCase().includes('ठिबक')));
+      return (
+        shop.supplier_type === 'fertilizer_supplier' ||
+        (shop.speciality && (shop.speciality.toLowerCase().includes('fert') || shop.speciality.toLowerCase().includes('खत') || shop.speciality.toLowerCase().includes('nano'))) ||
+        (shop.license_no && shop.license_no.includes('-FERT-'))
+      );
     }
 
     return true;
@@ -154,15 +199,13 @@ export const AgriShopsView = ({ onBack, onSelectProduct, onSelectShop }) => {
       {/* Category Pills */}
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
         {[
-          { id: 'all', label: language === 'mr' ? 'सर्व दुकाने' : language === 'hi' ? 'सभी दुकानें' : 'All Shops' },
-          { id: 'seeds', label: language === 'mr' ? 'प्रमाणित बियाणे' : language === 'hi' ? 'प्रमाणित बीज' : 'Seed Suppliers' },
-          { id: 'fertilizers', label: language === 'mr' ? 'खते व पोषण' : language === 'hi' ? 'खाद व पोषण' : 'Fertilizer Suppliers' },
-          { id: 'protection', label: language === 'mr' ? 'कीटकनाशके व संरक्षण' : language === 'hi' ? 'कीटनाशक व संरक्षण' : 'Crop Protection' },
-          { id: 'irrigation', label: language === 'mr' ? 'ठिबक व सिंचन' : language === 'hi' ? 'ड्रिप व सिंचाई' : 'Drip & Irrigation' },
+          { id: 'all', label: language === 'mr' ? 'सर्व दुकाने (All Shops)' : language === 'hi' ? 'सभी दुकानें (All Shops)' : 'All Shops' },
+          { id: 'seeds', label: language === 'mr' ? 'बियाणे पुरवठादार (Seed Suppliers)' : language === 'hi' ? 'बीज आपूर्तिकर्ता (Seed Suppliers)' : 'Seed Suppliers' },
+          { id: 'fertilizers', label: language === 'mr' ? 'खत पुरवठादार (Fertilizer Suppliers)' : language === 'hi' ? 'खाद आपूर्तिकर्ता (Fertilizer Suppliers)' : 'Fertilizer Suppliers' },
         ].map((cat) => (
           <button
             key={cat.id}
-            onClick={() => setActiveCategory(cat.id)}
+            onClick={() => handleCategoryClick(cat.id)}
             style={{
               padding: '8px 16px',
               borderRadius: '20px',
@@ -265,9 +308,38 @@ export const AgriShopsView = ({ onBack, onSelectProduct, onSelectShop }) => {
                   </div>
 
                   {/* Available Stock Indicator */}
-                  <div style={{ fontSize: '12px', color: '#065f46', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '16px' }}>
+                  <div style={{ fontSize: '12px', color: '#065f46', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '8px' }}>
                     <Package size={14} />
                     <span>{shopProducts.length > 0 ? `${shopProducts.length} ${language === 'mr' ? 'उत्पादने थेट उपलब्ध' : language === 'hi' ? 'उत्पाद लाइव उपलब्ध' : 'products listed in stock'}` : (language === 'mr' ? 'थेट साठा तपासणी उपलब्ध' : language === 'hi' ? 'स्टॉक जांच उपलब्ध' : 'Verified inventory connected')}</span>
+                  </div>
+
+                  {/* Authentic Fulfilment Badges */}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', marginBottom: '14px' }}>
+                    {shop.fulfilment_option === 'store_pickup_only' && (
+                      <span className="badge badge-amber" style={{ fontSize: '10px', padding: '2px 8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <Store size={11} /> Store Pickup Only
+                      </span>
+                    )}
+                    {shop.fulfilment_option === 'home_delivery_only' && (
+                      <span className="badge badge-blue" style={{ fontSize: '10px', padding: '2px 8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <Truck size={11} /> Home Delivery Only
+                      </span>
+                    )}
+                    {shop.fulfilment_option === 'both' && (
+                      <span className="badge badge-green" style={{ fontSize: '10px', padding: '2px 8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <Check size={11} /> Pickup & Delivery
+                      </span>
+                    )}
+                    {Number(shop.delivery_charges) === 0 && shop.fulfilment_option !== 'store_pickup_only' && (
+                      <span className="badge badge-purple" style={{ fontSize: '10px', padding: '2px 8px' }}>
+                        Free Delivery
+                      </span>
+                    )}
+                    {shop.enable_cash_payment && (
+                      <span className="badge" style={{ fontSize: '10px', padding: '2px 8px', background: '#fef3c7', color: '#92400e' }}>
+                        Cash Accepted
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -323,7 +395,12 @@ export const AgriShopsView = ({ onBack, onSelectProduct, onSelectShop }) => {
                 {language === 'mr' ? 'उपलब्ध उत्पादने व थेट दर' : language === 'hi' ? 'उपलब्ध उत्पाद और लाइव दर' : 'Available Inventory, Transparent Prices & Stock'}
               </h4>
 
-              {getShopProducts(selectedShopForProducts.id).length === 0 ? (
+              {modalLoading ? (
+                <div style={{ textAlign: 'center', padding: '40px 20px', color: '#64748b' }}>
+                  <Package size={36} color="#059669" style={{ marginBottom: '8px' }} />
+                  <p style={{ margin: 0, fontSize: '14px', fontWeight: '700' }}>Loading live stock from supplier...</p>
+                </div>
+              ) : (modalProducts.length > 0 ? modalProducts : getShopProducts(selectedShopForProducts.id)).length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '40px 20px', color: '#64748b', background: '#f8fafc', borderRadius: '12px' }}>
                   <Package size={36} color="#94a3b8" style={{ marginBottom: '8px' }} />
                   <p style={{ margin: 0, fontSize: '13.5px', fontWeight: '600' }}>
@@ -335,7 +412,7 @@ export const AgriShopsView = ({ onBack, onSelectProduct, onSelectShop }) => {
                 </div>
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '16px' }}>
-                  {getShopProducts(selectedShopForProducts.id).map((prod) => (
+                  {(modalProducts.length > 0 ? modalProducts : getShopProducts(selectedShopForProducts.id)).map((prod) => (
                     <div
                       key={prod.crop_id || prod.id}
                       className="card"

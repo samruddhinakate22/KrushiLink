@@ -1,15 +1,26 @@
 // KrushiLink Category Classification Engine
 // Separates genuine plant nurseries (saplings, grafted plants, mother stock)
-// from agricultural retail shops (seeds, fertilizers, pesticides, drip hardware, Krushi Seva Kendras).
+// from agricultural retail shops (seeds, fertilizers, pesticides, drip hardware, Krushi Seva Kendras, Seed Suppliers).
 
 export const isNurseryCenter = (item) => {
   if (!item) return false;
+  if (item.supplier_type === 'seed_supplier' || item.supplier_type === 'fertilizer_supplier') {
+    return false;
+  }
+  if (item.supplier_type === 'nursery') {
+    const n = (item.name || '').toLowerCase();
+    if (n.includes('kendra') || n.includes('fertilizer') || n.includes('dukan') || n.includes('hardware')) {
+      return false;
+    }
+    return true;
+  }
+
   const license = (item.license_no || '').toUpperCase();
   const name = (item.name || '').toLowerCase();
   const nameMr = (item.name_mr || '').toLowerCase();
   const spec = (item.speciality || '').toLowerCase();
 
-  // Explicit retail / trade / cooperative shop indicators
+  // Explicit retail / trade / cooperative / seed / fertilizer shop indicators
   const isShop =
     license.includes('-AGRO-') ||
     license.includes('-COOP-') ||
@@ -24,11 +35,17 @@ export const isNurseryCenter = (item) => {
     name.includes('hardware') ||
     name.includes('fertilizer') ||
     name.includes('dukan') ||
+    name.includes('traders') ||
+    name.includes('bhandar') ||
+    name.includes('sales') ||
+    name.includes('mart') ||
+    (name.includes('seeds') && !name.includes('seedling')) ||
     nameMr.includes('सेवा') ||
     nameMr.includes('संस्था') ||
     nameMr.includes('दुकान') ||
     nameMr.includes('हार्डवेअर') ||
-    nameMr.includes('खते');
+    nameMr.includes('खते') ||
+    nameMr.includes('बियाणे');
 
   if (isShop) return false;
 

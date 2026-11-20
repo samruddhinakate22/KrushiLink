@@ -79,8 +79,8 @@ export const NurseryDetailsModal = ({ isOpen, onClose, nurseryId, onSelectProduc
   const nursery = nurseryData?.nursery || {};
   const crops = nurseryData?.crops || [];
   const reviews = nurseryData?.reviews || [];
-  const lat = nursery.latitude || 20.0886;
-  const lng = nursery.longitude || 74.1082;
+  const lat = (typeof nursery.latitude === 'number' && !isNaN(nursery.latitude)) ? nursery.latitude : (Number(nursery.latitude) || 16.7050);
+  const lng = (typeof nursery.longitude === 'number' && !isNaN(nursery.longitude)) ? nursery.longitude : (Number(nursery.longitude) || 74.2433);
 
   return (
     <div className="modal-overlay">

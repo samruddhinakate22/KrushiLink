@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#e2e8f0"/>
+    </linearGradient>
+    <linearGradient id="sackGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f1f5f9"/>
+      <stop offset="15%" stop-color="#ffffff"/>
+      <stop offset="85%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+    <linearGradient id="bandGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#15803d"/>
+      <stop offset="100%" stop-color="#166534"/>
+    </linearGradient>
+    <filter id="dropShadow" x="-10%" y="-10%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="12" stdDeviation="10" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="400" height="300" fill="url(#bgGrad)"/>
+
+  <!-- Fertilizer Sack -->
+  <g filter="url(#dropShadow)" transform="translate(110, 25)">
+    <!-- Sack Body -->
+    <path d="M 20,40 Q 15,150 10,240 Q 90,255 170,240 Q 165,150 160,40 Q 90,30 20,40 Z" fill="url(#sackGrad)" stroke="#94a3b8" stroke-width="2"/>
+    
+    <!-- Top Stitched Seal -->
+    <path d="M 12,38 Q 90,26 168,38" fill="none" stroke="#64748b" stroke-width="4" stroke-dasharray="6,3"/>
+    <path d="M 15,34 Q 90,22 165,34" fill="none" stroke="#cbd5e1" stroke-width="2"/>
+
+    <!-- Bottom Stitched Seam -->
+    <path d="M 8,242 Q 90,257 172,242" fill="none" stroke="#64748b" stroke-width="3" stroke-dasharray="5,3"/>
+
+    <!-- Center Brand Stripe -->
+    <path d="M 17,90 Q 90,98 163,90 L 165,160 Q 90,168 15,160 Z" fill="url(#bandGrad)"/>
+
+    <!-- Fertilizer Text on Band -->
+    <text x="90" y="122" font-family="system-ui, sans-serif" font-size="22" font-weight="900" fill="#ffffff" text-anchor="middle" letter-spacing="1">FERTILIZER</text>
+    <text x="90" y="145" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#fef08a" text-anchor="middle">NPK / UREA / DAP</text>
+
+    <!-- Top Badge -->
+    <circle cx="90" cy="65" r="16" fill="#15803d" opacity="0.15"/>
+    <path d="M 82,65 L 88,71 L 98,59" fill="none" stroke="#15803d" stroke-width="3" stroke-linecap="round"/>
+
+    <!-- Weight & Certification -->
+    <text x="90" y="195" font-family="system-ui, sans-serif" font-size="14" font-weight="800" fill="#0f172a" text-anchor="middle">NET WEIGHT: 50 kg</text>
+    <text x="90" y="215" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#64748b" text-anchor="middle">GOVT. APPROVED GRADE</text>
+    <text x="90" y="230" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#16a34a" text-anchor="middle">100% PURE &amp; SOLUBLE</text>
+  </g>
+
+  <!-- Granules Pile at base -->
+  <g transform="translate(60, 245)">
+    <ellipse cx="60" cy="18" rx="55" ry="12" fill="#000000" opacity="0.08"/>
+    <!-- Individual mineral pellets -->
+    <circle cx="35" cy="15" r="3.5" fill="#f8fafc" stroke="#94a3b8" stroke-width="0.8"/>
+    <circle cx="45" cy="12" r="3" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.8"/>
+    <circle cx="55" cy="16" r="4" fill="#ffffff" stroke="#94a3b8" stroke-width="0.8"/>
+    <circle cx="68" cy="13" r="3.5" fill="#f1f5f9" stroke="#94a3b8" stroke-width="0.8"/>
+    <circle cx="78" cy="17" r="3.8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.8"/>
+    <circle cx="48" cy="20" r="3.2" fill="#ffffff" stroke="#94a3b8" stroke-width="0.8"/>
+    <circle cx="62" cy="21" r="3.5" fill="#f8fafc" stroke="#94a3b8" stroke-width="0.8"/>
+  </g>
+</svg>

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { apiService } from '../services/apiService';
+import { apiService, getStoredAccessToken } from '../services/apiService';
 import { setAppLanguage, getAppLanguage, translateText } from '../services/translator';
 
 const AuthContext = createContext(null);
@@ -26,7 +26,7 @@ export const AuthProvider = ({ children }) => {
     setLanguageState(lang);
     setAppLanguage(lang);
     if (user?.id) {
-      apiService.updateProfile(user.id, { language: lang }).catch(() => {});
+      apiService.updateProfile(user.id, { language: lang }).catch(() => { });
     }
   };
 
@@ -35,9 +35,22 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem('krushilink_district', dist);
   };
 
-  const syncUserData = async (userData) => {
-    setUser(userData);
-    localStorage.setItem('krushilink_user', JSON.stringify(userData));
+  const syncUserData = async (userData, token = null) => {
+    let activeToken = token || userData?.token || localStorage.getItem('krushilink_token') || getStoredAccessToken();
+    if (!activeToken && (userData?.id || userData?.email || userData?.phone)) {
+      try {
+        activeToken = await apiService.ensureValidToken();
+      } catch { }
+    }
+    const updatedUser = { ...userData, ...(activeToken ? { token: activeToken } : {}) };
+    setUser(updatedUser);
+    localStorage.setItem('krushilink_user', JSON.stringify(updatedUser));
+    if (activeToken) {
+      localStorage.setItem('krushilink_token', activeToken);
+      if (typeof window !== 'undefined') {
+        window.__KRUSHILINK_TOKEN__ = activeToken;
+      }
+    }
     if (userData.district) {
       setSelectedDistrict(userData.district);
       localStorage.setItem('krushilink_district', userData.district);
@@ -61,16 +74,25 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     if (user?.id) {
-      syncUserData(user);
+      const currentToken = getStoredAccessToken();
+      if (!currentToken) {
+        apiService.ensureValidToken().then((tok) => {
+          syncUserData(user, tok || null);
+        }).catch(() => {
+          syncUserData(user);
+        });
+      } else {
+        syncUserData(user, currentToken);
+      }
     }
   }, []);
 
-  const loginPassword = async (identifier, password, name = '') => {
+  const loginPassword = async (identifier, password, name = '', role = '') => {
     setIsLoading(true);
     try {
-      const res = await apiService.loginPassword(identifier, password, name);
+      const res = await apiService.loginPassword(identifier, password, name, role);
       if (res.user) {
-        await syncUserData(res.user);
+        await syncUserData(res.user, res.token);
       }
       return res;
     } finally {
@@ -83,7 +105,7 @@ export const AuthProvider = ({ children }) => {
     try {
       const res = await apiService.register(formData);
       if (res.user) {
-        await syncUserData(res.user);
+        await syncUserData(res.user, res.token);
       }
       return res;
     } finally {
@@ -93,7 +115,15 @@ export const AuthProvider = ({ children }) => {
 
   const logout = () => {
     setUser(null);
+    if (typeof window !== 'undefined') {
+      window.__KRUSHILINK_TOKEN__ = null;
+    }
     localStorage.removeItem('krushilink_user');
+    localStorage.removeItem('krushilink_token');
+    try {
+      sessionStorage.removeItem('krushilink_user');
+      sessionStorage.removeItem('krushilink_token');
+    } catch { }
     setOrders([]);
     setSavedLocations([]);
     setNotifications([]);
@@ -125,7 +155,7 @@ export const AuthProvider = ({ children }) => {
     try {
       const res = await apiService.googleLogin({ email, name, avatar });
       if (res.user) {
-        await syncUserData(res.user);
+        await syncUserData(res.user, res.token);
       }
       return res;
     } finally {
@@ -142,7 +172,7 @@ export const AuthProvider = ({ children }) => {
     try {
       const res = await apiService.verifyOtp(identifier, otp, name, lang);
       if (res.user) {
-        await syncUserData(res.user);
+        await syncUserData(res.user, res.token);
       }
       return res;
     } finally {
@@ -160,6 +190,45 @@ export const AuthProvider = ({ children }) => {
 
   const resetPassword = async (email, otp, newPassword) => {
     return await apiService.resetPassword(email, otp, newPassword);
+  };
+
+  const switchRole = async (targetRole) => {
+    setIsLoading(true);
+    try {
+      const res = await apiService.switchRole(targetRole);
+      if (res.user) {
+        await syncUserData(res.user, res.token);
+      }
+      return res;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const addRole = async (data) => {
+    setIsLoading(true);
+    try {
+      const res = await apiService.addRole(data);
+      if (res.user) {
+        await syncUserData(res.user, res.token);
+      }
+      return res;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const changePassword = async (currentPassword, newPassword) => {
+    setIsLoading(true);
+    try {
+      const res = await apiService.changePassword(currentPassword, newPassword);
+      if (res.user) {
+        await syncUserData(res.user, res.token);
+      }
+      return res;
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -181,6 +250,9 @@ export const AuthProvider = ({ children }) => {
         forgotPassword,
         verifyResetOtp,
         resetPassword,
+        switchRole,
+        addRole,
+        changePassword,
         register,
         logout,
         syncUserData,

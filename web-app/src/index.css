@@ -45,6 +45,16 @@ html, body {
   color: var(--text-main);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  scroll-behavior: smooth;
+}
+
+/* Public Homepage Section Sticky Header Offset */
+#home,
+#catalog-products,
+#agro-centers,
+#agri-shops,
+#about {
+  scroll-margin-top: 120px;
 }
 
 button {
@@ -639,10 +649,33 @@ a {
   box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.15);
 }
 
+/* Remove browser default up/down spinner arrows from number inputs */
+.manual-num-input::-webkit-outer-spin-button,
+.manual-num-input::-webkit-inner-spin-button,
+.no-spinner::-webkit-outer-spin-button,
+.no-spinner::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.manual-num-input,
+.no-spinner {
+  -moz-appearance: textfield;
+}
+
 /* Map Containers */
 .leaflet-container {
   width: 100%;
   height: 100%;
   border-radius: var(--radius-lg);
   z-index: 10;
+}
+
+
+/* Full-width container for Role Portals (Nursery Owner / Seller Dashboard) */
+.portal-main-wrapper {
+  flex: 1;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
 }
