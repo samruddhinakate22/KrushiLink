@@ -6,7 +6,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 
 export const CropDiseaseDetectionView = ({ onBack }) => {
-  const { language, t } = useAuth();
+  const { t } = useAuth();
 
   const [selectedCrop, setSelectedCrop] = useState('Pomegranate');
   const [imageFile, setImageFile] = useState(null);
@@ -15,12 +15,12 @@ export const CropDiseaseDetectionView = ({ onBack }) => {
   const [diagnosticNotice, setDiagnosticNotice] = useState(null);
 
   const supportedCrops = [
-    { id: 'Pomegranate', labelMr: 'डाळिंब (Pomegranate)', diseases: 'Bacterial Blight (तेल्या), Cercospora, Wilt' },
-    { id: 'Tomato', labelMr: 'टोमॅटो (Tomato)', diseases: 'Early Blight, Late Blight, Leaf Curl (चुरडा-मुरडा)' },
-    { id: 'Grapes', labelMr: 'द्राक्षे (Grapes)', diseases: 'Downy Mildew (केवडा), Powdery Mildew (भुरी), Anthracnose' },
-    { id: 'Cotton', labelMr: 'कापूस (Cotton)', diseases: 'Bacterial Blight, Grey Mildew, Boll Rot' },
-    { id: 'Guava', labelMr: 'पेरू (Guava)', diseases: 'Guava Wilt, Anthracnose, Fruit Canker' },
-    { id: 'Mango', labelMr: 'आंबा (Mango)', diseases: 'Anthracnose, Powdery Mildew, Dieback' },
+    { id: 'Pomegranate', labelKey: 'ff_cropPomegranate', diseasesKey: 'ff_diseasePomegranate' },
+    { id: 'Tomato', labelKey: 'ff_cropTomato', diseasesKey: 'ff_diseaseTomato' },
+    { id: 'Grapes', labelKey: 'ff_cropGrapes', diseasesKey: 'ff_diseaseGrapes' },
+    { id: 'Cotton', labelKey: 'ff_cropCotton', diseasesKey: 'ff_diseaseCotton' },
+    { id: 'Guava', labelKey: 'ff_cropGuava', diseasesKey: 'ff_diseaseGuava' },
+    { id: 'Mango', labelKey: 'ff_cropMango', diseasesKey: 'ff_diseaseMango' },
   ];
 
   const handleImageChange = (e) => {
@@ -53,7 +53,7 @@ export const CropDiseaseDetectionView = ({ onBack }) => {
   const handleRunDiagnosis = (e) => {
     e.preventDefault();
     if (!imagePreview) {
-      alert(language === 'mr' ? 'कृपया प्रथम पिकाच्या पानाचे छायाचित्र निवडा.' : 'Please select or upload a crop leaf photo first.');
+      alert(t('ff_selectLeafPhotoAlert'));
       return;
     }
 
@@ -64,11 +64,7 @@ export const CropDiseaseDetectionView = ({ onBack }) => {
       setIsSubmitting(false);
       setDiagnosticNotice({
         status: 'awaiting_integration',
-        message: language === 'mr'
-          ? 'छायाचित्र यशस्वीरित्या प्राप्त झाले. एआय पीक रोग निदान मॉडेलची उत्पादन बॅकएंड एपीआय (`/api/ai/disease-detect`) जोडणी सुरू आहे. शासकीय मार्गदर्शक तत्त्वांनुसार कोणताही बनावट निकाल दाखवला जात नाही. मॉडेल सक्रिय झाल्यावर त्वरित अचूक निदान व आयसीएआर मान्यताप्राप्त औषधोपचार शिफारसी उपलब्ध होतील.'
-          : language === 'hi'
-          ? 'तस्वीर सफलतापूर्वक प्राप्त हुई। एआई फसल रोग निदान मॉडल का उत्पादन बैकएंड एपीआई (`/api/ai/disease-detect`) एकीकरण प्रगति पर है। कृषि सुरक्षा मानकों के अनुसार कोई नकली भविष्यवाणी नहीं दिखाई जाती। मॉडल सक्रिय होने पर वास्तविक समय में रोग पहचान और उपचार उपलब्ध होगा।'
-          : 'Leaf image successfully captured. The deep learning disease inference pipeline (/api/ai/disease-detect) is currently awaiting deployment of final regional model weights. In strict compliance with KrushiLink platform safety guidelines, no fabricated or simulated predictions are displayed.',
+        messageKey: 'ff_aiIntegrationMsg',
       });
     }, 600);
   };
@@ -98,7 +94,7 @@ export const CropDiseaseDetectionView = ({ onBack }) => {
             <div>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(255,255,255,0.2)', padding: '4px 12px', borderRadius: '14px', fontSize: '11.5px', fontWeight: '800', marginBottom: '10px' }}>
                 <ScanLine size={14} />
-                <span>{language === 'mr' ? 'एआय पीक आरोग्य निदान कक्ष' : language === 'hi' ? 'एआई फसल स्वास्थ्य निदान' : 'AI Agronomic Vision Diagnostic'}</span>
+                <span>{t('ff_aiDiagnosticBadge')}</span>
               </div>
               <h1 style={{ fontSize: 'clamp(22px, 3vw, 30px)', fontWeight: '900', margin: '0 0 6px 0', letterSpacing: '-0.4px' }}>
                 {t('feature3Title')}
@@ -110,13 +106,13 @@ export const CropDiseaseDetectionView = ({ onBack }) => {
 
             <div style={{ background: 'rgba(0,0,0,0.22)', padding: '12px 18px', borderRadius: '14px', textAlign: 'center', minWidth: '150px' }}>
               <div style={{ fontSize: '11px', fontWeight: '700', color: '#fde68a' }}>
-                INTEGRATION STATUS
+                {t('ff_integrationStatusUpper')}
               </div>
               <div style={{ fontSize: '14px', fontWeight: '800', color: '#ffffff', marginTop: '4px' }}>
-                AI Model Route Prepared
+                {t('ff_aiModelRoutePrepared')}
               </div>
               <div style={{ fontSize: '11px', color: '#fef3c7', marginTop: '2px' }}>
-                Zero Fake Predictions
+                {t('ff_zeroFakePredictions')}
               </div>
             </div>
           </div>
@@ -129,13 +125,13 @@ export const CropDiseaseDetectionView = ({ onBack }) => {
         <div className="card" style={{ padding: '24px', borderRadius: '18px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
           <h2 style={{ fontSize: '17px', fontWeight: '800', color: '#0f172a', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Camera size={20} color="#d97706" />
-            <span>{language === 'mr' ? 'पिकाचे छायाचित्र अपलोड करा' : language === 'hi' ? 'फसल की तस्वीर अपलोड करें' : 'Upload Crop Photograph'}</span>
+            <span>{t('ff_uploadCropPhoto')}</span>
           </h2>
 
           {/* Crop Selector */}
           <div className="form-group">
             <label className="form-label" style={{ fontWeight: '700', fontSize: '13px' }}>
-              {language === 'mr' ? 'पीक निवडा' : language === 'hi' ? 'फसल चुनें' : 'Select Crop Category:'}
+              {t('ff_selectCropCategory')}
             </label>
             <select
               className="form-control"
@@ -145,7 +141,7 @@ export const CropDiseaseDetectionView = ({ onBack }) => {
             >
               {supportedCrops.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {language === 'mr' ? c.labelMr : c.id}
+                  {t(c.labelKey)}
                 </option>
               ))}
             </select>
@@ -169,10 +165,10 @@ export const CropDiseaseDetectionView = ({ onBack }) => {
             >
               <UploadCloud size={44} color="#d97706" style={{ margin: '0 auto 12px auto' }} />
               <div style={{ fontSize: '14.5px', fontWeight: '800', color: '#0f172a', marginBottom: '4px' }}>
-                {language === 'mr' ? 'छायाचित्र येथे ड्रॅग करा किंवा निवडा' : language === 'hi' ? 'तस्वीर यहां खींचें या चुनें' : 'Click to upload leaf photo or drag & drop'}
+                {t('ff_uploadLeafDragDrop')}
               </div>
               <div style={{ fontSize: '12.5px', color: '#64748b' }}>
-                PNG, JPG or WEBP (Clear, well-lit leaf closeup)
+                {t('ff_uploadLeafFormatHint')}
               </div>
               <input
                 id="crop-file-input"
@@ -207,15 +203,15 @@ export const CropDiseaseDetectionView = ({ onBack }) => {
                     justifyContent: 'center',
                     cursor: 'pointer',
                   }}
-                  title="Remove image"
+                  title={t('ff_removeImageTitle')}
                 >
                   <X size={16} />
                 </button>
               </div>
 
               <div style={{ fontSize: '12.5px', color: '#64748b', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span>File: <strong>{imageFile?.name || 'leaf_photo.jpg'}</strong></span>
-                <span>Selected: <strong>{selectedCrop}</strong></span>
+                <span>{t('ff_fileLabel')} <strong>{imageFile?.name || 'leaf_photo.jpg'}</strong></span>
+                <span>{t('ff_selectedLabel')} <strong>{t((supportedCrops.find((c) => c.id === selectedCrop) || supportedCrops[0]).labelKey)}</strong></span>
               </div>
             </div>
           )}
@@ -242,7 +238,7 @@ export const CropDiseaseDetectionView = ({ onBack }) => {
             {isSubmitting ? (
               <>
                 <RefreshCw size={18} className="spin" />
-                <span>Processing Image...</span>
+                <span>{t('ff_processingImage')}</span>
               </>
             ) : (
               <>
@@ -268,10 +264,10 @@ export const CropDiseaseDetectionView = ({ onBack }) => {
               <Info size={20} color="#b45309" style={{ flexShrink: 0, marginTop: '2px' }} />
               <div>
                 <h4 style={{ fontSize: '14px', fontWeight: '800', color: '#92400e', margin: '0 0 4px 0' }}>
-                  {language === 'mr' ? 'मॉडेल एकत्रीकरण स्थिती' : language === 'hi' ? 'मॉडल एकीकरण स्थिति' : 'AI Diagnostic Pipeline Notice'}
+                  {t('ff_aiPipelineNoticeTitle')}
                 </h4>
                 <p style={{ fontSize: '13px', color: '#78350f', margin: 0, lineHeight: '1.5' }}>
-                  {diagnosticNotice.message}
+                  {t(diagnosticNotice.messageKey)}
                 </p>
               </div>
             </div>
@@ -284,27 +280,15 @@ export const CropDiseaseDetectionView = ({ onBack }) => {
           <div className="card" style={{ padding: '24px', borderRadius: '18px' }}>
             <h3 style={{ fontSize: '16px', fontWeight: '800', color: '#0f172a', margin: '0 0 14px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <HelpCircle size={18} color="#059669" />
-              <span>{language === 'mr' ? 'अचूक निदानासाठी छायाचित्र कसे काढावे?' : language === 'hi' ? 'सटीक पहचान के लिए फोटो कैसे लें?' : 'Guidelines for Accurate AI Leaf Diagnosis'}</span>
+              <span>{t('ff_leafGuidelinesTitle')}</span>
             </h3>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {[
-                {
-                  title: language === 'mr' ? '१. बाधित भागावर स्पष्ट फोकस' : language === 'hi' ? '१. प्रभावित हिस्से पर स्पष्ट फोकस' : '1. Close-up on Affected Lesions',
-                  desc: language === 'mr' ? 'पानावरील डाग किंवा चट्टे स्पष्ट दिसतील अशा अंतरावरून फोटो घ्या.' : language === 'hi' ? 'पत्ती पर धब्बे या निशान स्पष्ट दिखें ऐसी दूरी से फोटो लें।' : 'Position camera 10-15 cm away directly focusing on yellow spots, blights, or curling.'
-                },
-                {
-                  title: language === 'mr' ? '२. नैसर्गिक व पुरेसा प्रकाश' : language === 'hi' ? '२. प्राकृतिक व पर्याप्त प्रकाश' : '2. Natural Daylight (No Glare)',
-                  desc: language === 'mr' ? 'सावली किंवा जास्त प्रखर फ्लॅश टाळा. सकाळचा प्रकाश सर्वोत्तम असतो.' : language === 'hi' ? 'छाया या तेज फ्लैश से बचें। सुबह का प्रकाश सबसे अच्छा है।' : 'Avoid deep cast shadows or harsh flash glare that obscure vein patterns.'
-                },
-                {
-                  title: language === 'mr' ? '३. पानाची पुढची व मागची बाजू' : language === 'hi' ? '३. पत्ती का अगला और पिछला हिस्सा' : '3. Inspect Both Leaf Surfaces',
-                  desc: language === 'mr' ? 'बुरशीचे बीजाणू बहुतांश वेळा पानाच्या मागच्या बाजूस असतात.' : language === 'hi' ? 'फंगस अक्सर पत्ती की निचली सतह पर होती है।' : 'Fungal spores such as downy and powdery mildew typically form beneath the leaf.'
-                },
-                {
-                  title: language === 'mr' ? '४. संपूर्ण झाडाऐवजी एकच पान' : language === 'hi' ? '४. पूरे पेड़ के बजाय एक पत्ती' : '4. Single Leaf Focus',
-                  desc: language === 'mr' ? 'संपूर्ण शेताचा लांबचा फोटो टाळा, केवळ बाधित पानाचा फोटो घ्या.' : language === 'hi' ? 'दूर से पूरे खेत की फोटो से बचें, केवल रोगग्रस्त पत्ती की फोटो लें।' : 'Avoid distant canopy pictures; capture single representative diseased leaves.'
-                },
+                { title: t('ff_guide1Title'), desc: t('ff_guide1Desc') },
+                { title: t('ff_guide2Title'), desc: t('ff_guide2Desc') },
+                { title: t('ff_guide3Title'), desc: t('ff_guide3Desc') },
+                { title: t('ff_guide4Title'), desc: t('ff_guide4Desc') },
               ].map((item, idx) => (
                 <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                   <CheckCircle2 size={16} color="#059669" style={{ flexShrink: 0, marginTop: '2px' }} />
@@ -321,7 +305,7 @@ export const CropDiseaseDetectionView = ({ onBack }) => {
           <div className="card" style={{ padding: '24px', borderRadius: '18px' }}>
             <h3 style={{ fontSize: '16px', fontWeight: '800', color: '#0f172a', margin: '0 0 12px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Sprout size={18} color="#059669" />
-              <span>{language === 'mr' ? 'सपोर्टेड पिके व संभाव्य रोग' : language === 'hi' ? 'समर्थित फसलें और संभावित रोग' : 'Supported Pathogen Library'}</span>
+              <span>{t('ff_pathogenLibraryTitle')}</span>
             </h3>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -339,17 +323,17 @@ export const CropDiseaseDetectionView = ({ onBack }) => {
                   }}
                 >
                   <span style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a' }}>
-                    {language === 'mr' ? c.labelMr : c.id}
+                    {t(c.labelKey)}
                   </span>
                   <span style={{ fontSize: '11.5px', color: '#64748b' }}>
-                    {c.diseases}
+                    {t(c.diseasesKey)}
                   </span>
                 </div>
               ))}
             </div>
 
             <div style={{ marginTop: '16px', paddingTop: '12px', borderTop: '1px solid #f1f5f9', fontSize: '12px', color: '#64748b' }}>
-              Once the AI inference endpoint is deployed, detected diseases will directly link to certified fungicides and biopesticides available in registered local agricultural shops.
+              {t('ff_pathogenLibraryNote')}
             </div>
           </div>
         </div>

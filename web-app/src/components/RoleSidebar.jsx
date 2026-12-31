@@ -2,9 +2,10 @@ import React from 'react';
 import {
   LayoutDashboard, Store, Building2, Package, PackagePlus,
   Sprout, Award, ShoppingCart, TrendingUp, Settings, LogOut,
-  X, ShieldCheck, ChevronRight, User, ExternalLink, Star, BarChart3
+  X, ShieldCheck, ChevronRight, User, ExternalLink, Star, BarChart3, Globe
 } from 'lucide-react';
 import { IoniconsLeaf } from './KrushiLinkLogo';
+import { useAuth } from '../context/AuthContext';
 
 export const RoleSidebar = ({
   role = 'nursery_owner', // 'nursery_owner' | 'seller'
@@ -19,26 +20,27 @@ export const RoleSidebar = ({
   onPreviewPublic,
   onSwitchWorkspace,
 }) => {
+  const { language, setLanguage, t, tLocation } = useAuth();
   const isNursery = role === 'nursery_owner';
 
   // Navigation Items per role - Exactly 5 items for Nursery Owner, Exactly 4 items for Seller
   const navItems = isNursery
     ? [
-        { key: 'dashboard', label: 'Dashboard', labelMr: 'डॅशबोर्ड', icon: LayoutDashboard },
-        { key: 'nursery', label: 'My Nursery', labelMr: 'माझी रोपवाटिका', icon: Building2 },
-        { key: 'inventory', label: 'Seedling Inventory', labelMr: 'रोपे साठा', icon: Sprout, badge: lowStockCount > 0 ? `${lowStockCount} low` : null, badgeColor: '#ef4444' },
-        { key: 'orders', label: 'Orders', labelMr: 'ऑर्डर्स', icon: ShoppingCart, badge: pendingOrdersCount > 0 ? String(pendingOrdersCount) : null, badgeColor: '#10B981' },
-        { key: 'settings', label: 'Settings', labelMr: 'सेटिंग्ज', icon: Settings },
+        { key: 'dashboard', label: t('dashboard'), icon: LayoutDashboard },
+        { key: 'nursery', label: t('myNursery'), icon: Building2 },
+        { key: 'inventory', label: t('seedlingInventory'), icon: Sprout, badge: lowStockCount > 0 ? t('lowCount', { count: lowStockCount }) : null, badgeColor: '#ef4444' },
+        { key: 'orders', label: t('orders'), icon: ShoppingCart, badge: pendingOrdersCount > 0 ? String(pendingOrdersCount) : null, badgeColor: '#10B981' },
+        { key: 'settings', label: t('settings'), icon: Settings },
       ]
     : [
-        { key: 'dashboard', label: 'Dashboard', labelMr: 'डॅशबोर्ड', icon: LayoutDashboard },
-        { key: 'orders', label: 'Customer Orders', labelMr: 'ग्राहक ऑर्डर्स', icon: ShoppingCart, badge: pendingOrdersCount > 0 ? String(pendingOrdersCount) : null, badgeColor: '#10B981' },
-        { key: 'inventory', label: 'Inventory', labelMr: 'साठा व्यवस्थापन', icon: Package, badge: lowStockCount > 0 ? `${lowStockCount} low` : null, badgeColor: '#ef4444' },
-        { key: 'settings', label: 'Settings', labelMr: 'सेटिंग्ज', icon: Settings },
+        { key: 'dashboard', label: t('dashboard'), icon: LayoutDashboard },
+        { key: 'orders', label: t('customerOrders'), icon: ShoppingCart, badge: pendingOrdersCount > 0 ? String(pendingOrdersCount) : null, badgeColor: '#10B981' },
+        { key: 'inventory', label: t('inventory'), icon: Package, badge: lowStockCount > 0 ? t('lowCount', { count: lowStockCount }) : null, badgeColor: '#ef4444' },
+        { key: 'settings', label: t('settings'), icon: Settings },
       ];
 
-  const brandTitle = isNursery ? 'KrushiLink Nursery' : 'KrushiLink Agri Shop';
-  const roleBadge = isNursery ? 'Govt. Certified Nursery' : 'MahaAgri Input Dealer';
+  const brandTitle = isNursery ? t('brandNursery') : t('brandAgriShop');
+  const roleBadge = isNursery ? t('badgeCertifiedNursery') : t('badgeInputDealer');
   const themeColor = '#047857';
 
   return (
@@ -133,7 +135,7 @@ export const RoleSidebar = ({
                 justifyContent: 'center',
                 cursor: 'pointer',
               }}
-              title="Close navigation"
+              title={t('closeNavigation')}
             >
               <X size={18} />
             </button>
@@ -142,7 +144,7 @@ export const RoleSidebar = ({
           {/* Navigation Links */}
           <nav style={{ padding: '16px 12px', display: 'flex', flexDirection: 'column', gap: '4px', flex: 1 }}>
             <div style={{ padding: '4px 10px 8px 10px', fontSize: '10px', fontWeight: '800', color: '#6ee7b7', textTransform: 'uppercase', letterSpacing: '0.8px', opacity: 0.85 }}>
-              Management Portal
+              {t('managementPortal')}
             </div>
 
             {navItems.map((item) => {
@@ -254,10 +256,10 @@ export const RoleSidebar = ({
                   }}
                   title={user?.business_name || user?.name}
                 >
-                  {user?.business_name || user?.name || (isNursery ? 'Certified Nursery' : 'Agri Dealer')}
+                  {user?.business_name || user?.name || (isNursery ? t('certifiedNurseryFallback') : t('agriDealerFallback'))}
                 </div>
                 <div style={{ fontSize: '11px', color: '#6ee7b7', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <span>{user?.district || 'Maharashtra'}</span>
+                  <span>{user?.district ? tLocation(user.district) : t('maharashtra')}</span>
                   {user?.license_no && (
                     <>
                       <span>•</span>
@@ -268,73 +270,122 @@ export const RoleSidebar = ({
               </div>
             </div>
 
-            {/* Workspace Switcher in Sidebar if user has multiple roles */}
-            {user?.roles && user.roles.length > 1 && (
-              <div style={{ marginBottom: '12px' }}>
-                <div style={{ fontSize: '10px', color: '#6ee7b7', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px', fontWeight: '800' }}>
-                  Switch Workspace
+            {/* Workspace Switcher in Sidebar ONLY if user actually has multiple distinct roles */}
+            {(() => {
+              const distinctRoles = Array.isArray(user?.roles)
+                ? user.roles.filter((r, idx, arr) => arr.findIndex((x) => x.role === r.role) === idx)
+                : [];
+              if (distinctRoles.length <= 1) return null;
+
+              return (
+                <div style={{ marginBottom: '12px' }}>
+                  <div style={{ fontSize: '10px', color: '#6ee7b7', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px', fontWeight: '800' }}>
+                    {t('switchWorkspace')}
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    {distinctRoles.map((r) => {
+                      const activeWorkspaceRole = role || user?.active_role || user?.role;
+                      const isCurrent = activeWorkspaceRole === r.role;
+                      const label = t(r.role === 'nursery_owner' ? 'roleNurseryOwner' : r.role === 'seller' ? 'roleSeller' : 'roleFarmer');
+                      const bizName = r.business_name || (r.role === user?.role ? user?.business_name : '') || (r.role === 'seller' ? t('roleSeller') : r.role === 'nursery_owner' ? t('plantNurseryFallback') : user?.name || t('workspaceFallback'));
+                      const isPendingSetup = r.is_profile_completed === false;
+                      return (
+                        <button
+                          key={r.role}
+                          onClick={() => onSwitchWorkspace && onSwitchWorkspace(r.role)}
+                          disabled={isCurrent}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            padding: '7px 10px',
+                            borderRadius: '6px',
+                            border: isCurrent
+                              ? '1px solid #10b981'
+                              : isPendingSetup
+                                ? '1px dashed #f59e0b'
+                                : '1px solid rgba(16, 185, 129, 0.2)',
+                            backgroundColor: isCurrent
+                              ? 'rgba(16, 185, 129, 0.2)'
+                              : isPendingSetup
+                                ? 'rgba(245, 158, 11, 0.12)'
+                                : 'rgba(2, 44, 34, 0.6)',
+                            color: isCurrent
+                              ? '#a7f3d0'
+                              : isPendingSetup
+                                ? '#fde68a'
+                                : '#d1fae5',
+                            fontSize: '11px',
+                            fontWeight: isCurrent ? '800' : '600',
+                            cursor: isCurrent ? 'default' : 'pointer',
+                          }}
+                        >
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', overflow: 'hidden', textAlign: 'left' }}>
+                            <span style={{ fontSize: '11.5px', fontWeight: '800', color: isCurrent ? '#a7f3d0' : '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '170px' }}>
+                              {bizName}
+                            </span>
+                            <span style={{ fontSize: '9.5px', color: isCurrent ? '#6ee7b7' : '#94a3b8' }}>
+                              {label}
+                            </span>
+                          </div>
+                          {isCurrent ? (
+                            <span style={{ fontSize: '10px', color: '#34d399', backgroundColor: 'rgba(52, 211, 153, 0.2)', padding: '2px 6px', borderRadius: '4px', fontWeight: '800' }}>{t('active')}</span>
+                          ) : isPendingSetup ? (
+                            <span style={{ fontSize: '9.5px', color: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.25)', padding: '2px 6px', borderRadius: '4px', fontWeight: '800' }}>
+                              {t('completeSetup')}
+                            </span>
+                          ) : (
+                            <ChevronRight size={13} color="#94a3b8" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  {user.roles.map((r) => {
-                    const activeWorkspaceRole = role || user?.active_role || user?.role;
-                    const isCurrent = activeWorkspaceRole === r.role;
-                    const label = r.role === 'nursery_owner' ? 'Nursery Owner' : r.role === 'seller' ? 'Agri Retailer' : 'Farmer';
-                    const bizName = r.business_name || (r.role === 'seller' ? 'Sadguru Sheti Seva Kendra' : r.role === 'nursery_owner' ? 'Krushi vidyan ropvatika' : user?.name);
-                    const isPendingSetup = r.is_profile_completed === false;
-                    return (
-                      <button
-                        key={r.role}
-                        onClick={() => onSwitchWorkspace && onSwitchWorkspace(r.role)}
-                        disabled={isCurrent}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          padding: '7px 10px',
-                          borderRadius: '6px',
-                          border: isCurrent
-                            ? '1px solid #10b981'
-                            : isPendingSetup
-                              ? '1px dashed #f59e0b'
-                              : '1px solid rgba(16, 185, 129, 0.2)',
-                          backgroundColor: isCurrent
-                            ? 'rgba(16, 185, 129, 0.2)'
-                            : isPendingSetup
-                              ? 'rgba(245, 158, 11, 0.12)'
-                              : 'rgba(2, 44, 34, 0.6)',
-                          color: isCurrent
-                            ? '#a7f3d0'
-                            : isPendingSetup
-                              ? '#fde68a'
-                              : '#d1fae5',
-                          fontSize: '11px',
-                          fontWeight: isCurrent ? '800' : '600',
-                          cursor: isCurrent ? 'default' : 'pointer',
-                        }}
-                      >
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', overflow: 'hidden', textAlign: 'left' }}>
-                          <span style={{ fontSize: '11.5px', fontWeight: '800', color: isCurrent ? '#a7f3d0' : '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '170px' }}>
-                            {bizName}
-                          </span>
-                          <span style={{ fontSize: '9.5px', color: isCurrent ? '#6ee7b7' : '#94a3b8' }}>
-                            {label}
-                          </span>
-                        </div>
-                        {isCurrent ? (
-                          <span style={{ fontSize: '10px', color: '#34d399', backgroundColor: 'rgba(52, 211, 153, 0.2)', padding: '2px 6px', borderRadius: '4px', fontWeight: '800' }}>Active</span>
-                        ) : isPendingSetup ? (
-                          <span style={{ fontSize: '9.5px', color: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.25)', padding: '2px 6px', borderRadius: '4px', fontWeight: '800' }}>
-                            नोंदणी करा
-                          </span>
-                        ) : (
-                          <ChevronRight size={13} color="#94a3b8" />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+              );
+            })()}
+
+            {/* Language Switcher for Nursery Owner & Agri Seller Portals */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '6px 8px',
+                borderRadius: '8px',
+                backgroundColor: 'rgba(6, 78, 59, 0.5)',
+                border: '1px solid rgba(16, 185, 129, 0.2)',
+                marginBottom: '10px',
+              }}
+            >
+              <Globe size={13} color="#6ee7b7" style={{ flexShrink: 0, marginRight: '2px' }} />
+              {[
+                { code: 'en', label: 'EN' },
+                { code: 'mr', label: 'मराठी' },
+                { code: 'hi', label: 'हिन्दी' },
+              ].map((opt) => (
+                <button
+                  key={opt.code}
+                  type="button"
+                  onClick={() => setLanguage(opt.code)}
+                  aria-pressed={language === opt.code}
+                  style={{
+                    flex: 1,
+                    padding: '4px 6px',
+                    borderRadius: '5px',
+                    border: 'none',
+                    fontSize: '11px',
+                    fontWeight: language === opt.code ? '800' : '500',
+                    backgroundColor: language === opt.code ? '#10b981' : 'transparent',
+                    color: language === opt.code ? '#022c22' : '#a7f3d0',
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
 
             {/* Logout Action */}
             <button
@@ -363,7 +414,7 @@ export const RoleSidebar = ({
               }}
             >
               <LogOut size={14} color="#f87171" />
-              <span>Logout / बाहेर पडा</span>
+              <span>{t('logout')}</span>
             </button>
           </div>
         </div>

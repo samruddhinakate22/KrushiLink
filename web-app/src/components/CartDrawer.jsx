@@ -17,7 +17,7 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
     updateQuantity, removeFromCart, applyCoupon, removeCoupon, clearCart
   } = useCart();
 
-  const { user, selectedDistrict } = useAuth();
+  const { user, selectedDistrict, language, t, tStatus, tError, formatNumber } = useAuth();
 
   const [inputCoupon, setInputCoupon] = useState('');
   const [couponError, setCouponError] = useState('');
@@ -31,7 +31,7 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
       if (!map[sellerId]) {
         map[sellerId] = {
           sellerId,
-          sellerName: item.shop_name || item.nursery_name || `Seller #${sellerId}`,
+          sellerName: item.shop_name || item.nursery_name || t('ff_sellerFallback', { id: sellerId }),
           items: [],
           subtotal: 0,
         };
@@ -160,7 +160,7 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
     setCouponError('');
     const success = applyCoupon(inputCoupon);
     if (!success) {
-      setCouponError('Invalid coupon code. Try KISANKARIP24 or FARMER2025');
+      setCouponError(t('ff_invalidCoupon'));
     } else {
       setInputCoupon('');
     }
@@ -254,7 +254,7 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
 
   const handlePlaceOrder = async () => {
     if (!user?.id) {
-      alert('Authentication required. Please sign in to confirm order booking.');
+      alert(t('ff_authRequiredAlert'));
       sessionStorage.setItem('krushilink_return_to_cart', 'true');
       setIsCheckoutModalOpen(false);
       setIsCartOpen(false);
@@ -263,17 +263,17 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
     }
 
     if (sellerCalculations.anyHomeDelivery && (!deliveryAddress || !deliveryAddress.trim())) {
-      alert('Please enter or pick a farm delivery address for your home delivery items.');
+      alert(t('ff_enterAddressAlert'));
       return;
     }
 
     if (sellerCalculations.anyBelowMinDelivery) {
-      alert('One or more sellers have not reached their minimum order subtotal for Home Delivery. Please adjust order or switch to Store Pickup.');
+      alert(t('ff_belowMinDeliveryAlert'));
       return;
     }
 
     if (cartItems.length === 0) {
-      alert('Your cart is empty.');
+      alert(t('ff_cartEmptyAlert'));
       return;
     }
 
@@ -290,7 +290,7 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
           );
           if (match && match.available_quantity != null && item.quantity > match.available_quantity) {
             throw new Error(
-              `Insufficient stock for "${item.name}". Only ${match.available_quantity} available in stock.`
+              t('ff_insufficientStock', { name: item.name, count: match.available_quantity })
             );
           }
         }
@@ -362,7 +362,7 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
 
       const res = await apiService.createOrder(orderPayload);
       if (!res || (!res.order && !res.booking_reference)) {
-        throw new Error(res?.detail || res?.message || 'Failed to create order on server');
+        throw new Error(res?.detail || res?.message || t('ff_orderCreateFailed'));
       }
 
       setConfirmedOrder(res);
@@ -370,7 +370,7 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
       if (onOrderPlaced) onOrderPlaced(res.order || res);
     } catch (err) {
       console.error('Order creation error:', err);
-      alert('Order booking failed. Please try again: ' + err.message);
+      alert(t('ff_orderBookingFailed', { error: tError(err) }));
     } finally {
       setIsSubmitting(false);
     }
@@ -389,10 +389,10 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
               </div>
               <div>
                 <h3 style={{ fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
-                  Farmer Cart / खरेदी सूची ({cartItems.length})
+                  {t('ff_cartTitle', { count: cartItems.length })}
                 </h3>
                 <div style={{ fontSize: '11px', color: '#16a34a', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <ShieldCheck size={13} /> 100% Kisan Escrow Protected
+                  <ShieldCheck size={13} /> {t('ff_escrowProtectedBadge')}
                 </div>
               </div>
             </div>
@@ -404,7 +404,7 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
           {/* Price Lock Banner */}
           <div style={{ background: '#fef3c7', padding: '10px 18px', borderBottom: '1px solid #fde68a', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12px', color: '#92400e', fontWeight: '600' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Clock size={15} color="#b45309" /> Gov Subsidy & Special Rate Price Locked:
+              <Clock size={15} color="#b45309" /> {t('ff_priceLockBanner')}
             </span>
             <span style={{ background: '#b45309', color: '#ffffff', padding: '2px 8px', borderRadius: '4px', fontWeight: '700' }}>
               {formatTimer(priceLockSeconds)}
@@ -415,8 +415,8 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
             {cartItems.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '60px 20px', color: '#64748b' }}>
                 <ShoppingBag size={48} color="#cbd5e1" style={{ margin: '0 auto 16px' }} />
-                <h4 style={{ fontSize: '16px', fontWeight: '700', color: '#334155' }}>Your cart is empty</h4>
-                <p style={{ fontSize: '13px', marginTop: '6px' }}>Add certified saplings or agri-inputs from the catalog.</p>
+                <h4 style={{ fontSize: '16px', fontWeight: '700', color: '#334155' }}>{t('ff_cartEmptyTitle')}</h4>
+                <p style={{ fontSize: '13px', marginTop: '6px' }}>{t('ff_cartEmptyDesc')}</p>
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -449,7 +449,7 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
                         </span>
                       </div>
                       <span className="badge badge-green" style={{ fontSize: '10px' }}>
-                        {sellerGroup.items.length} item{sellerGroup.items.length > 1 ? 's' : ''}
+                        {sellerGroup.items.length} {sellerGroup.items.length > 1 ? t('items') : t('item')}
                       </span>
                     </div>
 
@@ -473,20 +473,20 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
                           />
                           <div style={{ flex: 1 }}>
                             <h4 style={{ fontSize: '13.5px', fontWeight: '700', color: '#0f172a', lineHeight: '1.3' }}>
-                              {item.name_mr || item.name}
+                              {language === 'mr' && item.name_mr ? item.name_mr : item.name}
                             </h4>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '3px' }}>
                               <span style={{ fontSize: '15px', fontWeight: '800', color: '#15803d' }}>
-                                ₹{item.price}
+                                ₹{formatNumber(item.price)}
                               </span>
                               {item.original_price > item.price && (
                                 <span style={{ fontSize: '12px', textDecoration: 'line-through', color: '#94a3b8' }}>
-                                  ₹{item.original_price}
+                                  ₹{formatNumber(item.original_price)}
                                 </span>
                               )}
                               {item.subsidy_amount > 0 && (
                                 <span className="badge badge-green" style={{ fontSize: '9.5px' }}>
-                                  -₹{item.subsidy_amount} Subsidy
+                                  {t('ff_subsidyOff', { amount: formatNumber(item.subsidy_amount) })}
                                 </span>
                               )}
                             </div>
@@ -521,24 +521,24 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
                   {couponCode ? (
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#15803d', fontWeight: '700', fontSize: '13px' }}>
-                        <Tag size={16} /> Coupon Applied: <strong>{couponCode}</strong> (-₹{couponDiscount})
+                        <Tag size={16} /> {t('ff_couponApplied')} <strong>{couponCode}</strong> (-₹{formatNumber(couponDiscount)})
                       </div>
                       <button onClick={removeCoupon} style={{ color: '#ef4444', fontSize: '12px', fontWeight: '600' }}>
-                        Remove
+                        {t('remove')}
                       </button>
                     </div>
                   ) : (
                     <form onSubmit={handleApplyCoupon} style={{ display: 'flex', gap: '8px' }}>
                       <input
                         type="text"
-                        placeholder="Coupon code (KISANKARIP24)"
+                        placeholder={t('ff_couponPlaceholder')}
                         className="form-control"
                         style={{ padding: '6px 10px', fontSize: '13px' }}
                         value={inputCoupon}
                         onChange={(e) => setInputCoupon(e.target.value)}
                       />
                       <button type="submit" className="btn btn-secondary btn-sm" style={{ whiteSpace: 'nowrap' }}>
-                        Apply
+                        {t('apply')}
                       </button>
                     </form>
                   )}
@@ -552,32 +552,34 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
                 {/* Bill Breakdown */}
                 <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '10px', border: '1px solid #e2e8f0', marginTop: '10px', fontSize: '13px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', color: '#64748b' }}>
-                    <span>Product Subtotal / एकूण मूल्य</span>
-                    <strong style={{ color: '#0f172a' }}>₹{subtotal.toLocaleString('en-IN')}</strong>
+                    <span>{t('ff_productSubtotal')}</span>
+                    <strong style={{ color: '#0f172a' }}>₹{formatNumber(subtotal)}</strong>
                   </div>
                   {subsidyDiscount > 0 && (
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', color: '#16a34a' }}>
-                      <span>MahaAgri Direct Subsidy</span>
-                      <strong>-₹{subsidyDiscount.toLocaleString('en-IN')}</strong>
+                      <span>{t('ff_directSubsidy')}</span>
+                      <strong>-₹{formatNumber(subsidyDiscount)}</strong>
                     </div>
                   )}
                   {promoDiscount > 0 && (
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px', color: '#16a34a' }}>
-                      <span>Coupon Discount ({couponCode})</span>
-                      <strong>-₹{promoDiscount.toLocaleString('en-IN')}</strong>
+                      <span>{t('ff_couponDiscount', { code: couponCode })}</span>
+                      <strong>-₹{formatNumber(promoDiscount)}</strong>
                     </div>
                   )}
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', color: '#64748b' }}>
-                    <span>Sellers in Cart</span>
-                    <strong style={{ color: '#0f172a' }}>{sellerIds.length} Independent Hub{sellerIds.length > 1 ? 's' : ''}</strong>
+                    <span>{t('ff_sellersInCart')}</span>
+                    <strong style={{ color: '#0f172a' }}>
+                      {sellerIds.length === 1 ? t('ff_independentHubOne') : t('ff_independentHubMany', { count: sellerIds.length })}
+                    </strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '8px', borderTop: '1px solid #cbd5e1', fontSize: '15px', fontWeight: '800', color: '#0f172a' }}>
-                    <span>Estimated Total / अंदाजे देय</span>
-                    <span style={{ color: '#15803d' }}>₹{Math.max(0, subtotal - totalDiscount).toLocaleString('en-IN')}</span>
+                    <span>{t('ff_estimatedTotal')}</span>
+                    <span style={{ color: '#15803d' }}>₹{formatNumber(Math.max(0, subtotal - totalDiscount))}</span>
                   </div>
                   {totalSavings > 0 && (
                     <div style={{ marginTop: '6px', background: '#dcfce7', color: '#15803d', padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '700', textAlign: 'center' }}>
-                      🎉 You are saving ₹{totalSavings} on this order!
+                      {t('ff_youAreSaving', { amount: formatNumber(totalSavings) })}
                     </div>
                   )}
                 </div>
@@ -606,12 +608,12 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
                 }}
               >
                 <ShieldCheck size={18} />
-                <span>Place Order / ऑर्डर करा (₹{Math.max(0, subtotal - totalDiscount)})</span>
+                <span>{t('ff_placeOrderTotal', { amount: formatNumber(Math.max(0, subtotal - totalDiscount)) })}</span>
                 <ArrowRight size={18} />
               </button>
               {!user && (
                 <div style={{ textAlign: 'center', fontSize: '11.5px', color: '#64748b', marginTop: '8px' }}>
-                  Sign In required to select delivery preferences & activate Kisan Escrow protection
+                  {t('ff_signInEscrowNote')}
                 </div>
               )}
             </div>
@@ -627,10 +629,10 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
               <div>
                 <h3 className="modal-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <ShieldCheck size={20} color="#15803d" />
-                  Kisan Escrow Protected Booking / शेतकरी ऑर्डर बुकिंग
+                  {t('ff_escrowBookingTitle')}
                 </h3>
                 <p style={{ fontSize: '12px', color: '#64748b' }}>
-                  Government audited nurseries & shops • Configure fulfilment and payment preferences independently per seller
+                  {t('ff_escrowBookingSubtitle')}
                 </p>
               </div>
               <button className="modal-close-btn" onClick={() => setIsCheckoutModalOpen(false)}>
@@ -645,13 +647,13 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
                   <CheckCircle2 size={44} />
                 </div>
                 <span className="badge badge-green" style={{ fontSize: '13px', padding: '4px 12px' }}>
-                  BOOKING CONFIRMED & SECURED
+                  {t('ff_bookingConfirmedSecured')}
                 </span>
                 <h2 style={{ fontSize: '24px', fontWeight: '800', color: '#0f172a', margin: '12px 0 6px' }}>
-                  Booking #{confirmedOrder.booking_reference || confirmedOrder.order?.booking_reference || confirmedOrder.order?.order_number}
+                  {t('ff_bookingRef', { ref: confirmedOrder.booking_reference || confirmedOrder.order?.booking_reference || confirmedOrder.order?.order_number })}
                 </h2>
                 <p style={{ fontSize: '14px', color: '#64748b', maxWidth: '520px', margin: '0 auto 20px' }}>
-                  Your booking has been registered across {confirmedOrder.seller_orders?.length || sellerIds.length} verified agricultural seller(s).
+                  {t('ff_bookingRegisteredDesc', { count: confirmedOrder.seller_orders?.length || sellerIds.length })}
                 </p>
 
                 {/* Seller-wise Breakdown of Confirmed Booking */}
@@ -672,19 +674,19 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
                           <Store size={15} color="#15803d" /> {so.seller_name}
                         </span>
                         <span className="badge badge-green" style={{ fontSize: '11px' }}>
-                          {so.fulfilment_method}
+                          {tStatus(so.fulfilment_method)}
                         </span>
                       </div>
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', fontSize: '12.5px', color: '#334155' }}>
-                        <div><strong>Order Ref:</strong> {so.order_numbers?.join(', ') || so.seller_order_prefix}</div>
-                        <div><strong>Tracking:</strong> {so.tracking_number}</div>
-                        <div><strong>Payment:</strong> {so.payment_method}</div>
-                        <div><strong>Total:</strong> ₹{so.total_amount}</div>
-                        <div><strong>Advance Paid:</strong> ₹{so.advance_escrow_paid}</div>
-                        <div><strong>Balance Due:</strong> <span style={{ color: '#15803d', fontWeight: '800' }}>₹{so.balance_due}</span></div>
+                        <div><strong>{t('ff_orderRef')}</strong> {so.order_numbers?.join(', ') || so.seller_order_prefix}</div>
+                        <div><strong>{t('ff_trackingLabel')}</strong> {so.tracking_number}</div>
+                        <div><strong>{t('ff_paymentLabel')}</strong> {tStatus(so.payment_method)}</div>
+                        <div><strong>{t('totalLabel')}:</strong> ₹{formatNumber(so.total_amount)}</div>
+                        <div><strong>{t('ff_advancePaid')}</strong> ₹{formatNumber(so.advance_escrow_paid)}</div>
+                        <div><strong>{t('ff_balanceDue')}</strong> <span style={{ color: '#15803d', fontWeight: '800' }}>₹{formatNumber(so.balance_due)}</span></div>
                       </div>
                       <div style={{ marginTop: '8px', fontSize: '12px', color: '#64748b' }}>
-                        📍 <strong>{so.fulfilment_method === 'Store Pickup' ? 'Pickup Counter:' : 'Delivery Address:'}</strong> {so.delivery_address}
+                        📍 <strong>{so.fulfilment_method === 'Store Pickup' ? t('ff_pickupCounter') : t('ff_deliveryAddressLabel')}</strong> {so.delivery_address}
                       </div>
                       {so.pickup_instructions && (
                         <div style={{ marginTop: '4px', fontSize: '11.5px', color: '#1e293b', background: '#e2e8f0', padding: '4px 8px', borderRadius: '4px' }}>
@@ -704,7 +706,7 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
                     }}
                     className="btn btn-primary"
                   >
-                    Done / मुख्यपृष्ठावर जा
+                    {t('ff_doneGoHome')}
                   </button>
                 </div>
               </div>
@@ -714,14 +716,16 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
                 <div style={{ maxHeight: '72vh', overflowY: 'auto', paddingRight: '8px' }}>
                   {loadingSellerSettings && (
                     <div style={{ padding: '8px 12px', background: '#e0f2fe', color: '#0369a1', borderRadius: '8px', fontSize: '12px', marginBottom: '14px', fontWeight: '600' }}>
-                      Fetching verified seller preferences & delivery policies...
+                      {t('ff_fetchingSellerSettings')}
                     </div>
                   )}
 
                   {/* SECTION 1: Seller Groups & Preferences */}
                   <div style={{ marginBottom: '18px' }}>
                     <div style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a', marginBottom: '10px' }}>
-                      1. Seller Fulfilment & Payment Preferences ({sellerIds.length} seller{sellerIds.length > 1 ? 's' : ''}):
+                      {t('ff_sectionSellerPrefs', {
+                        count: sellerIds.length === 1 ? t('ff_sellerCountOne') : t('ff_sellerCountMany', { count: sellerIds.length })
+                      })}
                     </div>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -758,14 +762,14 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
                                 </span>
                               </div>
                               <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '600' }}>
-                                {group.items.length} product{group.items.length > 1 ? 's' : ''} • Subtotal: <strong>₹{group.subtotal}</strong>
+                                {group.items.length === 1 ? t('ff_productCountOne') : t('ff_productCountMany', { count: group.items.length })} • {t('ff_subtotalLabel')} <strong>₹{formatNumber(group.subtotal)}</strong>
                               </span>
                             </div>
 
                             {/* Fulfilment Selector for this Seller */}
                             <div style={{ marginBottom: '12px' }}>
                               <div style={{ fontSize: '12px', fontWeight: '700', color: '#475569', marginBottom: '6px' }}>
-                                Fulfilment Method:
+                                {t('ff_fulfilmentMethodLabel')}
                               </div>
 
                               {fulfilmentOption === 'both' ? (
@@ -792,10 +796,10 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
                                     />
                                     <div>
                                       <div style={{ fontSize: '12.5px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                        <Store size={14} color="#15803d" /> Store Pickup
+                                        <Store size={14} color="#15803d" /> {t('ff_storePickup')}
                                       </div>
                                       <div style={{ fontSize: '11px', color: '#15803d', fontWeight: '700' }}>
-                                        Free (₹0 Delivery)
+                                        {t('ff_freeZeroDelivery')}
                                       </div>
                                     </div>
                                   </label>
@@ -822,10 +826,10 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
                                     />
                                     <div>
                                       <div style={{ fontSize: '12.5px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                        <Truck size={14} color="#15803d" /> Home Delivery
+                                        <Truck size={14} color="#15803d" /> {t('ff_homeDelivery')}
                                       </div>
                                       <div style={{ fontSize: '11px', color: '#64748b' }}>
-                                        {configuredFee > 0 ? `+₹${configuredFee} fee` : 'Free Delivery'}
+                                        {configuredFee > 0 ? t('ff_deliveryFeePlus', { fee: formatNumber(configuredFee) }) : t('ff_freeDelivery')}
                                       </div>
                                     </div>
                                   </label>
@@ -834,14 +838,14 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
                                 <div style={{ padding: '8px 12px', borderRadius: '6px', backgroundColor: '#f0fdf4', border: '1px solid #15803d', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                   <Store size={16} color="#15803d" />
                                   <div style={{ fontSize: '12px', fontWeight: '700', color: '#15803d' }}>
-                                    Store Pickup Only (Customer visits shop for collection)
+                                    {t('ff_storePickupOnlyDesc')}
                                   </div>
                                 </div>
                               ) : (
                                 <div style={{ padding: '8px 12px', borderRadius: '6px', backgroundColor: '#eff6ff', border: '1px solid #3b82f6', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                   <Truck size={16} color="#2563eb" />
                                   <div style={{ fontSize: '12px', fontWeight: '700', color: '#1d4ed8' }}>
-                                    Home Delivery Only (Direct dispatch to farm • ₹{configuredFee})
+                                    {t('ff_homeDeliveryOnlyDesc', { fee: formatNumber(configuredFee) })}
                                   </div>
                                 </div>
                               )}
@@ -849,8 +853,8 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
                               {/* Pickup Counter Details if Store Pickup */}
                               {currentFulfilment === 'store_pickup' && (
                                 <div style={{ marginTop: '8px', padding: '10px 12px', borderRadius: '6px', background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '12px' }}>
-                                  <div><strong>Pickup Address:</strong> {settings.pickup_address || user?.address || 'Shop Front Counter, APMC Market Yard'}</div>
-                                  <div style={{ marginTop: '2px', color: '#64748b' }}><strong>Hours:</strong> {settings.pickup_hours || '9:00 AM - 7:00 PM (Mon-Sat)'}</div>
+                                  <div><strong>{t('ff_pickupAddressLabel')}</strong> {settings.pickup_address || user?.address || t('ff_defaultPickupAddress')}</div>
+                                  <div style={{ marginTop: '2px', color: '#64748b' }}><strong>{t('ff_pickupHoursLabel')}</strong> {settings.pickup_hours || t('ff_defaultPickupHours')}</div>
                                   {settings.pickup_instructions && (
                                     <div style={{ marginTop: '4px', color: '#15803d', fontWeight: '600' }}>💡 {settings.pickup_instructions}</div>
                                   )}
@@ -861,7 +865,7 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
                               {calc.isBelowMin && (
                                 <div style={{ marginTop: '6px', padding: '6px 10px', borderRadius: '6px', background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626', fontSize: '11.5px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '4px' }}>
                                   <AlertTriangle size={14} />
-                                  <span>Min order for Home Delivery from this seller is ₹{calc.minDelivery}. Subtotal: ₹{calc.subtotal}.</span>
+                                  <span>{t('ff_minDeliveryWarning', { min: formatNumber(calc.minDelivery), subtotal: formatNumber(calc.subtotal) })}</span>
                                 </div>
                               )}
                             </div>
@@ -869,7 +873,7 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
                             {/* Payment Method Selector for this Seller */}
                             <div>
                               <div style={{ fontSize: '12px', fontWeight: '700', color: '#475569', marginBottom: '6px' }}>
-                                Payment Method:
+                                {t('ff_paymentMethodLabel')}
                               </div>
 
                               {onlineAllowed && cashAllowed ? (
@@ -896,7 +900,7 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
                                     />
                                     <div>
                                       <div style={{ fontSize: '12px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                        <CreditCard size={13} color="#15803d" /> Online Escrow
+                                        <CreditCard size={13} color="#15803d" /> {t('ff_onlineEscrow')}
                                       </div>
                                     </div>
                                   </label>
@@ -924,18 +928,18 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
                                     <div>
                                       <div style={{ fontSize: '12px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '4px' }}>
                                         <Banknote size={13} color="#b45309" />
-                                        <span>{currentFulfilment === 'store_pickup' ? 'Cash at Shop' : 'Cash on Delivery'}</span>
+                                        <span>{currentFulfilment === 'store_pickup' ? t('ff_cashAtShop') : t('ff_cashOnDelivery')}</span>
                                       </div>
                                     </div>
                                   </label>
                                 </div>
                               ) : onlineAllowed ? (
                                 <div style={{ padding: '6px 10px', borderRadius: '6px', background: '#f0fdf4', border: '1px solid #15803d', fontSize: '11.5px', color: '#15803d', fontWeight: '700', marginBottom: '8px' }}>
-                                  Online Escrow Only
+                                  {t('ff_onlineEscrowOnly')}
                                 </div>
                               ) : (
                                 <div style={{ padding: '6px 10px', borderRadius: '6px', background: '#fef3c7', border: '1px solid #f59e0b', fontSize: '11.5px', color: '#b45309', fontWeight: '700', marginBottom: '8px' }}>
-                                  {currentFulfilment === 'store_pickup' ? 'Cash at Shop Only' : 'Cash on Delivery Only'}
+                                  {currentFulfilment === 'store_pickup' ? t('ff_cashAtShopOnly') : t('ff_cashOnDeliveryOnly')}
                                 </div>
                               )}
 
@@ -960,7 +964,7 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
                                       checked={currentEscrowOpt === '20_advance'}
                                       onChange={() => setEscrowOptionMap((prev) => ({ ...prev, [sid]: '20_advance' }))}
                                     />
-                                    <span>20% Advance (₹{calc.advance})</span>
+                                    <span>{t('ff_advance20Option', { amount: formatNumber(calc.advance) })}</span>
                                   </label>
 
                                   <label
@@ -981,12 +985,14 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
                                       checked={currentEscrowOpt === '100_full'}
                                       onChange={() => setEscrowOptionMap((prev) => ({ ...prev, [sid]: '100_full' }))}
                                     />
-                                    <span>100% Full (₹{calc.total})</span>
+                                    <span>{t('ff_full100Option', { amount: formatNumber(calc.total) })}</span>
                                   </label>
                                 </div>
                               ) : (
                                 <div style={{ fontSize: '11px', color: '#92400e', background: '#fef3c7', padding: '6px 8px', borderRadius: '6px' }}>
-                                  💵 Pay full amount of ₹{calc.total} in cash upon {currentFulfilment === 'store_pickup' ? 'store collection' : 'farm delivery'}. ₹0 advance due now.
+                                  {currentFulfilment === 'store_pickup'
+                                    ? t('ff_cashPayUponCollection', { amount: formatNumber(calc.total) })
+                                    : t('ff_cashPayUponDelivery', { amount: formatNumber(calc.total) })}
                                 </div>
                               )}
                             </div>
@@ -1002,14 +1008,14 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
                       <div className="form-group" style={{ marginBottom: '8px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
                           <label className="form-label" style={{ margin: 0, fontWeight: '700', fontSize: '13px' }}>
-                            Farm Delivery Address / शेताचा पत्ता *:
+                            {t('ff_farmDeliveryAddressLabel')}
                           </label>
                           <button
                             type="button"
                             onClick={() => setIsMapPickerOpen(true)}
                             style={{ fontSize: '12px', fontWeight: '700', color: '#15803d', display: 'flex', alignItems: 'center', gap: '4px', background: 'transparent', border: 'none', cursor: 'pointer' }}
                           >
-                            <MapPin size={13} /> Pick on OpenStreetMap
+                            <MapPin size={13} /> {t('ff_pickOnOsm')}
                           </button>
                         </div>
                         <textarea
@@ -1017,7 +1023,7 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
                           className="form-control"
                           value={deliveryAddress}
                           onChange={(e) => setDeliveryAddress(e.target.value)}
-                          placeholder="Enter Gat Number, Village, Taluka, District, Pincode"
+                          placeholder={t('ff_deliveryAddressPlaceholder')}
                         />
                       </div>
                     </div>
@@ -1025,7 +1031,7 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
 
                   {/* Contact Mobile */}
                   <div className="form-group" style={{ marginBottom: '16px' }}>
-                    <label className="form-label" style={{ fontWeight: '700', fontSize: '13px' }}>Contact Mobile / फोन नंबर:</label>
+                    <label className="form-label" style={{ fontWeight: '700', fontSize: '13px' }}>{t('ff_contactMobileLabel')}</label>
                     <input
                       type="text"
                       className="form-control"
@@ -1039,7 +1045,7 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
                 <div style={{ background: '#f8fafc', padding: '18px', borderRadius: '12px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                   <div>
                     <h4 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a', marginBottom: '12px' }}>
-                      Checkout Summary ({cartItems.length} items)
+                      {t('ff_checkoutSummaryTitle', { count: cartItems.length })}
                     </h4>
 
                     {/* Breakdown per seller */}
@@ -1051,11 +1057,11 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
                           <div key={sid} style={{ padding: '8px', background: '#ffffff', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '700', color: '#0f172a' }}>
                               <span>{group.sellerName}</span>
-                              <span>₹{calc.total}</span>
+                              <span>₹{formatNumber(calc.total)}</span>
                             </div>
                             <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748b', fontSize: '11px', marginTop: '2px' }}>
-                              <span>Items: ₹{calc.subtotal} • {calc.isPickup ? 'Store Pickup (₹0)' : `Delivery (+₹${calc.deliveryCharge})`}</span>
-                              <span>{calc.isCash ? 'Cash on Handover' : `Online Advance: ₹${calc.advance}`}</span>
+                              <span>{t('ff_itemsAmount', { amount: formatNumber(calc.subtotal) })} • {calc.isPickup ? t('ff_storePickupZero') : t('ff_deliveryPlus', { fee: formatNumber(calc.deliveryCharge) })}</span>
+                              <span>{calc.isCash ? t('ff_cashOnHandover') : t('ff_onlineAdvanceAmount', { amount: formatNumber(calc.advance) })}</span>
                             </div>
                           </div>
                         );
@@ -1064,43 +1070,43 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
 
                     <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '10px', display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748b' }}>
-                        <span>Products Subtotal:</span>
-                        <strong>₹{subtotal.toLocaleString('en-IN')}</strong>
+                        <span>{t('ff_productsSubtotal')}</span>
+                        <strong>₹{formatNumber(subtotal)}</strong>
                       </div>
 
                       <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748b' }}>
-                        <span>Total Delivery Fees:</span>
+                        <span>{t('ff_totalDeliveryFees')}</span>
                         <strong style={{ color: sellerCalculations.totalDeliveryFee > 0 ? '#0f172a' : '#15803d' }}>
-                          {sellerCalculations.totalDeliveryFee > 0 ? `₹${sellerCalculations.totalDeliveryFee}` : 'Free (₹0)'}
+                          {sellerCalculations.totalDeliveryFee > 0 ? `₹${formatNumber(sellerCalculations.totalDeliveryFee)}` : t('ff_freeZero')}
                         </strong>
                       </div>
 
                       {totalDiscount > 0 && (
                         <div style={{ display: 'flex', justifyContent: 'space-between', color: '#15803d' }}>
-                          <span>Total Savings / Discount:</span>
-                          <strong>-₹{totalDiscount.toLocaleString('en-IN')}</strong>
+                          <span>{t('ff_totalSavingsDiscount')}</span>
+                          <strong>-₹{formatNumber(totalDiscount)}</strong>
                         </div>
                       )}
 
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '16px', fontWeight: '900', color: '#0f172a', paddingTop: '6px', borderTop: '1px solid #e2e8f0' }}>
-                        <span>Total Cart Value:</span>
-                        <span>₹{sellerCalculations.rawTotalPayable.toLocaleString('en-IN')}</span>
+                        <span>{t('ff_totalCartValue')}</span>
+                        <span>₹{formatNumber(sellerCalculations.rawTotalPayable)}</span>
                       </div>
 
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', fontWeight: '800', color: '#15803d', marginTop: '6px' }}>
-                        <span>Total Due Right Now:</span>
-                        <span>₹{sellerCalculations.totalOnlineAdvance.toLocaleString('en-IN')}</span>
+                        <span>{t('ff_totalDueNow')}</span>
+                        <span>₹{formatNumber(sellerCalculations.totalOnlineAdvance)}</span>
                       </div>
 
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', color: '#475569', marginTop: '2px' }}>
-                        <span>Balance Due on Delivery/Pickup:</span>
-                        <strong>₹{(sellerCalculations.rawTotalPayable - sellerCalculations.totalOnlineAdvance).toLocaleString('en-IN')}</strong>
+                        <span>{t('ff_balanceDueDeliveryPickup')}</span>
+                        <strong>₹{formatNumber(sellerCalculations.rawTotalPayable - sellerCalculations.totalOnlineAdvance)}</strong>
                       </div>
                     </div>
 
                     <div style={{ marginTop: '14px', background: '#dcfce7', padding: '10px 12px', borderRadius: '8px', fontSize: '11px', color: '#15803d', display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <ShieldCheck size={18} style={{ flexShrink: 0 }} />
-                      <span>KrushiLink Guarantee: Advance is held safely in escrow until you inspect roots & varieties.</span>
+                      <span>{t('ff_escrowGuaranteeNote')}</span>
                     </div>
                   </div>
 
@@ -1119,12 +1125,12 @@ export const CartDrawer = ({ onOrderPlaced, onNavigateToSignIn }) => {
                       }}
                     >
                       {isSubmitting
-                        ? 'Confirming Order Booking...'
+                        ? t('ff_confirmingOrder')
                         : sellerCalculations.anyBelowMinDelivery
-                        ? 'Min. Delivery Subtotal Required'
+                        ? t('ff_minDeliverySubtotalRequired')
                         : sellerCalculations.totalOnlineAdvance === 0
-                        ? `Confirm Cash Booking (₹${sellerCalculations.rawTotalPayable.toLocaleString('en-IN')})`
-                        : `Confirm & Pay Advance ₹${sellerCalculations.totalOnlineAdvance.toLocaleString('en-IN')}`}
+                        ? t('ff_confirmCashBooking', { amount: formatNumber(sellerCalculations.rawTotalPayable) })
+                        : t('ff_confirmAndPayAdvance', { amount: formatNumber(sellerCalculations.totalOnlineAdvance) })}
                     </button>
                   </div>
                 </div>

@@ -10,7 +10,7 @@ import { IoniconsLeaf } from './KrushiLinkLogo';
 import { isNurseryCenter } from '../constants/categoryClassifier';
 
 export const AgriShopsView = ({ onBack, onSelectProduct, onSelectShop }) => {
-  const { selectedDistrict, language, t } = useAuth();
+  const { selectedDistrict, language, t, tCategory, tLocation, formatNumber } = useAuth();
 
   const [shops, setShops] = useState([]);
   const [products, setProducts] = useState([]);
@@ -137,7 +137,7 @@ export const AgriShopsView = ({ onBack, onSelectProduct, onSelectShop }) => {
             <div>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(255,255,255,0.2)', padding: '4px 12px', borderRadius: '14px', fontSize: '11.5px', fontWeight: '800', marginBottom: '10px' }}>
                 <ShieldCheck size={14} />
-                <span>{language === 'mr' ? 'शासकीय नोंदणीकृत कृषी दुकाने' : language === 'hi' ? 'सरकारी पंजीकृत कृषि दुकानें' : 'Govt. Registered Agricultural Retailers'}</span>
+                <span>{t('ff_govtRegisteredRetailers')}</span>
               </div>
               <h1 style={{ fontSize: 'clamp(22px, 3vw, 30px)', fontWeight: '900', margin: '0 0 6px 0', letterSpacing: '-0.4px' }}>
                 {t('feature2Title')}
@@ -149,13 +149,13 @@ export const AgriShopsView = ({ onBack, onSelectProduct, onSelectShop }) => {
 
             <div style={{ background: 'rgba(0,0,0,0.18)', padding: '12px 18px', borderRadius: '14px', textAlign: 'center', minWidth: '140px' }}>
               <div style={{ fontSize: '11px', fontWeight: '700', color: '#a7f3d0' }}>
-                {language === 'mr' ? 'उपलब्ध केंद्रे' : language === 'hi' ? 'सक्रिय दुकानें' : 'REGISTERED SHOPS'}
+                {t('ff_registeredShopsUpper')}
               </div>
               <div style={{ fontSize: '28px', fontWeight: '900', color: '#ffffff', marginTop: '2px' }}>
-                {shops.length}
+                {formatNumber(shops.length)}
               </div>
               <div style={{ fontSize: '11px', color: '#dcfce7' }}>
-                {language === 'mr' ? 'थेट साठा उपलब्ध' : language === 'hi' ? 'लाइव स्टॉक' : 'Live Inventory'}
+                {t('ff_liveInventory')}
               </div>
             </div>
           </div>
@@ -171,7 +171,7 @@ export const AgriShopsView = ({ onBack, onSelectProduct, onSelectShop }) => {
             type="text"
             className="form-control"
             style={{ paddingLeft: '38px', fontSize: '13.5px', borderRadius: '10px' }}
-            placeholder={language === 'mr' ? 'दुकान, मालक, बियाणे, खते किंवा परवाना शोधा...' : language === 'hi' ? 'दुकान, मालिक, बीज, खाद या लाइसेंस खोजें...' : 'Search shop name, owner, license no, seeds, fertilizers...'}
+            placeholder={t('ff_searchShopsPlaceholder')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
@@ -186,12 +186,12 @@ export const AgriShopsView = ({ onBack, onSelectProduct, onSelectShop }) => {
             value={districtFilter}
             onChange={(e) => setDistrictFilter(e.target.value)}
           >
-            <option value="All">All Districts (सर्व जिल्हे)</option>
-            <option value="Nashik">Nashik (नाशिक)</option>
-            <option value="Pune">Pune (पुणे)</option>
-            <option value="Solapur">Solapur (सोलापूर)</option>
-            <option value="Ratnagiri">Ratnagiri (रत्नागिरी)</option>
-            <option value="Kolhapur">Kolhapur (कोल्हापूर)</option>
+            <option value="All">{t('allDistricts')}</option>
+            <option value="Nashik">{tLocation('Nashik')}</option>
+            <option value="Pune">{tLocation('Pune')}</option>
+            <option value="Solapur">{tLocation('Solapur')}</option>
+            <option value="Ratnagiri">{tLocation('Ratnagiri')}</option>
+            <option value="Kolhapur">{tLocation('Kolhapur')}</option>
           </select>
         </div>
       </div>
@@ -199,9 +199,9 @@ export const AgriShopsView = ({ onBack, onSelectProduct, onSelectShop }) => {
       {/* Category Pills */}
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
         {[
-          { id: 'all', label: language === 'mr' ? 'सर्व दुकाने (All Shops)' : language === 'hi' ? 'सभी दुकानें (All Shops)' : 'All Shops' },
-          { id: 'seeds', label: language === 'mr' ? 'बियाणे पुरवठादार (Seed Suppliers)' : language === 'hi' ? 'बीज आपूर्तिकर्ता (Seed Suppliers)' : 'Seed Suppliers' },
-          { id: 'fertilizers', label: language === 'mr' ? 'खत पुरवठादार (Fertilizer Suppliers)' : language === 'hi' ? 'खाद आपूर्तिकर्ता (Fertilizer Suppliers)' : 'Fertilizer Suppliers' },
+          { id: 'all', label: t('ff_allShops') },
+          { id: 'seeds', label: t('ff_seedSuppliers') },
+          { id: 'fertilizers', label: t('ff_fertilizerSuppliers') },
         ].map((cat) => (
           <button
             key={cat.id}
@@ -226,16 +226,16 @@ export const AgriShopsView = ({ onBack, onSelectProduct, onSelectShop }) => {
       {/* Main Grid: Shops List */}
       {loading ? (
         <div className="card" style={{ padding: '60px', textAlign: 'center', color: '#64748b' }}>
-          <div style={{ fontSize: '14px', fontWeight: '600' }}>Loading registered agricultural shops...</div>
+          <div style={{ fontSize: '14px', fontWeight: '600' }}>{t('ff_loadingShops')}</div>
         </div>
       ) : filteredShops.length === 0 ? (
         <div className="card" style={{ padding: '60px 20px', textAlign: 'center', color: '#64748b', borderRadius: '18px' }}>
           <Store size={40} color="#94a3b8" style={{ marginBottom: '12px' }} />
           <h3 style={{ fontSize: '17px', fontWeight: '800', color: '#0f172a', margin: '0 0 6px 0' }}>
-            {language === 'mr' ? 'निवडलेल्या निकषांनुसार कोणतीही कृषी दुकाने आढळली नाहीत.' : language === 'hi' ? 'चुने गए मानदंडों के अनुसार कोई कृषि दुकान नहीं मिली।' : 'No agricultural shops found matching criteria.'}
+            {t('ff_noShopsFound')}
           </h3>
           <p style={{ fontSize: '13px', margin: 0 }}>
-            {language === 'mr' ? 'कृपया दुसरा जिल्हा निवडा किंवा शोध संज्ञा बदला.' : language === 'hi' ? 'कृपया दूसरा जिला चुनें या खोज शब्द बदलें।' : 'Try changing district filter or clearing search term.'}
+            {t('ff_noShopsHint')}
           </p>
         </div>
       ) : (
@@ -272,12 +272,12 @@ export const AgriShopsView = ({ onBack, onSelectProduct, onSelectShop }) => {
                   {/* Card Top: Badges and Rating */}
                   <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px', marginBottom: '10px' }}>
                     <span className="badge badge-green" style={{ fontSize: '10.5px' }}>
-                      <ShieldCheck size={12} /> {shop.audit_badge || 'MahaAgri Verified'}
+                      <ShieldCheck size={12} /> {shop.audit_badge || t('ff_mahaAgriVerified')}
                     </span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '3px', background: '#fef3c7', padding: '3px 8px', borderRadius: '12px', fontSize: '11.5px', fontWeight: '800', color: '#b45309' }}>
                       <Star size={12} fill="#f59e0b" color="#f59e0b" />
                       <span>{shop.rating || 4.8}</span>
-                      <span style={{ fontSize: '10px', color: '#94a3b8' }}>({shop.review_count || 120})</span>
+                      <span style={{ fontSize: '10px', color: '#94a3b8' }}>({formatNumber(shop.review_count || 120)})</span>
                     </div>
                   </div>
 
@@ -288,56 +288,60 @@ export const AgriShopsView = ({ onBack, onSelectProduct, onSelectShop }) => {
 
                   {/* Owner & License */}
                   <div style={{ fontSize: '12.5px', color: '#475569', marginBottom: '8px' }}>
-                    <strong>{language === 'mr' ? 'अधिकृत चालक' : language === 'hi' ? 'अधिकृत संचालक' : 'Owner'}:</strong> {shop.owner_name}
+                    <strong>{t('ownerLabel')}:</strong> {shop.owner_name}
                   </div>
                   {shop.license_no && (
                     <div style={{ fontSize: '11.5px', color: '#64748b', marginBottom: '10px' }}>
-                      Lic: <span style={{ fontFamily: 'monospace', fontWeight: '700', color: '#0f172a' }}>{shop.license_no}</span>
+                      {t('ff_licShort')} <span style={{ fontFamily: 'monospace', fontWeight: '700', color: '#0f172a' }}>{shop.license_no}</span>
                     </div>
                   )}
 
                   {/* Address */}
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', fontSize: '12.5px', color: '#64748b', marginBottom: '12px' }}>
                     <MapPin size={14} color="#059669" style={{ flexShrink: 0, marginTop: '2px' }} />
-                    <span style={{ lineHeight: '1.4' }}>{shop.address || `${shop.district}, Maharashtra`}</span>
+                    <span style={{ lineHeight: '1.4' }}>{shop.address || `${tLocation(shop.district)}, ${tLocation('Maharashtra')}`}</span>
                   </div>
 
                   {/* Speciality Badge */}
                   <div style={{ background: '#f1f5f9', padding: '8px 12px', borderRadius: '10px', fontSize: '12px', color: '#334155', marginBottom: '14px' }}>
-                    <strong>{language === 'mr' ? 'वैशिष्ट्य' : language === 'hi' ? 'विशेषता' : 'Speciality'}:</strong> {shop.speciality || 'Certified Agro Inputs & Supplies'}
+                    <strong>{t('speciality')}:</strong> {shop.speciality || t('ff_defaultShopSpeciality')}
                   </div>
 
                   {/* Available Stock Indicator */}
                   <div style={{ fontSize: '12px', color: '#065f46', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '8px' }}>
                     <Package size={14} />
-                    <span>{shopProducts.length > 0 ? `${shopProducts.length} ${language === 'mr' ? 'उत्पादने थेट उपलब्ध' : language === 'hi' ? 'उत्पाद लाइव उपलब्ध' : 'products listed in stock'}` : (language === 'mr' ? 'थेट साठा तपासणी उपलब्ध' : language === 'hi' ? 'स्टॉक जांच उपलब्ध' : 'Verified inventory connected')}</span>
+                    <span>
+                      {shopProducts.length > 0
+                        ? t('ff_productsListedStock', { count: formatNumber(shopProducts.length) })
+                        : t('ff_verifiedInventoryConnected')}
+                    </span>
                   </div>
 
                   {/* Authentic Fulfilment Badges */}
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', marginBottom: '14px' }}>
                     {shop.fulfilment_option === 'store_pickup_only' && (
                       <span className="badge badge-amber" style={{ fontSize: '10px', padding: '2px 8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <Store size={11} /> Store Pickup Only
+                        <Store size={11} /> {t('ff_storePickupOnly')}
                       </span>
                     )}
                     {shop.fulfilment_option === 'home_delivery_only' && (
                       <span className="badge badge-blue" style={{ fontSize: '10px', padding: '2px 8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <Truck size={11} /> Home Delivery Only
+                        <Truck size={11} /> {t('ff_homeDeliveryOnly')}
                       </span>
                     )}
                     {shop.fulfilment_option === 'both' && (
                       <span className="badge badge-green" style={{ fontSize: '10px', padding: '2px 8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <Check size={11} /> Pickup & Delivery
+                        <Check size={11} /> {t('ff_pickupAndDelivery')}
                       </span>
                     )}
                     {Number(shop.delivery_charges) === 0 && shop.fulfilment_option !== 'store_pickup_only' && (
                       <span className="badge badge-purple" style={{ fontSize: '10px', padding: '2px 8px' }}>
-                        Free Delivery
+                        {t('ff_freeDelivery')}
                       </span>
                     )}
                     {shop.enable_cash_payment && (
                       <span className="badge" style={{ fontSize: '10px', padding: '2px 8px', background: '#fef3c7', color: '#92400e' }}>
-                        Cash Accepted
+                        {t('ff_cashAccepted')}
                       </span>
                     )}
                   </div>
@@ -359,7 +363,7 @@ export const AgriShopsView = ({ onBack, onSelectProduct, onSelectShop }) => {
                     className="btn btn-primary btn-sm"
                     style={{ fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: '800' }}
                   >
-                    <span>{language === 'mr' ? 'साठा पहा' : language === 'hi' ? 'स्टॉक देखें' : 'View Stock'}</span>
+                    <span>{t('ff_viewStock')}</span>
                     <ArrowRight size={14} />
                   </button>
                 </div>
@@ -376,13 +380,13 @@ export const AgriShopsView = ({ onBack, onSelectProduct, onSelectShop }) => {
             <div className="modal-header">
               <div>
                 <span className="badge badge-green" style={{ marginBottom: '4px' }}>
-                  <ShieldCheck size={12} /> {selectedShopForProducts.audit_badge || 'MahaAgri Verified Shop'}
+                  <ShieldCheck size={12} /> {selectedShopForProducts.audit_badge || t('ff_mahaAgriVerifiedShop')}
                 </span>
                 <h3 className="modal-title" style={{ fontSize: '19px', fontWeight: '900' }}>
-                  {selectedShopForProducts.name_mr ? `${selectedShopForProducts.name_mr} (${selectedShopForProducts.name})` : selectedShopForProducts.name}
+                  {language === 'mr' && selectedShopForProducts.name_mr ? selectedShopForProducts.name_mr : selectedShopForProducts.name}
                 </h3>
                 <p style={{ fontSize: '12.5px', color: '#64748b', margin: '2px 0 0 0' }}>
-                  {selectedShopForProducts.address} • Lic: {selectedShopForProducts.license_no}
+                  {selectedShopForProducts.address} • {t('ff_licShort')} {selectedShopForProducts.license_no}
                 </p>
               </div>
               <button className="modal-close-btn" onClick={() => setSelectedShopForProducts(null)}>
@@ -392,22 +396,22 @@ export const AgriShopsView = ({ onBack, onSelectProduct, onSelectShop }) => {
 
             <div style={{ padding: '20px', overflowY: 'auto', flex: 1 }}>
               <h4 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a', marginBottom: '14px' }}>
-                {language === 'mr' ? 'उपलब्ध उत्पादने व थेट दर' : language === 'hi' ? 'उपलब्ध उत्पाद और लाइव दर' : 'Available Inventory, Transparent Prices & Stock'}
+                {t('ff_availableInventoryModalTitle')}
               </h4>
 
               {modalLoading ? (
                 <div style={{ textAlign: 'center', padding: '40px 20px', color: '#64748b' }}>
                   <Package size={36} color="#059669" style={{ marginBottom: '8px' }} />
-                  <p style={{ margin: 0, fontSize: '14px', fontWeight: '700' }}>Loading live stock from supplier...</p>
+                  <p style={{ margin: 0, fontSize: '14px', fontWeight: '700' }}>{t('ff_loadingLiveStock')}</p>
                 </div>
               ) : (modalProducts.length > 0 ? modalProducts : getShopProducts(selectedShopForProducts.id)).length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '40px 20px', color: '#64748b', background: '#f8fafc', borderRadius: '12px' }}>
                   <Package size={36} color="#94a3b8" style={{ marginBottom: '8px' }} />
                   <p style={{ margin: 0, fontSize: '13.5px', fontWeight: '600' }}>
-                    {language === 'mr' ? 'सध्या या दुकानातील उत्पादने थेट ऑनलाइन कॅटलॉगमध्ये जोडली जात आहेत.' : language === 'hi' ? 'वर्तमान में इस दुकान के उत्पाद ऑनलाइन कैटलॉग में जोड़े जा रहे हैं।' : 'Products for this registered retailer are currently being synchronized.'}
+                    {t('ff_syncingProductsNote')}
                   </p>
                   <p style={{ margin: '6px 0 0', fontSize: '12.5px' }}>
-                    {language === 'mr' ? `थेट चौकशीसाठी संपर्क साधा: ${selectedShopForProducts.phone}` : language === 'hi' ? `सीधी पूछताछ के लिए संपर्क करें: ${selectedShopForProducts.phone}` : `Contact directly for counter stock: ${selectedShopForProducts.phone}`}
+                    {t('ff_contactCounterStock', { phone: selectedShopForProducts.phone })}
                   </p>
                 </div>
               ) : (
@@ -427,19 +431,19 @@ export const AgriShopsView = ({ onBack, onSelectProduct, onSelectShop }) => {
                           />
                         )}
                         <span className="badge badge-green" style={{ fontSize: '10.5px', marginBottom: '4px' }}>
-                          {prod.category}
+                          {tCategory(prod.category)}
                         </span>
                         <h5 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a', margin: '4px 0' }}>
-                          {prod.name_mr ? `${prod.name_mr} (${prod.name})` : prod.name}
+                          {language === 'mr' && prod.name_mr ? prod.name_mr : prod.name}
                         </h5>
                         <div style={{ fontSize: '12px', color: '#64748b' }}>
-                          Variety/Type: <strong>{prod.variety}</strong>
+                          {t('ff_varietyType')} <strong>{prod.variety}</strong>
                         </div>
                         <div style={{ fontSize: '17px', fontWeight: '900', color: '#059669', marginTop: '6px' }}>
-                          ₹{prod.price_per_plant} <span style={{ fontSize: '11px', fontWeight: '600', color: '#64748b' }}>/ unit</span>
+                          ₹{formatNumber(prod.price_per_plant)} <span style={{ fontSize: '11px', fontWeight: '600', color: '#64748b' }}>{t('ff_perUnitSlash')}</span>
                         </div>
                         <div style={{ fontSize: '11.5px', color: '#475569', marginTop: '4px' }}>
-                          Available Stock: <strong>{prod.available_quantity} units</strong>
+                          {t('availableStock')}: <strong>{t('ff_availableStockUnits', { count: formatNumber(prod.available_quantity) })}</strong>
                         </div>
                       </div>
 
@@ -452,7 +456,7 @@ export const AgriShopsView = ({ onBack, onSelectProduct, onSelectShop }) => {
                           className="btn btn-secondary btn-sm"
                           style={{ marginTop: '12px', width: '100%', fontSize: '12px', fontWeight: '700' }}
                         >
-                          View Product Details
+                          {t('ff_viewProductDetails')}
                         </button>
                       )}
                     </div>
@@ -463,10 +467,10 @@ export const AgriShopsView = ({ onBack, onSelectProduct, onSelectShop }) => {
 
             <div className="modal-footer" style={{ justifyContent: 'space-between' }}>
               <div style={{ fontSize: '12px', color: '#64748b' }}>
-                Verified via KrushiLink Open Agrarian Registry • No login required to browse
+                {t('ff_verifiedRegistryFooter')}
               </div>
               <button className="btn btn-secondary" onClick={() => setSelectedShopForProducts(null)}>
-                Close
+                {t('close')}
               </button>
             </div>
           </div>

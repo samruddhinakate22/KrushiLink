@@ -7,7 +7,7 @@ import { apiService, resolveProductImage, handleImageFallback } from '../service
 import { useAuth } from '../context/AuthContext';
 
 export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBack }) => {
-  const { t, language } = useAuth();
+  const { t, language, tLocation, tError, formatNumber } = useAuth();
 
   // Step 1: Available Crops state
   const [cropsList, setCropsList] = useState([]);
@@ -41,7 +41,7 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
       setCropsList(list);
     } catch (err) {
       console.error('Failed to load crops list:', err);
-      setCropsError('Unable to load crops from KrushiLink database. Please verify connection.');
+      setCropsError(t('ff_loadCropsError'));
     } finally {
       setIsLoadingCrops(false);
     }
@@ -77,7 +77,7 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
       setVarieties(varList);
     } catch (err) {
       console.error(`Failed to load varieties for ${cropName}:`, err);
-      setVarietiesError(`Failed to load varieties for ${cropName}. Please retry.`);
+      setVarietiesError(t('ff_loadVarietiesError', { crop: cropName }));
     } finally {
       setIsLoadingVarieties(false);
     }
@@ -94,7 +94,7 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
         return prev.filter((v) => (v.id || v.crop_id) !== vid);
       }
       if (prev.length >= 4) {
-        setValidationError(t('maxFourVarietiesNote') || 'You can compare up to 4 varieties.');
+        setValidationError(t('maxFourVarietiesNote'));
         return prev;
       }
       return [...prev, variety];
@@ -109,11 +109,11 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
   // Step 4: Trigger side-by-side comparison with backend validation
   const handleStartComparison = async () => {
     if (selectedVarieties.length < 2) {
-      setValidationError(t('selectAtLeastTwoVarieties') || 'Select at least 2 varieties to compare.');
+      setValidationError(t('selectAtLeastTwoVarieties'));
       return;
     }
     if (selectedVarieties.length > 4) {
-      setValidationError(t('maxFourVarietiesNote') || 'You can compare up to 4 varieties.');
+      setValidationError(t('maxFourVarietiesNote'));
       return;
     }
 
@@ -128,7 +128,7 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       console.warn('Backend compare validation error:', err);
-      setValidationError(err.message || 'Validation failed. Ensure all selected varieties belong to the same crop.');
+      setValidationError(err.message ? tError(err) : t('ff_compareValidationError'));
     } finally {
       setIsBackendValidating(false);
     }
@@ -143,7 +143,7 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
     }
     if (updated.length < 2) {
       setIsComparing(false);
-      setValidationError(t('selectAtLeastTwoVarieties') || 'Select at least 2 varieties to compare.');
+      setValidationError(t('selectAtLeastTwoVarieties'));
     }
   };
 
@@ -181,7 +181,7 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
             className="btn btn-secondary btn-sm"
             style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginBottom: '14px' }}
           >
-            <ArrowLeft size={16} /> {t('backToWelcome') || 'Back'}
+            <ArrowLeft size={16} /> {t('backToWelcome')}
           </button>
         )}
 
@@ -190,30 +190,26 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
             <div>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(255,255,255,0.2)', padding: '4px 12px', borderRadius: '14px', fontSize: '11.5px', fontWeight: '800', marginBottom: '10px' }}>
                 <GitCompare size={14} color="#fde047" />
-                <span>{language === 'mr' ? 'संकरित वाण पारदर्शक तुलना' : language === 'hi' ? 'किस्म पारदर्शी तुलना' : 'Cultivar & Variety Comparison'}</span>
+                <span>{t('ff_cultivarCompareBadge')}</span>
               </div>
               <h1 style={{ fontSize: 'clamp(22px, 3vw, 28px)', fontWeight: '900', margin: '0 0 6px 0', letterSpacing: '-0.3px' }}>
-                {t('compareVarieties') || 'Compare Varieties'} (वाण तुलना)
+                {t('compareVarieties')}
               </h1>
               <p style={{ fontSize: '13.5px', color: '#dcfce7', margin: 0, maxWidth: '740px', lineHeight: '1.5' }}>
-                {language === 'mr'
-                  ? 'एकाच पिकाच्या विविध संकरित वाणांचे दर, पक्वता कालावधी, साठा व माती अनुकूलतेची थेट तुलना करा.'
-                  : language === 'hi'
-                  ? 'एक ही फसल की विभिन्न किस्मों के मूल्य, परिपक्वता अवधि, स्टॉक और मिट्टी अनुकूलता की सीधी तुलना करें।'
-                  : 'Select a crop first, then compare verified varieties of that same crop side-by-side using official database records.'}
+                {t('ff_comparePageDesc')}
               </p>
             </div>
 
             {selectedCrop && (
               <div style={{ background: 'rgba(0,0,0,0.2)', padding: '12px 18px', borderRadius: '12px', textAlign: 'center', minWidth: '160px' }}>
                 <div style={{ fontSize: '11px', fontWeight: '700', color: '#86efac' }}>
-                  SELECTED CROP
+                  {t('ff_selectedCropUpper')}
                 </div>
                 <div style={{ fontSize: '19px', fontWeight: '900', color: '#ffffff' }}>
                   {selectedCrop}
                 </div>
                 <div style={{ fontSize: '11px', color: '#bbf7d0' }}>
-                  {varieties.length} Varieties Available
+                  {t('ff_varietiesAvailableCount', { count: formatNumber(varieties.length) })}
                 </div>
               </div>
             )}
@@ -226,10 +222,10 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
           <div>
             <div style={{ fontSize: '12px', fontWeight: '800', color: '#15803d', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              STEP 1: SELECT CROP (पायरी १: पीक निवडा)
+              {t('ff_step1SelectCrop')}
             </div>
             <h3 style={{ fontSize: '17px', fontWeight: '800', color: '#0f172a', margin: '2px 0 0 0' }}>
-              {t('selectCropPrompt') || 'Select a Crop to Compare Varieties'}
+              {t('selectCropPrompt')}
             </h3>
           </div>
 
@@ -239,7 +235,7 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
               className="btn btn-secondary btn-sm"
               style={{ fontSize: '12px', fontWeight: '700' }}
             >
-              {t('newComparison') || 'New Comparison (नवीन तुलना)'}
+              {t('newComparison')}
             </button>
           )}
         </div>
@@ -248,13 +244,13 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
         {isLoadingCrops ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#64748b', fontSize: '13px', padding: '10px 0' }}>
             <RefreshCw size={16} className="spin" color="#15803d" />
-            <span>Loading crops from database...</span>
+            <span>{t('ff_loadingCropsDb')}</span>
           </div>
         ) : cropsError ? (
           <div style={{ padding: '12px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', color: '#b91c1c', fontSize: '13px' }}>
             {cropsError}
             <button onClick={loadCropsList} className="btn btn-sm btn-secondary" style={{ marginLeft: '12px' }}>
-              Retry
+              {t('retry')}
             </button>
           </div>
         ) : (
@@ -262,7 +258,7 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
               <div style={{ flex: '1', minWidth: '260px' }}>
                 <label htmlFor="crop-select" style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
-                  {t('selectCropLabel') || 'Select Crop / पीक निवडा'} <span style={{ color: '#dc2626' }}>*</span>
+                  {t('selectCropLabel')} <span style={{ color: '#dc2626' }}>*</span>
                 </label>
                 <select
                   id="crop-select"
@@ -278,10 +274,10 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
                   value={selectedCrop}
                   onChange={(e) => handleCropSelect(e.target.value)}
                 >
-                  <option value="">{t('selectCropPlaceholder') || '-- Select a Crop (e.g. Wheat, Onion, Tomato) --'}</option>
+                  <option value="">{t('selectCropPlaceholder')}</option>
                   {cropsList.map((c) => (
                     <option key={c.crop_name} value={c.crop_name}>
-                      {c.crop_name} ({c.name_mr || c.crop_name}) • {c.variety_count} {c.variety_count === 1 ? 'variety' : 'varieties'}
+                      {language === 'mr' && c.name_mr ? c.name_mr : c.crop_name} • {c.variety_count === 1 ? t('ff_varietyCountOne') : t('ff_varietyCountMany', { count: formatNumber(c.variety_count) })}
                     </option>
                   ))}
                 </select>
@@ -290,7 +286,7 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
 
             {/* Quick Crop Pills for easy tapping on mobile/desktop */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '14px', paddingTop: '12px', borderTop: '1px solid #f1f5f9' }}>
-              <span style={{ fontSize: '11.5px', fontWeight: '700', color: '#64748b' }}>Quick Select:</span>
+              <span style={{ fontSize: '11.5px', fontWeight: '700', color: '#64748b' }}>{t('ff_quickSelect')}</span>
               {cropsList.slice(0, 8).map((c) => (
                 <button
                   key={c.crop_name}
@@ -308,7 +304,7 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
                     color: selectedCrop === c.crop_name ? '#ffffff' : '#334155'
                   }}
                 >
-                  {c.crop_name} ({c.name_mr || c.crop_name})
+                  {language === 'mr' && c.name_mr ? c.name_mr : c.crop_name}
                 </button>
               ))}
             </div>
@@ -321,14 +317,10 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
         <div className="card" style={{ padding: '60px 20px', textAlign: 'center', borderRadius: '16px', color: '#64748b' }}>
           <GitCompare size={48} color="#94a3b8" style={{ margin: '0 auto 14px' }} />
           <h3 style={{ fontSize: '18px', fontWeight: '800', color: '#0f172a', margin: '0 0 6px 0' }}>
-            {t('selectCropPrompt') || 'Select a Crop to Compare Varieties'}
+            {t('selectCropPrompt')}
           </h3>
           <p style={{ fontSize: '13.5px', maxWidth: '480px', margin: '0 auto' }}>
-            {language === 'mr'
-              ? 'कृपया प्रथम वरील ड्रॉपडाउनमधून पीक निवडा (उदा. गहू किंवा कांदा). त्यानंतर फक्त त्याच पिकाचे संकरित वाण निवडता येतील.'
-              : language === 'hi'
-              ? 'कृपया पहले ऊपर दिए गए ड्रॉपडाउन से फसल चुनें (उदा. गेहूं या प्याज)। उसके बाद केवल उसी फसल की किस्मों की तुलना की जा सकेगी।'
-              : 'Choose a crop above to explore its certified varieties. Comparisons are restricted to varieties of the same crop to ensure accurate agronomic analysis.'}
+            {t('ff_selectCropHelpDesc')}
           </p>
         </div>
       )}
@@ -359,13 +351,13 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
               <div>
                 <div style={{ fontSize: '13.5px', fontWeight: '800' }}>
                   {selectedVarieties.length === 0
-                    ? `${t('selectAtLeastTwoVarieties') || 'Select at least 2 varieties'} of ${selectedCrop}`
+                    ? t('ff_selectMin2OfCrop', { crop: selectedCrop })
                     : selectedVarieties.length === 1
-                    ? `${t('selectOneMoreVariety') || 'Select at least 1 more variety'} to compare with ${selectedVarieties[0].variety_name}`
-                    : `Ready! ${selectedVarieties.length} varieties of ${selectedCrop} selected for comparison.`}
+                    ? t('ff_select1MoreToCompareWith', { variety: selectedVarieties[0].variety_name })
+                    : t('ff_readyToCompare', { count: selectedVarieties.length, crop: selectedCrop })}
                 </div>
                 <div style={{ fontSize: '12px', opacity: 0.9 }}>
-                  {t('sameCropRule') || 'All selected varieties belong to the same crop.'} • {t('maxFourVarietiesNote') || 'You can compare up to 4 varieties.'}
+                  {t('sameCropRule')} • {t('maxFourVarietiesNote')}
                 </div>
               </div>
             </div>
@@ -390,12 +382,12 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
                 {isBackendValidating ? (
                   <>
                     <RefreshCw size={14} className="spin" />
-                    <span>Validating...</span>
+                    <span>{t('ff_validating')}</span>
                   </>
                 ) : (
                   <>
                     <GitCompare size={15} />
-                    <span>{t('compareNow') || 'Compare Varieties'} ({selectedVarieties.length})</span>
+                    <span>{t('compareNow')} ({selectedVarieties.length})</span>
                     <ArrowRight size={14} />
                   </>
                 )}
@@ -414,7 +406,7 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
           {isLoadingVarieties && (
             <div className="card" style={{ padding: '50px 20px', textAlign: 'center', borderRadius: '16px' }}>
               <RefreshCw size={32} color="#15803d" className="spin" style={{ margin: '0 auto 12px' }} />
-              <div style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a' }}>Loading {selectedCrop} varieties from database...</div>
+              <div style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a' }}>{t('ff_loadingCropVarieties', { crop: selectedCrop })}</div>
             </div>
           )}
 
@@ -424,7 +416,7 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
               <AlertCircle size={32} color="#dc2626" style={{ margin: '0 auto 8px' }} />
               <h4 style={{ color: '#991b1b', margin: '0 0 6px 0' }}>{varietiesError}</h4>
               <button onClick={() => loadVarietiesForCrop(selectedCrop)} className="btn btn-primary btn-sm" style={{ background: '#dc2626', borderColor: '#dc2626' }}>
-                Retry Loading
+                {t('ff_retryLoading')}
               </button>
             </div>
           )}
@@ -434,13 +426,13 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
             <div className="card" style={{ padding: '48px 20px', textAlign: 'center', borderRadius: '16px' }}>
               <AlertCircle size={36} color="#94a3b8" style={{ marginBottom: '10px' }} />
               <h4 style={{ fontSize: '16px', fontWeight: '800', color: '#0f172a', margin: '0 0 4px 0' }}>
-                {t('noVarietiesForCrop') || 'No varieties found for this crop'}
+                {t('noVarietiesForCrop')}
               </h4>
               <p style={{ fontSize: '13px', color: '#64748b', margin: '0 auto 14px' }}>
-                No certified varieties are currently registered under &quot;{selectedCrop}&quot;. Try selecting another crop.
+                {t('ff_noVarietiesRegisteredDesc', { crop: selectedCrop })}
               </p>
               <button onClick={handleResetFlow} className="btn btn-secondary btn-sm">
-                {t('changeCrop') || 'Change Crop'}
+                {t('changeCrop')}
               </button>
             </div>
           )}
@@ -450,10 +442,10 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
                 <h3 style={{ fontSize: '16px', fontWeight: '800', color: '#0f172a', margin: 0 }}>
-                  {t('chooseVarietiesToCompare') || 'Choose Varieties to Compare'} ({varieties.length} Available)
+                  {t('chooseVarietiesToCompare')} {t('ff_availableCountShort', { count: formatNumber(varieties.length) })}
                 </h3>
                 <span style={{ fontSize: '12px', color: '#64748b' }}>
-                  Click card or checkbox to select
+                  {t('ff_clickCardToSelect')}
                 </span>
               </div>
 
@@ -483,7 +475,7 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
                         {/* Header: Checkbox & Certification Badge */}
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '10px' }}>
                           <span className={item.is_certified ? 'badge badge-green' : 'badge badge-amber'} style={{ fontSize: '10.5px' }}>
-                            <ShieldCheck size={12} /> {item.is_certified ? 'ICAR & NSC Certified' : 'Verified'}
+                            <ShieldCheck size={12} /> {item.is_certified ? t('verifiedBadge') : t('ff_verified')}
                           </span>
 
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -497,7 +489,7 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
                               style={{ width: '18px', height: '18px', cursor: 'pointer', accentColor: '#15803d' }}
                             />
                             <span style={{ fontSize: '12px', fontWeight: '700', color: isSelected ? '#15803d' : '#64748b' }}>
-                              {isSelected ? 'Selected' : 'Select'}
+                              {isSelected ? t('ff_selected') : t('ff_select')}
                             </span>
                           </div>
                         </div>
@@ -514,7 +506,7 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
 
                         {/* Variety Title */}
                         <div style={{ fontSize: '11.5px', color: '#15803d', fontWeight: '800', textTransform: 'uppercase' }}>
-                          {item.crop_name_mr ? `${item.crop_name} (${item.crop_name_mr})` : item.crop_name}
+                          {language === 'mr' && item.crop_name_mr ? item.crop_name_mr : item.crop_name}
                         </div>
                         <h4 style={{ fontSize: '17px', fontWeight: '900', color: '#0f172a', margin: '2px 0 6px 0' }}>
                           {item.variety_name}
@@ -524,7 +516,7 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
                         <div style={{ fontSize: '12px', color: '#475569', background: '#f8fafc', padding: '6px 10px', borderRadius: '8px', marginBottom: '12px' }}>
                           <div style={{ fontWeight: '700', color: '#0f172a' }}>{item.nursery_name}</div>
                           <div style={{ fontSize: '11px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
-                            <MapPin size={11} color="#15803d" /> {item.nursery_district} • ★ {item.nursery_rating}
+                            <MapPin size={11} color="#15803d" /> {tLocation(item.nursery_district)} • ★ {item.nursery_rating}
                           </div>
                         </div>
 
@@ -532,24 +524,24 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
                         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '10px' }}>
                           <div>
                             <span style={{ fontSize: '20px', fontWeight: '900', color: '#15803d' }}>
-                              ₹{item.price_per_plant}
+                              ₹{formatNumber(item.price_per_plant)}
                             </span>
-                            <span style={{ fontSize: '11px', color: '#64748b' }}> / plant</span>
+                            <span style={{ fontSize: '11px', color: '#64748b' }}> {t('ff_perPlantSlash')}</span>
                           </div>
                           <div style={{ fontSize: '11.5px', color: '#0f172a', fontWeight: '700' }}>
-                            Stock: {Number(item.available_quantity).toLocaleString('en-IN')}
+                            {t('ff_stockColon')} {formatNumber(item.available_quantity)}
                           </div>
                         </div>
 
                         {/* Key Attributes */}
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', fontSize: '11.5px', color: '#334155', borderTop: '1px solid #f1f5f9', paddingTop: '10px' }}>
                           <div>
-                            <span style={{ color: '#64748b', display: 'block' }}>Duration:</span>
-                            <strong>{item.maturity_days ? `${item.maturity_days} Days` : 'Not specified'}</strong>
+                            <span style={{ color: '#64748b', display: 'block' }}>{t('ff_durationLabel')}</span>
+                            <strong>{item.maturity_days ? `${formatNumber(item.maturity_days)} ${t('days')}` : t('ff_notSpecified')}</strong>
                           </div>
                           <div>
-                            <span style={{ color: '#64748b', display: 'block' }}>Season:</span>
-                            <strong>{item.season || 'All Season'}</strong>
+                            <span style={{ color: '#64748b', display: 'block' }}>{t('season')}:</span>
+                            <strong>{item.season || t('ff_allSeason')}</strong>
                           </div>
                         </div>
                       </div>
@@ -571,7 +563,7 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
                           borderColor: isSelected ? '#15803d' : '#cbd5e1'
                         }}
                       >
-                        {isSelected ? '✓ Selected for Comparison' : '+ Select to Compare'}
+                        {isSelected ? t('ff_selectedForComparison') : t('ff_selectToCompare')}
                       </button>
                     </div>
                   );
@@ -589,10 +581,10 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', marginBottom: '20px', paddingBottom: '16px', borderBottom: '1.5px solid #f1f5f9' }}>
             <div>
               <div style={{ fontSize: '11.5px', fontWeight: '800', color: '#15803d', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-                {t('comparingVarietiesFor') || 'Comparing Varieties for:'}
+                {t('comparingVarietiesFor')}
               </div>
               <h2 style={{ fontSize: '20px', fontWeight: '900', color: '#0f172a', margin: '2px 0 0 0' }}>
-                {selectedCrop} ({activeComparisonList.length} Varieties Selected)
+                {selectedCrop} {t('ff_varietiesSelectedHeader', { count: activeComparisonList.length })}
               </h2>
             </div>
 
@@ -602,14 +594,14 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
                 className="btn btn-secondary btn-sm"
                 style={{ fontSize: '12px', fontWeight: '700' }}
               >
-                + Add / Change Varieties
+                {t('ff_addChangeVarieties')}
               </button>
               <button
                 onClick={handleResetFlow}
                 className="btn btn-secondary btn-sm"
                 style={{ fontSize: '12px', fontWeight: '700' }}
               >
-                {t('changeCrop') || 'Change Crop'}
+                {t('changeCrop')}
               </button>
             </div>
           </div>
@@ -620,14 +612,14 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
               <thead>
                 <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
                   <th style={{ padding: '14px 12px', textAlign: 'left', width: '220px', color: '#334155', fontWeight: '800' }}>
-                    {t('cultivarAttributes') || 'Cultivar Attributes'}
+                    {t('cultivarAttributes')}
                   </th>
                   {activeComparisonList.map((item) => (
                     <th key={item.id || item.crop_id} style={{ padding: '14px 12px', textAlign: 'center', verticalAlign: 'top', minWidth: '220px' }}>
                       <div style={{ position: 'relative', padding: '4px' }}>
                         <button
                           onClick={() => handleRemoveVarietyFromTable(item.id || item.crop_id)}
-                          title="Remove from comparison"
+                          title={t('ff_removeFromComparison')}
                           style={{
                             position: 'absolute',
                             top: '-6px',
@@ -647,13 +639,13 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
                           <X size={13} />
                         </button>
                         <div style={{ fontSize: '11px', color: '#15803d', fontWeight: '800' }}>
-                          {item.crop_name}
+                          {language === 'mr' && item.crop_name_mr ? item.crop_name_mr : item.crop_name}
                         </div>
                         <h4 style={{ fontSize: '16px', fontWeight: '900', color: '#0f172a', margin: '2px 0 4px 0' }}>
                           {item.variety_name}
                         </h4>
                         <span className={item.is_certified ? 'badge badge-green' : 'badge badge-amber'} style={{ fontSize: '10px' }}>
-                          <ShieldCheck size={11} /> {item.is_certified ? 'Certified' : 'Verified'}
+                          <ShieldCheck size={11} /> {item.is_certified ? t('certified') : t('ff_verified')}
                         </span>
                       </div>
                     </th>
@@ -664,11 +656,11 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
                 {/* 1. Crop Duration */}
                 <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
                   <td style={{ padding: '12px', fontWeight: '700', color: '#334155' }}>
-                    {t('cropDuration') || 'Crop Duration'}
+                    {t('cropDuration')}
                   </td>
                   {activeComparisonList.map((item, i) => (
                     <td key={i} style={{ padding: '12px', textAlign: 'center', fontWeight: '700', color: '#0f172a' }}>
-                      {item.maturity_days ? `${item.maturity_days} Days / दिवस` : (t('notAvailable') || 'Not available')}
+                      {item.maturity_days ? `${formatNumber(item.maturity_days)} ${t('days')}` : t('notAvailable')}
                     </td>
                   ))}
                 </tr>
@@ -676,11 +668,11 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
                 {/* 2. Sowing Season */}
                 <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
                   <td style={{ padding: '12px', fontWeight: '700', color: '#334155' }}>
-                    {t('season') || 'Sowing Season'}
+                    {t('season')}
                   </td>
                   {activeComparisonList.map((item, i) => (
                     <td key={i} style={{ padding: '12px', textAlign: 'center' }}>
-                      {item.season || (t('notAvailable') || 'Not available')}
+                      {item.season || t('notAvailable')}
                     </td>
                   ))}
                 </tr>
@@ -688,17 +680,17 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
                 {/* 3. Price per Unit */}
                 <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
                   <td style={{ padding: '12px', fontWeight: '700', color: '#334155' }}>
-                    {t('pricePerPlant') || 'Price per Plant'}
+                    {t('pricePerPlant')}
                   </td>
                   {activeComparisonList.map((item, i) => (
                     <td key={i} style={{ padding: '12px', textAlign: 'center' }}>
                       <span style={{ fontSize: '17px', fontWeight: '900', color: '#15803d' }}>
-                        ₹{item.price_per_plant}
+                        ₹{formatNumber(item.price_per_plant)}
                       </span>
-                      <span style={{ fontSize: '11px', color: '#64748b' }}> / unit</span>
+                      <span style={{ fontSize: '11px', color: '#64748b' }}> {t('ff_perUnitSlash')}</span>
                       {item.discount_price && item.discount_price < item.price_per_plant && (
                         <div style={{ fontSize: '11px', color: '#94a3b8', textDecoration: 'line-through' }}>
-                          ₹{item.discount_price}
+                          ₹{formatNumber(item.discount_price)}
                         </div>
                       )}
                     </td>
@@ -708,11 +700,11 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
                 {/* 4. Available Stock */}
                 <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
                   <td style={{ padding: '12px', fontWeight: '700', color: '#334155' }}>
-                    {t('availableStock') || 'Available Stock'}
+                    {t('availableStock')}
                   </td>
                   {activeComparisonList.map((item, i) => (
                     <td key={i} style={{ padding: '12px', textAlign: 'center', fontWeight: '700' }}>
-                      {item.available_quantity != null ? `${Number(item.available_quantity).toLocaleString('en-IN')} units` : (t('notAvailable') || 'Not available')}
+                      {item.available_quantity != null ? t('ff_availableStockUnits', { count: formatNumber(item.available_quantity) }) : t('notAvailable')}
                     </td>
                   ))}
                 </tr>
@@ -720,11 +712,11 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
                 {/* 5. Root Health Grade */}
                 <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
                   <td style={{ padding: '12px', fontWeight: '700', color: '#334155' }}>
-                    {t('rootHealth') || 'Root Health Grade'}
+                    {t('rootHealth')}
                   </td>
                   {activeComparisonList.map((item, i) => (
                     <td key={i} style={{ padding: '12px', textAlign: 'center' }}>
-                      {item.root_health_grade || (t('notAvailable') || 'Not available')}
+                      {item.root_health_grade || t('notAvailable')}
                     </td>
                   ))}
                 </tr>
@@ -732,11 +724,11 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
                 {/* 6. Suitable Soil */}
                 <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
                   <td style={{ padding: '12px', fontWeight: '700', color: '#334155' }}>
-                    {t('soilFit') || 'Suitable Soil'}
+                    {t('soilFit')}
                   </td>
                   {activeComparisonList.map((item, i) => (
                     <td key={i} style={{ padding: '12px', textAlign: 'center', fontSize: '12px' }}>
-                      {item.soil_compatibility || (t('notAvailable') || 'Not available')}
+                      {item.soil_compatibility || t('notAvailable')}
                     </td>
                   ))}
                 </tr>
@@ -744,11 +736,11 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
                 {/* 7. Suitable Climate */}
                 <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
                   <td style={{ padding: '12px', fontWeight: '700', color: '#334155' }}>
-                    Agro-Climatic Fit
+                    {t('ff_agroClimaticFit')}
                   </td>
                   {activeComparisonList.map((item, i) => (
                     <td key={i} style={{ padding: '12px', textAlign: 'center', fontSize: '12px' }}>
-                      {item.climate_fit || (t('notAvailable') || 'Not available')}
+                      {item.climate_fit || t('notAvailable')}
                     </td>
                   ))}
                 </tr>
@@ -756,14 +748,14 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
                 {/* 8. Source Nursery */}
                 <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
                   <td style={{ padding: '12px', fontWeight: '700', color: '#334155' }}>
-                    Source Nursery
+                    {t('ff_sourceNursery')}
                   </td>
                   {activeComparisonList.map((item, i) => (
                     <td key={i} style={{ padding: '12px', textAlign: 'center' }}>
                       <div style={{ fontWeight: '700', color: '#0f172a' }}>{item.nursery_name}</div>
                       <div style={{ fontSize: '11px', color: '#64748b' }}>
                         <MapPin size={11} style={{ display: 'inline', marginRight: '2px' }} />
-                        {item.nursery_district} • ★ {item.nursery_rating}
+                        {tLocation(item.nursery_district)} • ★ {item.nursery_rating}
                       </div>
                     </td>
                   ))}
@@ -772,11 +764,11 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
                 {/* 9. Disease Resistance & Characteristics */}
                 <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
                   <td style={{ padding: '12px', fontWeight: '700', color: '#334155' }}>
-                    {t('diseaseResistance') || 'Disease Resistance & Traits'}
+                    {t('diseaseResistance')}
                   </td>
                   {activeComparisonList.map((item, i) => (
                     <td key={i} style={{ padding: '12px', textAlign: 'center', fontSize: '12px', color: '#475569', lineHeight: '1.4' }}>
-                      {item.description || (t('notAvailable') || 'Not available')}
+                      {item.description || t('notAvailable')}
                     </td>
                   ))}
                 </tr>
@@ -784,12 +776,12 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
                 {/* 10. Expected Yield (Agronomic field explicitly not tracked in live nursery schema) */}
                 <tr style={{ borderBottom: '1px solid #f1f5f9', background: '#fafafa' }}>
                   <td style={{ padding: '12px', fontWeight: '700', color: '#64748b' }}>
-                    {t('expectedYield') || 'Expected Yield'}
-                    <span style={{ display: 'block', fontSize: '10px', color: '#94a3b8' }}>Agronomic API field</span>
+                    {t('expectedYield')}
+                    <span style={{ display: 'block', fontSize: '10px', color: '#94a3b8' }}>{t('ff_agronomicApiField')}</span>
                   </td>
                   {activeComparisonList.map((_, i) => (
                     <td key={i} style={{ padding: '12px', textAlign: 'center', color: '#94a3b8', fontStyle: 'italic', fontSize: '12px' }}>
-                      {t('notAvailable') || 'Not available'}
+                      {t('notAvailable')}
                     </td>
                   ))}
                 </tr>
@@ -797,12 +789,12 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
                 {/* 11. Water Requirements */}
                 <tr style={{ borderBottom: '1px solid #f1f5f9', background: '#fafafa' }}>
                   <td style={{ padding: '12px', fontWeight: '700', color: '#64748b' }}>
-                    {t('waterRequirements') || 'Water Requirements'}
-                    <span style={{ display: 'block', fontSize: '10px', color: '#94a3b8' }}>Agronomic API field</span>
+                    {t('waterRequirements')}
+                    <span style={{ display: 'block', fontSize: '10px', color: '#94a3b8' }}>{t('ff_agronomicApiField')}</span>
                   </td>
                   {activeComparisonList.map((_, i) => (
                     <td key={i} style={{ padding: '12px', textAlign: 'center', color: '#94a3b8', fontStyle: 'italic', fontSize: '12px' }}>
-                      {t('notAvailable') || 'Not available'}
+                      {t('notAvailable')}
                     </td>
                   ))}
                 </tr>
@@ -810,12 +802,12 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
                 {/* 12. APMC Market Rate */}
                 <tr style={{ borderBottom: '1px solid #f1f5f9', background: '#fafafa' }}>
                   <td style={{ padding: '12px', fontWeight: '700', color: '#64748b' }}>
-                    APMC Market Rate
-                    <span style={{ display: 'block', fontSize: '10px', color: '#94a3b8' }}>Market price API field</span>
+                    {t('ff_apmcMarketRate')}
+                    <span style={{ display: 'block', fontSize: '10px', color: '#94a3b8' }}>{t('ff_marketPriceApiField')}</span>
                   </td>
                   {activeComparisonList.map((_, i) => (
                     <td key={i} style={{ padding: '12px', textAlign: 'center', color: '#94a3b8', fontStyle: 'italic', fontSize: '12px' }}>
-                      {t('notAvailable') || 'Not available'}
+                      {t('notAvailable')}
                     </td>
                   ))}
                 </tr>
@@ -823,7 +815,7 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
                 {/* 13. Action Row */}
                 <tr>
                   <td style={{ padding: '16px 12px', fontWeight: '700', color: '#334155' }}>
-                    Action
+                    {t('ff_action')}
                   </td>
                   {activeComparisonList.map((item, i) => (
                     <td key={i} style={{ padding: '16px 12px', textAlign: 'center' }}>
@@ -843,7 +835,7 @@ export const CompareVarietiesView = ({ onSelectForBooking, onSelectProduct, onBa
                         }}
                       >
                         <ShoppingBag size={14} />
-                        <span>Select & Book</span>
+                        <span>{t('ff_selectAndBook')}</span>
                         <ArrowRight size={13} />
                       </button>
                     </td>

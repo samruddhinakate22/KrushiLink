@@ -34,7 +34,7 @@ export const ResetPasswordView = ({
   onBack,
   onGoToLogin,
 }) => {
-  const { forgotPassword, verifyResetOtp, resetPassword, language, setLanguage, t } = useAuth();
+  const { forgotPassword, verifyResetOtp, resetPassword, language, setLanguage, t, tError } = useAuth();
 
   // Multi-step flow: 1: Request Code -> 2: Enter OTP -> 3: New Password -> 4: Success
   const [currentStep, setCurrentStep] = useState(1);
@@ -73,17 +73,17 @@ export const ResetPasswordView = ({
   const validatePersonalEmail = (email) => {
     const clean = email.trim().toLowerCase();
     if (!clean) {
-      return { valid: false, error: 'Please enter your registered email address.' };
+      return { valid: false, error: t('auth_errEnterEmail') };
     }
     const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
     if (!emailRegex.test(clean)) {
-      return { valid: false, error: 'Please enter a valid email address format.' };
+      return { valid: false, error: t('auth_errInvalidEmailFormat') };
     }
     const domain = clean.split('@')[1];
     if (!ALLOWED_PERSONAL_DOMAINS.includes(domain)) {
       return {
         valid: false,
-        error: `Work or professional email domain '@${domain}' is not allowed. Please enter your personal email address (e.g. @gmail.com, @yahoo.com, @farmer.in).`,
+        error: t('auth_errWorkEmailNotAllowed', { domain }),
       };
     }
     return { valid: true, error: '' };
@@ -121,15 +121,10 @@ export const ResetPasswordView = ({
         setOtpDigits(['', '', '', '', '', '']);
         setCurrentStep(2);
       } else {
-        setErrorMessage(res?.message || 'Failed to dispatch verification code. Please try again.');
+        setErrorMessage(res?.message ? tError(res.message) : t('auth_errSendCodeFailed'));
       }
     } catch (err) {
-      const msg = err?.message || '';
-      if (msg.includes('Failed to fetch') || msg.includes('Network request failed')) {
-        setErrorMessage('Cannot reach KrushiLink backend server at http://127.0.0.1:8000. Please verify the server is running.');
-      } else {
-        setErrorMessage(msg || 'No registered account found with this email. Please check your email.');
-      }
+      setErrorMessage(tError(err));
     } finally {
       setIsSubmitting(false);
     }
@@ -160,7 +155,7 @@ export const ResetPasswordView = ({
     setErrorMessage('');
     const enteredOtp = otpDigits.join('');
     if (enteredOtp.length !== 6) {
-      setErrorMessage('Please enter the complete 6-digit verification code.');
+      setErrorMessage(t('auth_errEnter6DigitOtp'));
       return;
     }
 
@@ -171,10 +166,10 @@ export const ResetPasswordView = ({
       if (res && res.success) {
         setCurrentStep(3);
       } else {
-        setErrorMessage(res?.message || 'Invalid or expired OTP code.');
+        setErrorMessage(res?.message ? tError(res.message) : t('auth_errInvalidOtp'));
       }
     } catch (err) {
-      setErrorMessage(err?.message || 'Invalid verification code. Please check and try again.');
+      setErrorMessage(err?.message ? tError(err) : t('auth_errInvalidOtp'));
     } finally {
       setIsSubmitting(false);
     }
@@ -192,12 +187,12 @@ export const ResetPasswordView = ({
       if (res && res.success) {
         setResendCountdown(45);
         setOtpDigits(['', '', '', '', '', '']);
-        setSuccessNotice(`A fresh 6-digit verification code has been dispatched to ${cleanEmail}`);
+        setSuccessNotice(t('auth_resetCodeResent', { email: cleanEmail }));
       } else {
-        setErrorMessage(res?.message || 'Failed to resend OTP.');
+        setErrorMessage(res?.message ? tError(res.message) : t('auth_errOtpResendFailed'));
       }
     } catch (err) {
-      setErrorMessage(err?.message || 'Failed to resend OTP. Please try again later.');
+      setErrorMessage(err?.message ? tError(err) : t('auth_errOtpResendFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -208,7 +203,7 @@ export const ResetPasswordView = ({
     if (e) e.preventDefault();
     setErrorMessage('');
     if (!isPasswordValid) {
-      setErrorMessage('Please satisfy all password criteria before proceeding.');
+      setErrorMessage(t('auth_errSatisfyPasswordCriteria'));
       return;
     }
 
@@ -220,10 +215,10 @@ export const ResetPasswordView = ({
       if (res && res.success) {
         setCurrentStep(4);
       } else {
-        setErrorMessage(res?.message || 'Password update failed.');
+        setErrorMessage(res?.message ? tError(res.message) : t('auth_errPasswordUpdateFailed'));
       }
     } catch (err) {
-      setErrorMessage(err?.message || 'Password reset failed. Please ensure OTP is valid and try again.');
+      setErrorMessage(err?.message ? tError(err) : t('auth_errPasswordUpdateFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -272,7 +267,7 @@ export const ResetPasswordView = ({
             color: '#0f172a',
             transition: 'background 0.2s',
           }}
-          title="Back"
+          title={t('back')}
         >
           <ArrowLeft size={20} />
         </button>
@@ -326,7 +321,7 @@ export const ResetPasswordView = ({
               color: language === 'en' ? '#ffffff' : '#065f46',
             }}
           >
-            EN
+            English
           </button>
           <button
             onClick={() => setLanguage('mr')}
@@ -356,7 +351,7 @@ export const ResetPasswordView = ({
               color: language === 'hi' ? '#ffffff' : '#065f46',
             }}
           >
-            हिंदी
+            हिन्दी
           </button>
         </div>
       </div>
@@ -490,7 +485,7 @@ export const ResetPasswordView = ({
             >
               {currentStep === 1 && t('resetPasswordSubtitle')}
               {currentStep === 2 && `${t('codeSentNotice')} ${maskedEmail}`}
-              {currentStep === 3 && 'Choose a strong password matching KrushiLink security guidelines.'}
+              {currentStep === 3 && t('auth_chooseStrongPassword')}
               {currentStep === 4 && t('passwordResetSuccessDesc')}
             </p>
           </div>
@@ -586,7 +581,7 @@ export const ResetPasswordView = ({
                   />
                 </div>
                 <div style={{ fontSize: '11px', color: '#059669', marginTop: '6px', fontWeight: '600' }}>
-                  Supported personal domains: @gmail.com, @yahoo.com, @outlook.com, @farmer.in, etc.
+                  {t('auth_supportedDomainsHint')}
                 </div>
               </div>
 
@@ -957,7 +952,7 @@ export const ResetPasswordView = ({
               >
                 <ShieldCheck size={28} color="#059669" style={{ flexShrink: 0 }} />
                 <div style={{ fontSize: '12px', color: '#065f46', lineHeight: '1.45' }}>
-                  Your password has been encrypted and verified against KrushiLink backend authentication server.
+                  {t('auth_passwordEncryptedNotice')}
                 </div>
               </div>
 

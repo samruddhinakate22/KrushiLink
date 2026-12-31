@@ -13,7 +13,7 @@ export const InventoryGateView = ({
   onTriggerRegister,
   onNavigateFarmerHome,
 }) => {
-  const { user, language, t } = useAuth();
+  const { user, t } = useAuth();
 
   // Check if current authenticated user has an authorized seller role
   const isAuthorizedSeller =
@@ -74,15 +74,11 @@ export const InventoryGateView = ({
           </div>
 
           <h2 style={{ fontSize: '22px', fontWeight: '900', color: '#0f172a', margin: '0 0 8px 0' }}>
-            {language === 'mr' ? 'भूमिका अधिकृतता मर्यादा: शेतकरी खाते' : language === 'hi' ? 'भूमिका प्राधिकरण सूचना: किसान खाता' : 'Role Authorization Notice: Farmer Account'}
+            {t('fc_roleRestrictionTitle')}
           </h2>
 
           <p style={{ fontSize: '14.5px', color: '#475569', lineHeight: '1.6', maxWidth: '580px', margin: '0 auto 20px auto' }}>
-            {language === 'mr'
-              ? `आपण सध्या शेतकरी (${user.name}) म्हणून लॉगिन आहात. इन्व्हेंटरी आणि साठा व्यवस्थापन केवळ शासकीय नोंदणीकृत रोपवाटिका चालक आणि कृषी केंद्र विक्रेत्यांसाठी राखीव आहे.`
-              : language === 'hi'
-              ? `आप वर्तमान में किसान (${user.name}) के रूप में लॉगिन हैं। इन्वेंट्री और स्टॉक प्रबंधन केवल सरकारी पंजीकृत नर्सरी मालिकों और कृषि केंद्र विक्रेताओं के लिए आरक्षित है।`
-              : `You are currently signed in with a Farmer account (${user.name}). Inventory management is reserved exclusively for registered Nursery Owners and Agricultural Retailers / Input Sellers.`}
+            {t('fc_roleRestrictionDesc', { name: user.name })}
           </p>
 
           <div
@@ -97,10 +93,10 @@ export const InventoryGateView = ({
               color: '#334155',
             }}
           >
-            <div style={{ fontWeight: '800', marginBottom: '6px', color: '#0f172a' }}>Supported Web Roles:</div>
-            <div>• <strong>Farmer:</strong> Browse verified nurseries, order saplings & fertilizers, escrow protected delivery.</div>
-            <div>• <strong>Agri Retailer / Input Seller:</strong> Manage inventory, seeds, fertilizers, pricing & orders.</div>
-            <div>• <strong>Nursery Owner:</strong> Manage sapling batches, ICAR root-hardened stock & mother orchard listings.</div>
+            <div style={{ fontWeight: '800', marginBottom: '6px', color: '#0f172a' }}>{t('fc_supportedWebRoles')}</div>
+            <div>• <strong>{t('roleFarmer')}:</strong> {t('fc_roleDescFarmerShort')}</div>
+            <div>• <strong>{t('fc_roleAgriRetailerFull')}:</strong> {t('fc_roleDescSellerShort')}</div>
+            <div>• <strong>{t('roleNurseryOwner')}:</strong> {t('fc_roleDescNurseryShort')}</div>
           </div>
 
           <div style={{ display: 'flex', gap: '14px', justifyContent: 'center', flexWrap: 'wrap' }}>
@@ -110,7 +106,7 @@ export const InventoryGateView = ({
               style={{ padding: '12px 24px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
             >
               <RefreshCw size={16} />
-              <span>{language === 'mr' ? 'विक्रेता खात्यात स्विच करा' : language === 'hi' ? 'विक्रेता खाते में बदलें' : 'Switch to Seller / Nursery Account'}</span>
+              <span>{t('fc_switchToSellerAccount')}</span>
             </button>
 
             <button
@@ -118,7 +114,7 @@ export const InventoryGateView = ({
               className="btn btn-secondary"
               style={{ padding: '12px 24px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
             >
-              <span>{language === 'mr' ? 'शेतकरी मुख्यपृष्ठावर जा' : language === 'hi' ? 'किसान होम पर जाएं' : 'Return to Farmer Home'}</span>
+              <span>{t('fc_returnToFarmerHome')}</span>
               <ArrowRight size={16} />
             </button>
           </div>
@@ -167,15 +163,11 @@ export const InventoryGateView = ({
         </div>
 
         <h2 style={{ fontSize: '24px', fontWeight: '900', color: '#0f172a', margin: '0 0 8px 0' }}>
-          {language === 'mr' ? 'सुरक्षित साठा व्यवस्थापन (इन्व्हेंटरी)' : language === 'hi' ? 'संरक्षित इन्वेंट्री प्रबंधन' : 'Protected Inventory Management Portal'}
+          {t('fc_protectedInventoryTitle')}
         </h2>
 
         <p style={{ fontSize: '14.5px', color: '#475569', lineHeight: '1.6', maxWidth: '580px', margin: '0 auto 24px auto' }}>
-          {language === 'mr'
-            ? 'रोपवाटिका चालक आणि कृषी केंद्र विक्रेत्यांना उत्पादने, दर, उपलब्ध साठा आणि किमान ऑर्डर मर्यादा व्यवस्थापित करण्यासाठी अधिकृत लॉगिन आवश्यक आहे.'
-            : language === 'hi'
-            ? 'नर्सरी मालिकों और कृषि केंद्र विक्रेताओं को उत्पाद, दर, उपलब्ध स्टॉक और न्यूनतम ऑर्डर प्रबंधित करने के लिए अधिकृत लॉगिन आवश्यक है।'
-            : 'Access to manage crop listings, live stock quantities, seedling prices, and dispatch fulfillment is restricted to authorized Nursery Owners and Agricultural Retailers / Input Sellers.'}
+          {t('fc_protectedInventoryDesc')}
         </p>
 
         <div
@@ -190,12 +182,12 @@ export const InventoryGateView = ({
           }}
         >
           <div style={{ fontSize: '13px', fontWeight: '800', color: '#065f46', marginBottom: '6px' }}>
-            Supported Web Roles:
+            {t('fc_supportedWebRoles')}
           </div>
           <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12.5px', color: '#166534', lineHeight: '1.6' }}>
-            <li><strong>Nursery Owner:</strong> Manage grafted saplings, varieties, root grade and stock.</li>
-            <li><strong>Agri Retailer / Input Seller:</strong> Manage seeds, fertilizers, pesticides, tools and pricing.</li>
-            <li><strong>Farmer:</strong> Explore public catalogs and place escrow orders (no seller access).</li>
+            <li><strong>{t('roleNurseryOwner')}:</strong> {t('fc_roleGateNurseryDesc')}</li>
+            <li><strong>{t('fc_roleAgriRetailerFull')}:</strong> {t('fc_roleGateSellerDesc')}</li>
+            <li><strong>{t('roleFarmer')}:</strong> {t('fc_roleGateFarmerDesc')}</li>
           </ul>
         </div>
 
@@ -212,7 +204,7 @@ export const InventoryGateView = ({
             }}
           >
             <LogIn size={18} />
-            <span>{language === 'mr' ? 'विक्रेता / रोपवाटिका साइन इन' : language === 'hi' ? 'विक्रेता / नर्सरी साइन इन' : 'Sign In as Seller / Nursery'}</span>
+            <span>{t('fc_signInAsSeller')}</span>
           </button>
 
           <button
@@ -227,7 +219,7 @@ export const InventoryGateView = ({
             }}
           >
             <UserPlus size={18} />
-            <span>{language === 'mr' ? 'नवीन विक्रेता नोंदणी' : language === 'hi' ? 'नया विक्रेता पंजीकरण' : 'Register New Business'}</span>
+            <span>{t('fc_registerNewBusiness')}</span>
           </button>
         </div>
       </div>

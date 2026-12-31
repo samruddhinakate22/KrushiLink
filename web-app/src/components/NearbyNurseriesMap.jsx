@@ -77,24 +77,24 @@ const DISTRICT_CENTERS = {
 };
 
 const MAHARASHTRA_DISTRICT_OPTIONS = [
-  { value: 'All', label: 'All Districts (सर्व जिल्हे)' },
-  { value: 'Kolhapur', label: 'Kolhapur (कोल्हापूर)' },
-  { value: 'Pune', label: 'Pune (पुणे)' },
-  { value: 'Sangli', label: 'Sangli (सांगली)' },
-  { value: 'Satara', label: 'Satara (सातारा)' },
-  { value: 'Solapur', label: 'Solapur (सोलापूर)' },
-  { value: 'Nashik', label: 'Nashik (नाशिक)' },
-  { value: 'Ahmednagar', label: 'Ahmednagar (अहमदनगर)' },
-  { value: 'Ratnagiri', label: 'Ratnagiri (रत्नागिरी)' },
-  { value: 'Sindhudurg', label: 'Sindhudurg (सिंधुदुर्ग)' },
-  { value: 'Chhatrapati Sambhajinagar', label: 'Chh. Sambhajinagar (छत्रपती संभाजीनगर)' },
-  { value: 'Jalgaon', label: 'Jalgaon (जळगाव)' },
-  { value: 'Dhule', label: 'Dhule (धुळे)' },
-  { value: 'Nanded', label: 'Nanded (नांदेड)' },
-  { value: 'Latur', label: 'Latur (लातूर)' },
-  { value: 'Nagpur', label: 'Nagpur (नागपूर)' },
-  { value: 'Amravati', label: 'Amravati (अमरावती)' },
-  { value: 'Raigad', label: 'Raigad (रायगड)' },
+  'All',
+  'Kolhapur',
+  'Pune',
+  'Sangli',
+  'Satara',
+  'Solapur',
+  'Nashik',
+  'Ahmednagar',
+  'Ratnagiri',
+  'Sindhudurg',
+  'Chhatrapati Sambhajinagar',
+  'Jalgaon',
+  'Dhule',
+  'Nanded',
+  'Latur',
+  'Nagpur',
+  'Amravati',
+  'Raigad',
 ];
 
 /**
@@ -146,7 +146,7 @@ function MapViewController({ nurseries, districtFilter, selectedNurseryId }) {
 }
 
 export const NearbyNurseriesMap = ({ onSelectNursery, onBack }) => {
-  const { selectedDistrict, t } = useAuth();
+  const { selectedDistrict, language, t, tLocation, formatNumber } = useAuth();
   const [nurseries, setNurseries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [districtFilter, setDistrictFilter] = useState(selectedDistrict || 'All');
@@ -215,7 +215,7 @@ export const NearbyNurseriesMap = ({ onSelectNursery, onBack }) => {
             className="btn btn-secondary btn-sm"
             style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
           >
-            <ArrowLeft size={16} /> {t('backToWelcome') || 'Back to Welcome Page'}
+            <ArrowLeft size={16} /> {t('backToWelcome')}
           </button>
         </div>
       )}
@@ -244,21 +244,24 @@ export const NearbyNurseriesMap = ({ onSelectNursery, onBack }) => {
               margin: 0,
             }}
           >
-            <MapPin size={22} /> {t('nearbyNurseries') || 'Nearby Plant Nurseries & Agro Centers'}
+            <MapPin size={22} /> {t('nearbyNurseries')}
           </h2>
           <p style={{ fontSize: '13px', color: '#64748b', margin: '4px 0 0 0' }}>
-            Interactive OpenStreetMap of ICAR & Govt. Certified Plant Nurseries & Grafting Centers
-            across Maharashtra
+            {t('ff_nearbyMapSubtitle')}
           </p>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <div style={{ fontSize: '12px', fontWeight: '700', color: '#15803d', background: '#dcfce7', padding: '5px 12px', borderRadius: '8px' }}>
-            {loading ? 'Fetching...' : `${nurseries.length} ${nurseries.length === 1 ? 'Nursery' : 'Nurseries'} Found`}
+            {loading
+              ? t('ff_fetching')
+              : nurseries.length === 1
+                ? t('ff_nurseryFoundOne')
+                : t('ff_nurseriesFound', { count: formatNumber(nurseries.length) })}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <label style={{ fontSize: '13px', fontWeight: '600', color: '#475569' }}>
-              Filter District:
+              {t('ff_filterDistrict')}
             </label>
             <select
               className="form-control"
@@ -266,9 +269,9 @@ export const NearbyNurseriesMap = ({ onSelectNursery, onBack }) => {
               value={districtFilter}
               onChange={(e) => setDistrictFilter(e.target.value)}
             >
-              {MAHARASHTRA_DISTRICT_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
+              {MAHARASHTRA_DISTRICT_OPTIONS.map((dist) => (
+                <option key={dist} value={dist}>
+                  {dist === 'All' ? t('allDistricts') : tLocation(dist)}
                 </option>
               ))}
             </select>
@@ -308,7 +311,7 @@ export const NearbyNurseriesMap = ({ onSelectNursery, onBack }) => {
                 gap: '6px',
               }}
             >
-              <Navigation size={14} className="spin" /> Updating Map Locations...
+              <Navigation size={14} className="spin" /> {t('ff_updatingMapLocations')}
             </div>
           )}
 
@@ -333,7 +336,7 @@ export const NearbyNurseriesMap = ({ onSelectNursery, onBack }) => {
                 gap: '6px',
               }}
             >
-              <Info size={15} color="#b45309" /> No nurseries in {districtFilter} district. Showing district center.
+              <Info size={15} color="#b45309" /> {t('ff_noNurseriesBanner', { district: districtFilter === 'All' ? t('allDistricts') : tLocation(districtFilter) })}
             </div>
           )}
 
@@ -375,13 +378,13 @@ export const NearbyNurseriesMap = ({ onSelectNursery, onBack }) => {
                         className="badge badge-green"
                         style={{ fontSize: '10px', marginBottom: '6px', display: 'inline-block' }}
                       >
-                        {n.audit_badge || 'Govt. Certified Nursery'}
+                        {n.audit_badge || t('ff_govtCertifiedNursery')}
                       </span>
                       <h4 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a', margin: '2px 0 4px 0' }}>
-                        {n.name_mr ? `${n.name_mr} (${n.name})` : n.name}
+                        {language === 'mr' && n.name_mr ? n.name_mr : n.name}
                       </h4>
                       <div style={{ fontSize: '11px', color: '#475569', marginBottom: '4px' }}>
-                        <strong>Proprietor:</strong> {n.owner_name}
+                        <strong>{t('ff_proprietor')}</strong> {n.owner_name}
                       </div>
                       <div
                         style={{
@@ -393,14 +396,14 @@ export const NearbyNurseriesMap = ({ onSelectNursery, onBack }) => {
                           marginBottom: '6px',
                         }}
                       >
-                        <MapPin size={12} color="#15803d" /> {n.address || `${n.district}, Maharashtra`}
+                        <MapPin size={12} color="#15803d" /> {n.address || `${tLocation(n.district)}, ${tLocation('Maharashtra')}`}
                       </div>
 
                       {/* Available Crops Preview */}
                       {Array.isArray(n.available_crops_preview) && n.available_crops_preview.length > 0 && (
                         <div style={{ marginTop: '6px', marginBottom: '8px' }}>
                           <div style={{ fontSize: '11px', fontWeight: '700', color: '#166534', display: 'flex', alignItems: 'center', gap: '3px' }}>
-                            <Sprout size={12} /> Available Crops:
+                            <Sprout size={12} /> {t('ff_availableCrops')}
                           </div>
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '3px' }}>
                             {n.available_crops_preview.map((cropTitle, idx) => (
@@ -462,7 +465,7 @@ export const NearbyNurseriesMap = ({ onSelectNursery, onBack }) => {
                               gap: '3px',
                             }}
                           >
-                            <Phone size={11} color="#15803d" /> Call
+                            <Phone size={11} color="#15803d" /> {t('ff_call')}
                           </a>
                           <button
                             onClick={() => onSelectNursery(n.id)}
@@ -477,7 +480,7 @@ export const NearbyNurseriesMap = ({ onSelectNursery, onBack }) => {
                               cursor: 'pointer',
                             }}
                           >
-                            View Products
+                            {t('viewProducts')}
                           </button>
                         </div>
                       </div>
@@ -503,23 +506,23 @@ export const NearbyNurseriesMap = ({ onSelectNursery, onBack }) => {
           {loading ? (
             <div className="card" style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
               <Navigation size={24} className="spin" style={{ margin: '0 auto 10px auto', color: '#15803d' }} />
-              Loading verified nurseries for {districtFilter === 'All' ? 'Maharashtra' : districtFilter}...
+              {t('ff_loadingVerifiedNurseries', { location: districtFilter === 'All' ? tLocation('Maharashtra') : tLocation(districtFilter) })}
             </div>
           ) : nurseries.length === 0 ? (
             <div className="card" style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
               <MapPin size={32} color="#94a3b8" style={{ margin: '0 auto 10px auto' }} />
               <h4 style={{ fontSize: '16px', fontWeight: '700', color: '#334155' }}>
-                No verified nurseries found for {districtFilter}
+                {t('ff_noVerifiedNurseriesFor', { district: districtFilter === 'All' ? tLocation('Maharashtra') : tLocation(districtFilter) })}
               </h4>
               <p style={{ fontSize: '13px', marginTop: '6px', color: '#64748b' }}>
-                Try selecting <strong>Kolhapur</strong>, <strong>Pune</strong>, <strong>Sangli</strong>, or <strong>All Districts</strong> to discover accredited nurseries.
+                {t('ff_tryOtherDistricts')}
               </p>
               <button
                 onClick={() => setDistrictFilter('All')}
                 className="btn btn-secondary btn-sm"
                 style={{ marginTop: '12px', fontSize: '12px' }}
               >
-                View All Districts
+                {t('ff_viewAllDistricts')}
               </button>
             </div>
           ) : (
@@ -545,10 +548,10 @@ export const NearbyNurseriesMap = ({ onSelectNursery, onBack }) => {
                   <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px' }}>
                     <div>
                       <span className="badge badge-green" style={{ fontSize: '10px', marginBottom: '4px' }}>
-                        <ShieldCheck size={11} /> {n.audit_badge || 'MahaAgri Certified'}
+                        <ShieldCheck size={11} /> {n.audit_badge || t('ff_mahaAgriCertified')}
                       </span>
                       <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#0f172a', margin: '2px 0' }}>
-                        {n.name_mr ? `${n.name_mr} (${n.name})` : n.name}
+                        {language === 'mr' && n.name_mr ? n.name_mr : n.name}
                       </h3>
                       <div
                         style={{
@@ -560,7 +563,7 @@ export const NearbyNurseriesMap = ({ onSelectNursery, onBack }) => {
                           marginTop: '4px',
                         }}
                       >
-                        <MapPin size={13} color="#15803d" /> {n.address || `${n.district}, Maharashtra`}
+                        <MapPin size={13} color="#15803d" /> {n.address || `${tLocation(n.district)}, ${tLocation('Maharashtra')}`}
                       </div>
                     </div>
 
@@ -581,7 +584,7 @@ export const NearbyNurseriesMap = ({ onSelectNursery, onBack }) => {
                         <Star size={13} fill="#f59e0b" color="#f59e0b" /> {n.rating || 4.8}
                       </div>
                       <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>
-                        ({n.review_count || 120} reviews)
+                        {t('ff_reviewsCount', { count: formatNumber(n.review_count || 120) })}
                       </div>
                     </div>
                   </div>
@@ -596,7 +599,7 @@ export const NearbyNurseriesMap = ({ onSelectNursery, onBack }) => {
                       borderRadius: '6px',
                     }}
                   >
-                    <strong>Speciality:</strong> {n.speciality}
+                    <strong>{t('speciality')}:</strong> {n.speciality}
                   </div>
 
                   {/* Available Crops Preview Badges */}
@@ -624,27 +627,27 @@ export const NearbyNurseriesMap = ({ onSelectNursery, onBack }) => {
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', marginTop: '10px' }}>
                     {n.fulfilment_option === 'store_pickup_only' && (
                       <span className="badge badge-amber" style={{ fontSize: '10px', padding: '2px 8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <Store size={11} /> Store Pickup Only
+                        <Store size={11} /> {t('ff_storePickupOnly')}
                       </span>
                     )}
                     {n.fulfilment_option === 'home_delivery_only' && (
                       <span className="badge badge-blue" style={{ fontSize: '10px', padding: '2px 8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <Truck size={11} /> Home Delivery Only
+                        <Truck size={11} /> {t('ff_homeDeliveryOnly')}
                       </span>
                     )}
                     {n.fulfilment_option === 'both' && (
                       <span className="badge badge-green" style={{ fontSize: '10px', padding: '2px 8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <Check size={11} /> Pickup & Delivery
+                        <Check size={11} /> {t('ff_pickupAndDelivery')}
                       </span>
                     )}
                     {Number(n.delivery_charges) === 0 && n.fulfilment_option !== 'store_pickup_only' && (
                       <span className="badge badge-purple" style={{ fontSize: '10px', padding: '2px 8px' }}>
-                        Free Delivery
+                        {t('ff_freeDelivery')}
                       </span>
                     )}
                     {n.enable_cash_payment && (
                       <span className="badge" style={{ fontSize: '10px', padding: '2px 8px', background: '#fef3c7', color: '#92400e' }}>
-                        Cash Accepted
+                        {t('ff_cashAccepted')}
                       </span>
                     )}
                   </div>
@@ -656,7 +659,7 @@ export const NearbyNurseriesMap = ({ onSelectNursery, onBack }) => {
                       className="btn btn-secondary btn-sm"
                       style={{ fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px' }}
                     >
-                      <Phone size={13} color="#15803d" /> Call: {n.phone}
+                      <Phone size={13} color="#15803d" /> {t('ff_callPhone', { phone: n.phone })}
                     </a>
 
                     <button
@@ -667,7 +670,7 @@ export const NearbyNurseriesMap = ({ onSelectNursery, onBack }) => {
                       className="btn btn-primary btn-sm"
                       style={{ fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '5px 12px' }}
                     >
-                      <span>View Products</span> <ArrowRight size={14} />
+                      <span>{t('viewProducts')}</span> <ArrowRight size={14} />
                     </button>
                   </div>
                 </div>

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import { MapPin, Check, X, Compass, Loader2 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 
 // Custom Leaflet Pin Icon
 const pinIcon = new L.Icon({
@@ -27,6 +28,7 @@ function LocationMarker({ position, setPosition, onLocationFound }) {
 }
 
 export const OpenStreetMapPickerModal = ({ isOpen, onClose, onSelectLocation, initialCoords }) => {
+  const { t } = useAuth();
   const defaultPos = initialCoords || { lat: 20.0886, lng: 74.1082 }; // Niphad / Nashik default
   const [position, setPosition] = useState(defaultPos);
   const [addressDetails, setAddressDetails] = useState('');
@@ -42,10 +44,10 @@ export const OpenStreetMapPickerModal = ({ isOpen, onClose, onSelectLocation, in
       if (data?.display_name) {
         setAddressDetails(data.display_name);
       } else {
-        setAddressDetails(`Lat: ${lat.toFixed(4)}, Lon: ${lng.toFixed(4)}`);
+        setAddressDetails(t('ff_latLngLabel', { lat: lat.toFixed(4), lng: lng.toFixed(4) }));
       }
     } catch {
-      setAddressDetails(`Gat/Plot Location (Lat: ${lat.toFixed(4)}, Lon: ${lng.toFixed(4)})`);
+      setAddressDetails(t('ff_gatPlotLocation', { lat: lat.toFixed(4), lng: lng.toFixed(4) }));
     } finally {
       setLoading(false);
     }
@@ -68,7 +70,7 @@ export const OpenStreetMapPickerModal = ({ isOpen, onClose, onSelectLocation, in
         },
         () => {
           setLoading(false);
-          alert('Could not get GPS position. Please click directly on the map.');
+          alert(t('ff_gpsErrorAlert'));
         }
       );
     }
@@ -78,7 +80,7 @@ export const OpenStreetMapPickerModal = ({ isOpen, onClose, onSelectLocation, in
     onSelectLocation({
       latitude: position.lat,
       longitude: position.lng,
-      address: addressDetails || `Farm Location (${position.lat.toFixed(4)}, ${position.lng.toFixed(4)})`,
+      address: addressDetails || t('ff_farmLocationCoords', { lat: position.lat.toFixed(4), lng: position.lng.toFixed(4) }),
     });
     onClose();
   };
@@ -92,10 +94,10 @@ export const OpenStreetMapPickerModal = ({ isOpen, onClose, onSelectLocation, in
           <div>
             <h3 className="modal-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <MapPin size={20} color="#15803d" />
-              Pick Farm Delivery Location / शेताचे स्थान निवडा
+              {t('ff_pickFarmTitle')}
             </h3>
             <p style={{ fontSize: '13px', color: '#64748b' }}>
-              Click anywhere on the OpenStreetMap to set precise delivery coordinates
+              {t('ff_pickFarmSubtitle')}
             </p>
           </div>
           <button className="modal-close-btn" onClick={onClose}>
@@ -134,7 +136,7 @@ export const OpenStreetMapPickerModal = ({ isOpen, onClose, onSelectLocation, in
             }}
           >
             <Compass size={16} color="#15803d" />
-            Use My GPS Location
+            {t('ff_useMyGps')}
           </button>
         </div>
 
@@ -142,22 +144,22 @@ export const OpenStreetMapPickerModal = ({ isOpen, onClose, onSelectLocation, in
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: '12px', fontWeight: '700', color: '#15803d', textTransform: 'uppercase' }}>
-                Selected Farm Address / निवडलेला पत्ता
+                {t('ff_selectedFarmAddress')}
               </div>
               <div style={{ fontSize: '14px', color: '#0f172a', fontWeight: '500', marginTop: '2px' }}>
                 {loading ? (
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#64748b' }}>
-                    <Loader2 size={14} className="spin" /> Fetching location details...
+                    <Loader2 size={14} className="spin" /> {t('ff_fetchingLocation')}
                   </span>
                 ) : (
-                  addressDetails || 'Lat: ' + position.lat.toFixed(5) + ', Lng: ' + position.lng.toFixed(5)
+                  addressDetails || t('ff_latLngLabel', { lat: position.lat.toFixed(5), lng: position.lng.toFixed(5) })
                 )}
               </div>
             </div>
 
             <button onClick={handleConfirm} className="btn btn-primary" style={{ whiteSpace: 'nowrap' }}>
               <Check size={18} />
-              Confirm Farm Location
+              {t('ff_confirmFarmLocation')}
             </button>
           </div>
         </div>

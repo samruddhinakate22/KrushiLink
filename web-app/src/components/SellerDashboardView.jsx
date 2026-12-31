@@ -27,7 +27,7 @@ const THEME = {
 };
 
 export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout, onPreviewPublic, onSwitchWorkspace }) => {
-  const { user, selectedDistrict, syncUserData, language, setLanguage, t } = useAuth();
+  const { user, selectedDistrict, syncUserData, language, setLanguage, t, tStatus, tRole, tCategory, tLocation, tError, formatDate, formatNumber } = useAuth();
 
   // Normalize initialTab: 'profile' maps to consolidated 'dashboard'
   const [activeTab, setActiveTab] = useState(
@@ -117,11 +117,11 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
   const handleSaveFulfilment = async (e) => {
     e.preventDefault();
     if (!user?.id) {
-      alert('User session not found.');
+      alert(t('portal_alertUserSessionNotFound'));
       return;
     }
     if (!fulfilmentForm.enable_online_payment && !fulfilmentForm.enable_cash_payment) {
-      alert('Please enable at least one payment method (Online Payment or Cash Payment).');
+      alert(t('portal_alertSelectPaymentMethod'));
       return;
     }
     setSavingFulfilment(true);
@@ -145,10 +145,10 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
           ...(res?.user || {}),
         });
       }
-      setFulfilmentSuccessMsg('Fulfilment preferences & payment options updated successfully! / पूर्तता पर्याय जतन झाले!');
+      setFulfilmentSuccessMsg(t('portal_fulfilmentSavedMsg'));
       setTimeout(() => setFulfilmentSuccessMsg(''), 5000);
     } catch (err) {
-      alert('Failed to save fulfilment preferences: ' + (err.message || 'Error occurred'));
+      alert(t('portal_alertSaveFulfilmentFailed', { error: err?.message ? tError(err) : t('portal_errorOccurred') }));
     } finally {
       setSavingFulfilment(false);
     }
@@ -390,7 +390,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
       await apiService.updateOrderStatus(orderId, newStatus);
       await loadDashboardData(true);
     } catch (err) {
-      alert('Failed to update order status: ' + (err.message || 'Error occurred'));
+      alert(t('portal_alertUpdateOrderStatusFailed', { error: err?.message ? tError(err) : t('portal_errorOccurred') }));
     } finally {
       setUpdatingOrderId(null);
     }
@@ -404,7 +404,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
       await apiService.updateOrderStatus(orderId, null, '', newPaymentStatus);
       await loadDashboardData(true);
     } catch (err) {
-      alert('Failed to update payment status: ' + (err.message || 'Error occurred'));
+      alert(t('portal_alertUpdatePaymentStatusFailed', { error: err?.message ? tError(err) : t('portal_errorOccurred') }));
     } finally {
       setUpdatingOrderId(null);
     }
@@ -414,7 +414,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
   const handleSaveProfile = async (e) => {
     e.preventDefault();
     if (!user?.id) {
-      alert('User session not found.');
+      alert(t('portal_alertUserSessionNotFound'));
       return;
     }
     setSavingProfile(true);
@@ -428,9 +428,9 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
         });
       }
       setIsEditProfileModalOpen(false);
-      alert('Business Profile updated successfully! / दुकान प्रोफाईल अद्ययावत झाली!');
+      alert(t('portal_alertProfileUpdated'));
     } catch (err) {
-      alert('Failed to update profile: ' + (err.message || 'Error'));
+      alert(t('portal_alertProfileUpdateFailed', { error: err?.message ? tError(err) : t('portal_errorOccurred') }));
     } finally {
       setSavingProfile(false);
     }
@@ -444,7 +444,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
 
     const parsedQty = parseInt(quantity, 10);
     if (isNaN(parsedQty) || parsedQty < 0) {
-      alert('Please enter a valid positive quantity.');
+      alert(t('portal_alertInvalidPositiveQty'));
       return;
     }
 
@@ -452,9 +452,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
 
     // Strict Negative Stock Prevention Check
     if (type === 'reduce' && parsedQty > currentQty) {
-      alert(
-        `Cannot reduce stock below 0! Current available stock is ${currentQty} units. You cannot reduce by ${parsedQty}.`
-      );
+      alert(t('portal_alertCannotReduceBelowZero', { current: currentQty, qty: parsedQty }));
       return;
     }
 
@@ -470,9 +468,9 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
       );
       await loadDashboardData(true);
       setIsStockModalOpen(false);
-      alert(`Stock successfully updated for '${product.name}'!`);
+      alert(t('portal_alertStockUpdated', { name: product.name }));
     } catch (err) {
-      alert(`Stock adjustment failed: ${err.message}`);
+      alert(t('portal_alertStockUpdateFailed', { error: tError(err) }));
     } finally {
       setUpdatingStock(false);
     }
@@ -513,7 +511,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
     const file = e.target.files && e.target.files[0];
     if (file) {
       if (file.size > 2 * 1024 * 1024) {
-        setAddFormError('Image size exceeds 2MB limit. Please choose a smaller image.');
+        setAddFormError(t('portal_errImageTooLarge'));
         return;
       }
       const reader = new FileReader();
@@ -537,27 +535,27 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
 
     const cleanName = (newProduct.name || '').trim();
     if (!cleanName) {
-      setAddFormError('Please enter a valid Product Name / उत्पादनाचे नाव.');
+      setAddFormError(t('portal_errEnterProductName'));
       return;
     }
 
     if (newProduct.category === 'Crop Protection') {
       if (!newProduct.subcategory || !['Pesticides', 'Fungicides', 'Insecticides'].includes(newProduct.subcategory)) {
-        setAddFormError('Please select a Subcategory for Crop Protection (Pesticides, Fungicides, or Insecticides). / कृपया पीक संरक्षणाचा उपप्रकार निवडा.');
+        setAddFormError(t('portal_errSelectSubcategory'));
         return;
       }
     }
 
     const priceNum = parseFloat(newProduct.price_per_plant);
     if (isNaN(priceNum) || priceNum <= 0) {
-      setAddFormError('Please enter a valid Price greater than ₹0.00 (decimals allowed, e.g. 125.50).');
+      setAddFormError(t('portal_errInvalidPrice'));
       return;
     }
 
     const qtyStr = String(newProduct.available_quantity).trim();
     const qtyNum = Number(qtyStr);
     if (!qtyStr || isNaN(qtyNum) || !Number.isInteger(qtyNum) || qtyNum < 0) {
-      setAddFormError('Please enter a valid whole number for Available Quantity / Stock (e.g. 10, 25, 100). Decimals and negative numbers are not allowed.');
+      setAddFormError(t('portal_errInvalidWholeQty'));
       return;
     }
 
@@ -584,9 +582,9 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
       setNewProduct(initialNewProduct);
       setImagePreview('');
       await loadDashboardData(true);
-      alert(`Product '${cleanName}' added successfully to your inventory! / उत्पादन साठ्यात समाविष्ट झाले!`);
+      alert(t('portal_alertProductAdded', { name: cleanName }));
     } catch (err) {
-      setAddFormError('Failed to add product: ' + (err.message || 'Error occurred.'));
+      setAddFormError(t('portal_errAddProductFailed', { error: err?.message ? tError(err) : t('portal_errorOccurred') }));
     } finally {
       setSubmittingProduct(false);
     }
@@ -629,7 +627,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
     const file = e.target.files && e.target.files[0];
     if (file) {
       if (file.size > 2 * 1024 * 1024) {
-        setEditFormError('Image size exceeds 2MB limit. Please choose a smaller image.');
+        setEditFormError(t('portal_errImageTooLarge'));
         return;
       }
       const reader = new FileReader();
@@ -661,27 +659,27 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
 
     const cleanName = (editingProduct.name || '').trim();
     if (!cleanName) {
-      setEditFormError('Please enter a valid Product Name / उत्पादनाचे नाव.');
+      setEditFormError(t('portal_errEnterProductName'));
       return;
     }
 
     if (editingProduct.category === 'Crop Protection') {
       if (!editingProduct.subcategory || !['Pesticides', 'Fungicides', 'Insecticides'].includes(editingProduct.subcategory)) {
-        setEditFormError('Please select a Subcategory for Crop Protection (Pesticides, Fungicides, or Insecticides). / कृपया पीक संरक्षणाचा उपप्रकार निवडा.');
+        setEditFormError(t('portal_errSelectSubcategory'));
         return;
       }
     }
 
     const priceNum = parseFloat(editingProduct.price_per_plant);
     if (isNaN(priceNum) || priceNum <= 0) {
-      setEditFormError('Please enter a valid Price greater than ₹0.00 (decimals allowed, e.g. 125.50).');
+      setEditFormError(t('portal_errInvalidPrice'));
       return;
     }
 
     const qtyStr = String(editingProduct.available_quantity).trim();
     const qtyNum = Number(qtyStr);
     if (!qtyStr || isNaN(qtyNum) || !Number.isInteger(qtyNum) || qtyNum < 0) {
-      setEditFormError('Please enter a valid whole number for Available Quantity. Decimals are not allowed.');
+      setEditFormError(t('portal_errInvalidEditQty'));
       return;
     }
 
@@ -717,9 +715,9 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
       }, activeToken);
       setIsEditProductModalOpen(false);
       await loadDashboardData(true);
-      alert(`Product '${cleanName}' updated successfully! / उत्पादन माहिती अद्ययावत झाली!`);
+      alert(t('portal_alertProductUpdated', { name: cleanName }));
     } catch (err) {
-      setEditFormError('Failed to update product: ' + err.message);
+      setEditFormError(t('portal_errUpdateProductFailed', { error: tError(err) }));
     } finally {
       setSubmittingEditProduct(false);
     }
@@ -736,9 +734,9 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
       const deletedName = productToDelete.name;
       setProductToDelete(null);
       await loadDashboardData(true);
-      alert(`Product '${deletedName}' removed successfully from inventory. / उत्पादन साठ्यातून हटवले गेले.`);
+      alert(t('portal_alertProductDeleted', { name: deletedName }));
     } catch (err) {
-      setDeleteError('Failed to delete product: ' + (err.message || 'Error occurred.'));
+      setDeleteError(t('portal_errDeleteProductFailed', { error: err?.message ? tError(err) : t('portal_errorOccurred') }));
     } finally {
       setDeletingProduct(false);
     }
@@ -763,7 +761,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
           primaryId: ord.id,
           orderNumber: match ? match[1] : (ord.order_number || `KL-${ord.id}`),
           userId: ord.user_id,
-          farmerName: ord.farmer_name || 'Farmer Member',
+          farmerName: ord.farmer_name || t('portal_farmerMemberFallback'),
           farmerPhone: ord.contact_phone || ord.farmer_phone || '',
           nurseryId: ord.nursery_id,
           status: ord.status,
@@ -953,7 +951,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
       const clean = String(dateStr).trim().replace(' ', 'T');
       const d = new Date(clean);
       if (isNaN(d.getTime())) return String(dateStr).slice(0, 16);
-      return d.toLocaleDateString('en-IN', {
+      return formatDate(d, {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
@@ -968,30 +966,30 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
   const getStatusBadgeStyle = (status) => {
     const s = (status || '').toLowerCase().trim();
     if (['booking confirmed', 'new order', 'confirmed'].includes(s)) {
-      return { bg: '#EFF6FF', color: '#1D4ED8', border: '#BFDBFE', label: 'Booking Confirmed' };
+      return { bg: '#EFF6FF', color: '#1D4ED8', border: '#BFDBFE', label: tStatus('Booking Confirmed') };
     }
     if (['processing', 'in progress', 'accepted'].includes(s)) {
-      return { bg: '#FEF3C7', color: '#B45309', border: '#FDE68A', label: 'Processing' };
+      return { bg: '#FEF3C7', color: '#B45309', border: '#FDE68A', label: tStatus('Processing') };
     }
     if (s.includes('pickup') || s === 'ready for pickup') {
-      return { bg: '#ECFDF5', color: THEME.secondary, border: THEME.softBorder, label: 'Ready for Pickup' };
+      return { bg: '#ECFDF5', color: THEME.secondary, border: THEME.softBorder, label: tStatus('Ready for Pickup') };
     }
     if (['dispatched', 'in transit', 'dispatch ready'].includes(s)) {
-      return { bg: '#EEF2FF', color: '#4338CA', border: '#C7D2FE', label: 'Dispatched' };
+      return { bg: '#EEF2FF', color: '#4338CA', border: '#C7D2FE', label: tStatus('Dispatched') };
     }
     if (['delivered', 'completed'].includes(s)) {
-      return { bg: '#ECFDF5', color: THEME.primary, border: THEME.softBorder, label: 'Delivered' };
+      return { bg: '#ECFDF5', color: THEME.primary, border: THEME.softBorder, label: tStatus('Delivered') };
     }
     if (s === 'collected') {
-      return { bg: '#ECFDF5', color: THEME.primary, border: THEME.softBorder, label: 'Collected' };
+      return { bg: '#ECFDF5', color: THEME.primary, border: THEME.softBorder, label: t('portal_statusCollected') };
     }
     if (s === 'cancelled') {
-      return { bg: '#FEF2F2', color: THEME.error, border: '#FECACA', label: 'Cancelled' };
+      return { bg: '#FEF2F2', color: THEME.error, border: '#FECACA', label: tStatus('Cancelled') };
     }
     if (s === 'rejected') {
-      return { bg: '#FEF2F2', color: THEME.error, border: '#FECACA', label: 'Rejected' };
+      return { bg: '#FEF2F2', color: THEME.error, border: '#FECACA', label: tStatus('Rejected') };
     }
-    return { bg: '#F1F5F9', color: '#475569', border: '#CBD5E1', label: status || 'Pending' };
+    return { bg: '#F1F5F9', color: '#475569', border: '#CBD5E1', label: tStatus(status || 'Pending') };
   };
 
   const getPaymentBadgeStyle = (booking) => {
@@ -1001,10 +999,10 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
         color: THEME.primary,
         border: THEME.softBorder,
         label: booking.isCashPayment
-          ? 'Paid (Cash)'
+          ? t('portal_statusPaidCash')
           : booking.paymentStatus === 'Settled'
-          ? 'Escrow Settled'
-          : 'Paid in Full',
+          ? t('portal_statusEscrowSettled')
+          : t('portal_statusPaidInFull'),
       };
     }
     if (booking.isCashPayment) {
@@ -1012,69 +1010,69 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
         bg: '#FEF3C7',
         color: '#B45309',
         border: '#FDE68A',
-        label: booking.isStorePickup ? 'Cash Pending at Shop' : 'Cash Pending on Delivery',
+        label: booking.isStorePickup ? t('portal_statusCashPendingShop') : t('portal_statusCashPendingDelivery'),
       };
     }
     return {
       bg: '#EFF6FF',
       color: '#1D4ED8',
       border: '#BFDBFE',
-      label: 'Escrow Advance Paid',
+      label: t('portal_statusEscrowAdvancePaid'),
     };
   };
 
   const getEmptyStateContent = () => {
     if (orderSearch) {
       return {
-        title: `No orders matching "${orderSearch}"`,
-        desc: 'We could not find any customer orders matching your search query. Try clearing the search term.',
+        title: t('portal_emptySearchOrdersTitle', { query: orderSearch }),
+        desc: t('portal_emptySearchOrdersDesc'),
       };
     }
     switch (orderStatusFilter) {
       case 'Booking Confirmed':
         return {
-          title: 'No new orders awaiting confirmation.',
-          desc: 'New orders placed by farmers in your region will appear here for you to accept or reject.',
+          title: t('portal_emptyConfirmedTitle'),
+          desc: t('portal_emptyConfirmedDesc'),
         };
       case 'Processing':
         return {
-          title: 'No orders are currently being packed or processed.',
-          desc: 'Accepted orders that are currently in preparation will appear here.',
+          title: t('portal_emptyProcessingTitle'),
+          desc: t('portal_emptyProcessingDesc'),
         };
       case 'Ready for Pickup':
         return {
-          title: 'No orders are currently waiting for pickup.',
-          desc: 'Store pickup orders marked ready for customer collection will appear here.',
+          title: t('portal_emptyPickupTitle'),
+          desc: t('portal_emptyPickupDesc'),
         };
       case 'Dispatched':
         return {
-          title: 'No orders are currently out for delivery.',
-          desc: 'Orders dispatched to delivery partners or transit vehicles will appear here.',
+          title: t('portal_emptyDispatchedTitle'),
+          desc: t('portal_emptyDispatchedDesc'),
         };
       case 'Delivered':
         return {
-          title: 'No delivered orders found.',
-          desc: 'Home delivery orders successfully delivered to farm locations will appear here.',
+          title: t('portal_emptyDeliveredTitle'),
+          desc: t('portal_emptyDeliveredDesc'),
         };
       case 'Collected':
         return {
-          title: 'No collected orders found.',
-          desc: 'Store pickup orders collected by buyers will appear here.',
+          title: t('portal_emptyCollectedTitle'),
+          desc: t('portal_emptyCollectedDesc'),
         };
       case 'Cancelled':
         return {
-          title: 'No cancelled orders found.',
-          desc: 'Orders cancelled by customers will appear here.',
+          title: t('portal_emptyCancelledTitle'),
+          desc: t('portal_emptyCancelledDesc'),
         };
       case 'Rejected':
         return {
-          title: 'No rejected orders found.',
-          desc: 'Orders rejected by your shop will appear here.',
+          title: t('portal_emptyRejectedTitle'),
+          desc: t('portal_emptyRejectedDesc'),
         };
       default:
         return {
-          title: 'No customer orders yet.',
-          desc: 'Incoming orders placed by farmers in your region will appear here.',
+          title: t('portal_emptyAllOrdersTitle'),
+          desc: t('portal_emptyAllOrdersDesc'),
         };
     }
   };
@@ -1159,7 +1157,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                 color: THEME.primary,
                 cursor: 'pointer',
               }}
-              title="Open Navigation Menu"
+              title={t('portal_openNavMenu')}
             >
               <Menu size={20} />
             </button>
@@ -1167,7 +1165,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: '18px', fontWeight: '800', color: THEME.textPrimary, letterSpacing: '-0.3px' }}>
-                  {user?.business_name || 'Ram Krushi Seva Kendra'}
+                  {user?.business_name || t('portal_defaultShopName')}
                 </span>
                 <span
                   style={{
@@ -1183,7 +1181,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                     border: `1px solid ${THEME.softBorder}`,
                   }}
                 >
-                  <ShieldCheck size={12} color={THEME.secondary} /> Certified MahaAgri Dealer
+                  <ShieldCheck size={12} color={THEME.secondary} /> {t('portal_certifiedMahaAgriDealer')}
                 </span>
               </div>
               <div
@@ -1197,11 +1195,11 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                   flexWrap: 'wrap',
                 }}
               >
-                <span>Proprietor: <strong style={{ color: THEME.textPrimary }}>{user?.name || 'Retailer Owner'}</strong></span>
+                <span>{t('portal_proprietor')}: <strong style={{ color: THEME.textPrimary }}>{user?.name || t('portal_retailerOwnerFallback')}</strong></span>
                 <span>•</span>
-                <span>License: <strong style={{ color: THEME.primary }}>{user?.license_no || 'MH-NSK-SEED-2026'}</strong></span>
+                <span>{t('portal_license')}: <strong style={{ color: THEME.primary }}>{user?.license_no || 'MH-NSK-SEED-2026'}</strong></span>
                 <span>•</span>
-                <span>District: <strong style={{ color: THEME.textPrimary }}>{user?.district || selectedDistrict || 'Nashik'}</strong></span>
+                <span>{t('district')}: <strong style={{ color: THEME.textPrimary }}>{tLocation(user?.district || selectedDistrict || 'Nashik')}</strong></span>
               </div>
             </div>
           </div>
@@ -1219,10 +1217,10 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                 color: THEME.primary,
                 fontWeight: '700',
               }}
-              title="Refresh Live Data"
+              title={t('portal_refreshLiveData')}
             >
               <RefreshCw size={14} className={refreshing ? 'spin' : ''} />
-              <span>{refreshing ? 'Syncing...' : 'Refresh'}</span>
+              <span>{refreshing ? t('portal_syncing') : t('refresh')}</span>
             </button>
             {onPreviewPublic && (
               <button
@@ -1241,10 +1239,10 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                   cursor: 'pointer',
                   transition: 'all 0.15s ease',
                 }}
-                title="Preview Shop Public Hub"
+                title={t('portal_previewShopPublicHub')}
               >
                 <Store size={14} color={THEME.secondary} />
-                <span>Preview Store</span>
+                <span>{t('portal_previewStore')}</span>
               </button>
             )}
           </div>
@@ -1255,8 +1253,8 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
           {loading ? (
             <div style={{ textAlign: 'center', padding: '80px 20px', color: THEME.textSecondary }}>
               <Loader2 size={36} className="spin" style={{ margin: '0 auto 12px', color: THEME.accent }} />
-              <div style={{ fontSize: '16px', fontWeight: '800', color: THEME.primary }}>Loading Seller Portal...</div>
-              <div style={{ fontSize: '13px', color: THEME.textSecondary, marginTop: '4px' }}>Connecting to MahaAgri input network</div>
+              <div style={{ fontSize: '16px', fontWeight: '800', color: THEME.primary }}>{t('portal_loadingSellerPortal')}</div>
+              <div style={{ fontSize: '13px', color: THEME.textSecondary, marginTop: '4px' }}>{t('portal_connectingMahaAgri')}</div>
             </div>
           ) : (
             <>
@@ -1305,7 +1303,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                         <div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                             <h2 style={{ fontSize: '20px', fontWeight: '800', color: THEME.textPrimary, margin: 0 }}>
-                              {user?.business_name || 'Ram Krushi Seva Kendra'}
+                              {user?.business_name || t('portal_defaultShopName')}
                             </h2>
                             <span
                               style={{
@@ -1321,11 +1319,11 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                 border: `1px solid ${THEME.softBorder}`,
                               }}
                             >
-                              <ShieldCheck size={13} color={THEME.secondary} /> MahaAgri Certified Dealer
+                              <ShieldCheck size={13} color={THEME.secondary} /> {t('portal_mahaAgriCertifiedDealer')}
                             </span>
                           </div>
                           <p style={{ fontSize: '13px', color: THEME.textSecondary, margin: '5px 0 0 0' }}>
-                            Authorized Agricultural Inputs, Certified Seeds, Fertilizers & Crop Protection Center
+                            {t('portal_authorizedCenterDesc')}
                           </p>
                         </div>
                       </div>
@@ -1349,7 +1347,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                           transition: 'all 0.15s ease',
                         }}
                       >
-                        <Edit3 size={15} /> Edit Business Profile
+                        <Edit3 size={15} /> {t('portal_editBusinessProfile')}
                       </button>
                     </div>
 
@@ -1367,25 +1365,25 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                     >
                       <div>
                         <div style={{ fontSize: '11px', fontWeight: '700', color: THEME.textSecondary, textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-                          Shop / Center Name
+                          {t('portal_shopCenterName')}
                         </div>
                         <div style={{ fontSize: '14px', fontWeight: '800', color: THEME.textPrimary, marginTop: '3px' }}>
-                          {user?.business_name || 'Ram Krushi Seva Kendra'}
+                          {user?.business_name || t('portal_defaultShopName')}
                         </div>
                       </div>
 
                       <div>
                         <div style={{ fontSize: '11px', fontWeight: '700', color: THEME.textSecondary, textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-                          Proprietor Name
+                          {t('portal_proprietorName')}
                         </div>
                         <div style={{ fontSize: '14px', fontWeight: '800', color: THEME.textPrimary, marginTop: '3px' }}>
-                          {user?.name || 'Retailer Owner'}
+                          {user?.name || t('portal_retailerOwnerFallback')}
                         </div>
                       </div>
 
                       <div>
                         <div style={{ fontSize: '11px', fontWeight: '700', color: THEME.textSecondary, textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-                          Dealer License Number
+                          {t('portal_dealerLicenseNumber')}
                         </div>
                         <div style={{ fontSize: '14px', fontWeight: '800', color: THEME.primary, marginTop: '3px' }}>
                           {user?.license_no || 'MH-NSK-SEED-2026'}
@@ -1394,7 +1392,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
 
                       <div>
                         <div style={{ fontSize: '11px', fontWeight: '700', color: THEME.textSecondary, textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-                          Contact Phone
+                          {t('portal_contactPhone')}
                         </div>
                         <div style={{ fontSize: '14px', fontWeight: '800', color: THEME.textPrimary, marginTop: '3px' }}>
                           {user?.phone || '9800000000'}
@@ -1403,7 +1401,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
 
                       <div>
                         <div style={{ fontSize: '11px', fontWeight: '700', color: THEME.textSecondary, textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-                          Registered Email
+                          {t('portal_registeredEmail')}
                         </div>
                         <div style={{ fontSize: '14px', fontWeight: '800', color: THEME.textPrimary, marginTop: '3px' }}>
                           {user?.email || 'dealer@krushilink.com'}
@@ -1412,10 +1410,10 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
 
                       <div>
                         <div style={{ fontSize: '11px', fontWeight: '700', color: THEME.textSecondary, textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-                          District / Location
+                          {t('portal_districtLocation')}
                         </div>
                         <div style={{ fontSize: '14px', fontWeight: '800', color: THEME.textPrimary, marginTop: '3px' }}>
-                          {user?.village_taluka ? `${user.village_taluka}, ` : ''}{user?.district || selectedDistrict || 'Nashik'}, Maharashtra
+                          {user?.village_taluka ? `${user.village_taluka}, ` : ''}{tLocation(user?.district || selectedDistrict || 'Nashik')}, {t('maharashtra')}
                         </div>
                       </div>
                     </div>
@@ -1425,9 +1423,9 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
                       <h3 style={{ fontSize: '16px', fontWeight: '800', color: THEME.textPrimary, display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
-                        <span>Today's Business Overview / आजचा व्यवसाय</span>
+                        <span>{t('portal_todaysBusinessOverview')}</span>
                         <span style={{ fontSize: '12px', fontWeight: '600', color: THEME.textSecondary }}>
-                          ({new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })})
+                          ({formatDate(new Date(), { day: 'numeric', month: 'short', year: 'numeric' })})
                         </span>
                       </h3>
                       <span
@@ -1441,7 +1439,9 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                           border: `1px solid ${THEME.softBorder}`,
                         }}
                       >
-                        {todayOrders.length} {todayOrders.length === 1 ? 'sale today' : 'sales today'}
+                        {todayOrders.length === 1
+                          ? t('portal_saleToday', { count: formatNumber(todayOrders.length) })
+                          : t('portal_salesToday', { count: formatNumber(todayOrders.length) })}
                       </span>
                     </div>
 
@@ -1464,7 +1464,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                           <span style={{ fontSize: '12px', fontWeight: '800', color: THEME.textSecondary, textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-                            Today's Sales
+                            {t('portal_todaysSales')}
                           </span>
                           <span style={{ color: THEME.primary, backgroundColor: THEME.lightMint, padding: '6px', borderRadius: '8px', border: `1px solid ${THEME.softBorder}` }}>
                             <TrendingUp size={18} />
@@ -1472,10 +1472,10 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                         </div>
                         <div>
                           <div style={{ fontSize: '26px', fontWeight: '900', color: THEME.textPrimary, marginTop: '8px', letterSpacing: '-0.5px' }}>
-                            ₹{todaySales.toLocaleString('en-IN')}
+                            ₹{formatNumber(todaySales)}
                           </div>
                           <div style={{ fontSize: '12px', color: THEME.textSecondary, marginTop: '4px' }}>
-                            Total value of orders placed today
+                            {t('portal_todaysSalesDesc')}
                           </div>
                         </div>
                       </div>
@@ -1498,7 +1498,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                           <span style={{ fontSize: '12px', fontWeight: '800', color: THEME.textSecondary, textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-                            Payment Received
+                            {t('portal_paymentReceived')}
                           </span>
                           <span style={{ color: THEME.secondary, backgroundColor: THEME.lightMint, padding: '6px', borderRadius: '8px', border: `1px solid ${THEME.softBorder}` }}>
                             <DollarSign size={18} />
@@ -1506,10 +1506,10 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                         </div>
                         <div>
                           <div style={{ fontSize: '26px', fontWeight: '900', color: THEME.secondary, marginTop: '8px', letterSpacing: '-0.5px' }}>
-                            ₹{todayPaymentReceived.toLocaleString('en-IN')}
+                            ₹{formatNumber(todayPaymentReceived)}
                           </div>
                           <div style={{ fontSize: '12px', color: THEME.textSecondary, marginTop: '4px' }}>
-                            Actual advance / cash collected
+                            {t('portal_paymentReceivedDesc')}
                           </div>
                         </div>
                       </div>
@@ -1532,7 +1532,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                           <span style={{ fontSize: '12px', fontWeight: '800', color: THEME.textSecondary, textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-                            Outstanding / Udhar
+                            {t('portal_outstandingBalance')}
                           </span>
                           <span style={{ color: '#d97706', backgroundColor: '#fef3c7', padding: '6px', borderRadius: '8px', border: '1px solid #fde68a' }}>
                             <Clock size={18} />
@@ -1540,10 +1540,10 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                         </div>
                         <div>
                           <div style={{ fontSize: '26px', fontWeight: '900', color: '#b45309', marginTop: '8px', letterSpacing: '-0.5px' }}>
-                            ₹{todayOutstanding.toLocaleString('en-IN')}
+                            ₹{formatNumber(todayOutstanding)}
                           </div>
                           <div style={{ fontSize: '12px', color: THEME.textSecondary, marginTop: '4px' }}>
-                            Unpaid balance due on delivery
+                            {t('portal_outstandingBalanceDesc')}
                           </div>
                         </div>
                       </div>
@@ -1566,7 +1566,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                           <span style={{ fontSize: '12px', fontWeight: '800', color: THEME.textSecondary, textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-                            Products Sold Today
+                            {t('portal_productsSoldToday')}
                           </span>
                           <span style={{ color: THEME.primary, backgroundColor: THEME.lightMint, padding: '6px', borderRadius: '8px', border: `1px solid ${THEME.softBorder}` }}>
                             <Package size={18} />
@@ -1574,11 +1574,11 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                         </div>
                         <div>
                           <div style={{ fontSize: '26px', fontWeight: '900', color: THEME.textPrimary, marginTop: '8px', letterSpacing: '-0.5px' }}>
-                            {todayUnitsSold.toLocaleString('en-IN')}{' '}
-                            <span style={{ fontSize: '15px', fontWeight: '700', color: THEME.textSecondary }}>units / नग</span>
+                            {formatNumber(todayUnitsSold)}{' '}
+                            <span style={{ fontSize: '15px', fontWeight: '700', color: THEME.textSecondary }}>{t('portal_unitsLabel')}</span>
                           </div>
                           <div style={{ fontSize: '12px', color: THEME.textSecondary, marginTop: '4px' }}>
-                            Total item units booked today
+                            {t('portal_productsSoldTodayDesc')}
                           </div>
                         </div>
                       </div>
@@ -1598,10 +1598,10 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '10px' }}>
                       <div>
                         <h3 style={{ fontSize: '16px', fontWeight: '800', color: THEME.textPrimary, margin: 0 }}>
-                          Today's Sold Products / आज विक्री झालेली उत्पादने
+                          {t('portal_todaysSoldProducts')}
                         </h3>
                         <p style={{ fontSize: '12.5px', color: THEME.textSecondary, margin: '4px 0 0 0' }}>
-                          Real-time breakdown of items booked and payments received today
+                          {t('portal_todaysSoldProductsDesc')}
                         </p>
                       </div>
 
@@ -1622,7 +1622,9 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                             cursor: 'pointer',
                           }}
                         >
-                          {showRecentInDashboard ? 'Hide Previous Orders' : `View Recent Store Sales (${orders.slice(0, 5).length})`}
+                          {showRecentInDashboard
+                            ? t('portal_hidePreviousOrders')
+                            : t('portal_viewRecentStoreSales', { count: orders.slice(0, 5).length })}
                         </button>
                       )}
                     </div>
@@ -1653,10 +1655,10 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                           <ShoppingCart size={28} color={THEME.secondary} />
                         </div>
                         <div style={{ fontSize: '15px', fontWeight: '800', color: THEME.textPrimary }}>
-                          No products sold yet today.
+                          {t('portal_noProductsSoldToday')}
                         </div>
                         <div style={{ fontSize: '13px', color: THEME.textSecondary, marginTop: '6px', maxWidth: '480px', margin: '6px auto 0', lineHeight: 1.5 }}>
-                          When farmers purchase seeds, fertilizers or tools from your shop today, the live sale details and payment status will appear here instantly.
+                          {t('portal_noProductsSoldTodayDesc')}
                         </div>
                         {orders.length > 0 && (
                           <button
@@ -1676,7 +1678,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                               cursor: 'pointer',
                             }}
                           >
-                            Inspect Recent Store Orders ({orders.length}) →
+                            {t('portal_inspectRecentStoreOrders', { count: orders.length })}
                           </button>
                         )}
                       </div>
@@ -1685,13 +1687,13 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
                           <thead>
                             <tr style={{ borderBottom: `2px solid ${THEME.softBorder}`, color: THEME.primary, backgroundColor: THEME.lightMint }}>
-                              <th style={{ padding: '12px 14px', fontWeight: '800', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.4px', borderRadius: '8px 0 0 0' }}>Order #</th>
-                              <th style={{ padding: '12px 14px', fontWeight: '800', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Product Name</th>
-                              <th style={{ padding: '12px 14px', fontWeight: '800', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Category</th>
-                              <th style={{ padding: '12px 14px', fontWeight: '800', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.4px', textAlign: 'center' }}>Quantity</th>
-                              <th style={{ padding: '12px 14px', fontWeight: '800', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.4px', textAlign: 'right' }}>Order Amount</th>
-                              <th style={{ padding: '12px 14px', fontWeight: '800', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Payment Status</th>
-                              <th style={{ padding: '12px 14px', fontWeight: '800', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.4px', borderRadius: '0 8px 0 0' }}>Order Status</th>
+                              <th style={{ padding: '12px 14px', fontWeight: '800', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.4px', borderRadius: '8px 0 0 0' }}>{t('portal_orderNumberCol')}</th>
+                              <th style={{ padding: '12px 14px', fontWeight: '800', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.4px' }}>{t('portal_productName')}</th>
+                              <th style={{ padding: '12px 14px', fontWeight: '800', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.4px' }}>{t('portal_categoryCol')}</th>
+                              <th style={{ padding: '12px 14px', fontWeight: '800', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.4px', textAlign: 'center' }}>{t('quantityLabel')}</th>
+                              <th style={{ padding: '12px 14px', fontWeight: '800', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.4px', textAlign: 'right' }}>{t('portal_orderAmountCol')}</th>
+                              <th style={{ padding: '12px 14px', fontWeight: '800', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.4px' }}>{t('portal_paymentStatusCol')}</th>
+                              <th style={{ padding: '12px 14px', fontWeight: '800', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.4px', borderRadius: '0 8px 0 0' }}>{t('portal_orderStatusCol')}</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -1702,21 +1704,21 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
 
                               // Payment Status logic
                               let paymentBadge = {
-                                label: 'Unpaid / Udhar',
+                                label: t('portal_unpaidCredit'),
                                 color: THEME.error,
                                 bg: '#FEE2E2',
                                 border: '#FECACA',
                               };
                               if (receivedAmt >= totalAmt && totalAmt > 0) {
                                 paymentBadge = {
-                                  label: 'Fully Paid',
+                                  label: t('portal_fullyPaid'),
                                   color: THEME.primary,
                                   bg: THEME.lightMint,
                                   border: THEME.softBorder,
                                 };
                               } else if (receivedAmt > 0 && receivedAmt < totalAmt) {
                                 paymentBadge = {
-                                  label: `Partially Paid (₹${unpaidBalance} Udhar)`,
+                                  label: t('portal_partiallyPaidDue', { amount: formatNumber(unpaidBalance) }),
                                   color: '#B45309',
                                   bg: '#FEF3C7',
                                   border: '#FDE68A',
@@ -1745,14 +1747,14 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                         border: `1px solid ${THEME.softBorder}`,
                                       }}
                                     >
-                                      {ord.category || (isSeedCategory({ name: ord.crop_name }) ? 'Seeds' : 'Agri Inputs')}
+                                      {ord.category ? tCategory(ord.category) : (isSeedCategory({ name: ord.crop_name }) ? t('portal_catSeeds') : t('portal_agriInputs'))}
                                     </span>
                                   </td>
                                   <td style={{ padding: '14px', textAlign: 'center', fontWeight: '800', color: THEME.textPrimary }}>
-                                    {ord.quantity}
+                                    {formatNumber(ord.quantity)}
                                   </td>
                                   <td style={{ padding: '14px', textAlign: 'right', fontWeight: '800', color: THEME.textPrimary }}>
-                                    ₹{totalAmt.toLocaleString('en-IN')}
+                                    ₹{formatNumber(totalAmt)}
                                   </td>
                                   <td style={{ padding: '14px' }}>
                                     <span
@@ -1805,7 +1807,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                         }`,
                                       }}
                                     >
-                                      {ord.status}
+                                      {tStatus(ord.status)}
                                     </span>
                                   </td>
                                 </tr>
@@ -1830,10 +1832,10 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '10px' }}>
                       <div>
                         <h3 style={{ fontSize: '16px', fontWeight: '800', color: THEME.textPrimary, margin: 0 }}>
-                          Category-wise Stock / गटवार साठा
+                          {t('portal_categoryWiseStock')}
                         </h3>
                         <p style={{ fontSize: '12.5px', color: THEME.textSecondary, margin: '4px 0 0 0' }}>
-                          Available agricultural inputs grouped by category with inventory actions
+                          {t('portal_categoryWiseStockDesc')}
                         </p>
                       </div>
 
@@ -1854,7 +1856,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                           transition: 'all 0.15s ease',
                         }}
                       >
-                        <Package size={15} /> Open Inventory Hub →
+                        <Package size={15} /> {t('portal_openInventoryHub')}
                       </button>
                     </div>
 
@@ -1891,7 +1893,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                 <Sprout size={20} />
                               </div>
                               <span style={{ fontSize: '15px', fontWeight: '800', color: THEME.primary }}>
-                                Seeds (बियाणे)
+                                {t('portal_catSeeds')}
                               </span>
                             </div>
                             <span
@@ -1905,16 +1907,16 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                 border: `1px solid ${THEME.softBorder}`,
                               }}
                             >
-                              {seedProducts.length} varieties
+                              {t('portal_varietiesCount', { count: formatNumber(seedProducts.length) })}
                             </span>
                           </div>
 
                           <div style={{ marginTop: '14px' }}>
                             <div style={{ fontSize: '24px', fontWeight: '900', color: THEME.primary }}>
-                              {seedStockQty.toLocaleString('en-IN')}
+                              {formatNumber(seedStockQty)}
                             </div>
                             <div style={{ fontSize: '12px', color: THEME.secondary, fontWeight: '700', marginTop: '2px' }}>
-                              packets available in stock (पाकिटे साठा)
+                              {t('portal_packetsInStock')}
                             </div>
                           </div>
                         </div>
@@ -1942,7 +1944,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                             transition: 'all 0.15s ease',
                           }}
                         >
-                          Manage Seeds in Inventory →
+                          {t('portal_manageSeedsInventory')}
                         </button>
                       </div>
 
@@ -1978,7 +1980,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                 <Layers size={20} />
                               </div>
                               <span style={{ fontSize: '15px', fontWeight: '800', color: THEME.primary }}>
-                                Fertilizers (खते)
+                                {t('portal_catFertilizers')}
                               </span>
                             </div>
                             <span
@@ -1992,16 +1994,16 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                 border: `1px solid ${THEME.softBorder}`,
                               }}
                             >
-                              {fertilizerProducts.length} items
+                              {t('portal_itemsCount', { count: formatNumber(fertilizerProducts.length) })}
                             </span>
                           </div>
 
                           <div style={{ marginTop: '14px' }}>
                             <div style={{ fontSize: '24px', fontWeight: '900', color: THEME.secondary }}>
-                              {fertilizerStockQty.toLocaleString('en-IN')}
+                              {formatNumber(fertilizerStockQty)}
                             </div>
                             <div style={{ fontSize: '12px', color: THEME.secondary, fontWeight: '700', marginTop: '2px' }}>
-                              bags / litres available (बॅग व लिटर)
+                              {t('portal_bagsLitresAvailable')}
                             </div>
                           </div>
                         </div>
@@ -2029,7 +2031,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                             transition: 'all 0.15s ease',
                           }}
                         >
-                          Manage Fertilizers in Inventory →
+                          {t('portal_manageFertilizersInventory')}
                         </button>
                       </div>
 
@@ -2065,7 +2067,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                 <ShieldCheck size={20} />
                               </div>
                               <span style={{ fontSize: '15px', fontWeight: '800', color: THEME.primary }}>
-                                Crop Protection (पीक संरक्षण)
+                                {t('portal_catCropProtection')}
                               </span>
                             </div>
                             <span
@@ -2079,16 +2081,16 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                 border: `1px solid ${THEME.softBorder}`,
                               }}
                             >
-                              {cropProtectionProducts.length} items
+                              {t('portal_itemsCount', { count: formatNumber(cropProtectionProducts.length) })}
                             </span>
                           </div>
 
                           <div style={{ marginTop: '14px' }}>
                             <div style={{ fontSize: '24px', fontWeight: '900', color: THEME.primary }}>
-                              {cropProtectionStockQty.toLocaleString('en-IN')}
+                              {formatNumber(cropProtectionStockQty)}
                             </div>
                             <div style={{ fontSize: '12px', color: THEME.secondary, fontWeight: '700', marginTop: '2px' }}>
-                              bottles / packets available (बाटल्या व पाकिटे साठा)
+                              {t('portal_bottlesPacketsAvailable')}
                             </div>
                           </div>
                         </div>
@@ -2116,7 +2118,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                             transition: 'all 0.15s ease',
                           }}
                         >
-                          Manage Crop Protection in Inventory →
+                          {t('portal_manageCropProtectionInventory')}
                         </button>
                       </div>
                     </div>
@@ -2133,10 +2135,10 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '12px' }}>
                     <div>
                       <h3 style={{ fontSize: '18px', fontWeight: '800', color: THEME.textPrimary, margin: 0 }}>
-                        Customer Orders Management / ग्राहक ऑर्डर्स व्यवस्थापन
+                        {t('portal_customerOrdersMgmt')}
                       </h3>
                       <p style={{ fontSize: '13px', color: THEME.textSecondary, margin: '4px 0 0 0' }}>
-                        Review live farmer bookings, verify escrow advance, and manage delivery fulfillment
+                        {t('portal_customerOrdersMgmtDesc')}
                       </p>
                     </div>
 
@@ -2145,25 +2147,25 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                       disabled={refreshing}
                       className="btn btn-secondary btn-sm"
                       style={{ fontSize: '12px', padding: '6px 12px', display: 'flex', alignItems: 'center', gap: '6px' }}
-                      title="Refresh Orders"
+                      title={t('portal_refreshOrders')}
                     >
                       <RefreshCw size={13} className={refreshing ? 'spin' : ''} />
-                      <span>{refreshing ? 'Refreshing...' : 'Refresh'}</span>
+                      <span>{refreshing ? t('portal_refreshing') : t('refresh')}</span>
                     </button>
                   </div>
 
                   {/* Status Filter Chips with Live Accurate Counts */}
                   <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '16px' }}>
                     {[
-                      { id: 'all', label: 'All Orders' },
-                      { id: 'Booking Confirmed', label: 'Booking Confirmed' },
-                      { id: 'Processing', label: 'Processing' },
-                      { id: 'Ready for Pickup', label: 'Ready for Pickup' },
-                      { id: 'Dispatched', label: 'Dispatched' },
-                      { id: 'Delivered', label: 'Delivered' },
-                      { id: 'Collected', label: 'Collected' },
-                      { id: 'Cancelled', label: 'Cancelled' },
-                      { id: 'Rejected', label: 'Rejected' },
+                      { id: 'all', label: t('portal_allOrders') },
+                      { id: 'Booking Confirmed', label: tStatus('Booking Confirmed') },
+                      { id: 'Processing', label: tStatus('Processing') },
+                      { id: 'Ready for Pickup', label: tStatus('Ready for Pickup') },
+                      { id: 'Dispatched', label: tStatus('Dispatched') },
+                      { id: 'Delivered', label: tStatus('Delivered') },
+                      { id: 'Collected', label: t('portal_statusCollected') },
+                      { id: 'Cancelled', label: tStatus('Cancelled') },
+                      { id: 'Rejected', label: tStatus('Rejected') },
                     ].map((tab) => {
                       const count = bookingCountsByStatus[tab.id] !== undefined ? bookingCountsByStatus[tab.id] : 0;
                       const isActive = orderStatusFilter === tab.id;
@@ -2222,7 +2224,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                       <Search size={14} color="#94a3b8" style={{ position: 'absolute', left: '10px', top: '10px' }} />
                       <input
                         type="text"
-                        placeholder="Search by Order ID, Farmer Name, Phone, Item..."
+                        placeholder={t('portal_searchOrdersPlaceholder')}
                         value={orderSearch}
                         onChange={(e) => setOrderSearch(e.target.value)}
                         className="form-control"
@@ -2256,16 +2258,16 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                         className="form-control"
                         style={{ width: 'auto', padding: '6px 12px', fontSize: '12.5px', borderRadius: '8px' }}
                       >
-                        <option value="all">All Dates / सर्व तारखा</option>
-                        <option value="today">Today / आज</option>
-                        <option value="week">Last 7 Days / मागील ७ दिवस</option>
-                        <option value="month">Last 30 Days / मागील ३० दिवस</option>
+                        <option value="all">{t('portal_allDates')}</option>
+                        <option value="today">{t('portal_today')}</option>
+                        <option value="week">{t('portal_last7Days')}</option>
+                        <option value="month">{t('portal_last30Days')}</option>
                       </select>
                     </div>
 
                     {/* Active Count Summary */}
                     <div style={{ marginLeft: 'auto', fontSize: '12.5px', color: THEME.textSecondary, fontWeight: '600' }}>
-                      Showing <strong>{filteredBookings.length}</strong> of <strong>{groupedBookings.length}</strong> bookings
+                      {t('portal_showingBookings', { filtered: formatNumber(filteredBookings.length), total: formatNumber(groupedBookings.length) })}
                     </div>
 
                     {/* Clear Filters Button */}
@@ -2279,7 +2281,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                         className="btn btn-secondary btn-sm"
                         style={{ fontSize: '11.5px', padding: '5px 10px', borderRadius: '6px' }}
                       >
-                        Clear Filters
+                        {t('clearFilters')}
                       </button>
                     )}
                   </div>
@@ -2311,7 +2313,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                             backgroundColor: THEME.lightMint,
                           }}
                         >
-                          Reset Filters & Show All Orders
+                          {t('portal_resetFiltersShowAll')}
                         </button>
                       )}
                     </div>
@@ -2366,46 +2368,46 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                       border: `1px solid ${THEME.softBorder}`,
                                     }}
                                   >
-                                    📦 {b.items.length} Items Booking
+                                      📦 {t('portal_itemsBookingCount', { count: formatNumber(b.items.length) })}
+                                    </span>
+                                  )}
+
+                                  {/* Fulfilment Badge */}
+                                  <span
+                                    style={{
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '4px',
+                                      fontSize: '11px',
+                                      fontWeight: '700',
+                                      padding: '2px 9px',
+                                      borderRadius: '999px',
+                                      backgroundColor: b.isStorePickup ? THEME.lightMint : '#EFF6FF',
+                                      color: b.isStorePickup ? THEME.primary : '#1D4ED8',
+                                      border: `1px solid ${b.isStorePickup ? THEME.softBorder : '#BFDBFE'}`,
+                                    }}
+                                  >
+                                    {b.isStorePickup ? <Store size={11} /> : <Truck size={11} />}
+                                    <span>{b.isStorePickup ? tStatus('Store Pickup') : tStatus('Home Delivery')}</span>
                                   </span>
-                                )}
 
-                                {/* Fulfilment Badge */}
-                                <span
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '4px',
-                                    fontSize: '11px',
-                                    fontWeight: '700',
-                                    padding: '2px 9px',
-                                    borderRadius: '999px',
-                                    backgroundColor: b.isStorePickup ? THEME.lightMint : '#EFF6FF',
-                                    color: b.isStorePickup ? THEME.primary : '#1D4ED8',
-                                    border: `1px solid ${b.isStorePickup ? THEME.softBorder : '#BFDBFE'}`,
-                                  }}
-                                >
-                                  {b.isStorePickup ? <Store size={11} /> : <Truck size={11} />}
-                                  <span>{b.isStorePickup ? 'Store Pickup' : 'Home Delivery'}</span>
-                                </span>
-
-                                {/* Payment Method Badge */}
-                                <span
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '4px',
-                                    fontSize: '11px',
-                                    fontWeight: '700',
-                                    padding: '2px 9px',
-                                    borderRadius: '999px',
-                                    backgroundColor: b.isCashPayment ? '#FEF3C7' : THEME.lightMint,
-                                    color: b.isCashPayment ? '#B45309' : THEME.secondary,
-                                    border: `1px solid ${b.isCashPayment ? '#FDE68A' : THEME.softBorder}`,
-                                  }}
-                                >
-                                  <span>{b.paymentMethod}</span>
-                                </span>
+                                  {/* Payment Method Badge */}
+                                  <span
+                                    style={{
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '4px',
+                                      fontSize: '11px',
+                                      fontWeight: '700',
+                                      padding: '2px 9px',
+                                      borderRadius: '999px',
+                                      backgroundColor: b.isCashPayment ? '#FEF3C7' : THEME.lightMint,
+                                      color: b.isCashPayment ? '#B45309' : THEME.secondary,
+                                      border: `1px solid ${b.isCashPayment ? '#FDE68A' : THEME.softBorder}`,
+                                    }}
+                                  >
+                                    <span>{tStatus(b.paymentMethod)}</span>
+                                  </span>
 
                                 {/* Payment Status Badge */}
                                 <span
@@ -2449,10 +2451,10 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                   onClick={() => setSelectedOrderDetails(b)}
                                   className="btn btn-secondary btn-sm"
                                   style={{ fontSize: '11px', padding: '3px 8px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                                  title="View Complete Booking Details"
+                                  title={t('portal_viewBookingDetailsTitle')}
                                 >
                                   <FileText size={12} />
-                                  <span>Details</span>
+                                  <span>{t('portal_detailsBtn')}</span>
                                 </button>
                               </div>
                             </div>
@@ -2524,7 +2526,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                             {item.crop_name}
                                           </div>
                                           <div style={{ fontSize: '11px', color: THEME.textSecondary, marginTop: '2px' }}>
-                                            <span>{item.variety || 'Standard Grade'}</span>
+                                            <span>{item.variety || t('portal_standardGrade')}</span>
                                             {item.root_health_grade && (
                                               <span> • {String(item.root_health_grade).replace(/^Pack:\s*/i, '')}</span>
                                             )}
@@ -2536,7 +2538,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                             ₹{itemSubtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                                           </div>
                                           <div style={{ fontSize: '11px', color: THEME.textSecondary, marginTop: '1px' }}>
-                                            ₹{itemPrice.toLocaleString('en-IN', { minimumFractionDigits: 2 })} × {itemQty} units
+                                            ₹{itemPrice.toLocaleString('en-IN', { minimumFractionDigits: 2 })} × {formatNumber(itemQty)} {t('portal_unitsLabel')}
                                           </div>
                                         </div>
                                       </div>
@@ -2559,9 +2561,9 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                   }}
                                 >
                                   <div>
-                                    Customer: <strong style={{ color: THEME.textPrimary }}>{b.farmerName}</strong>
+                                    {t('portal_customerLabel')}: <strong style={{ color: THEME.textPrimary }}>{b.farmerName}</strong>
                                     {' • '}
-                                    Contact:{' '}
+                                    {t('portal_contactLabel')}:{' '}
                                     {b.farmerPhone ? (
                                       <a
                                         href={`tel:${b.farmerPhone}`}
@@ -2571,7 +2573,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                         {b.farmerPhone}
                                       </a>
                                     ) : (
-                                      <span style={{ color: '#94a3b8' }}>On file</span>
+                                      <span style={{ color: '#94a3b8' }}>{t('portal_onFile')}</span>
                                     )}
                                   </div>
 
@@ -2579,16 +2581,16 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                     <div style={{ color: THEME.primary, display: 'flex', alignItems: 'center', gap: '6px' }}>
                                       <Store size={13} style={{ flexShrink: 0 }} />
                                       <span>
-                                        Pickup Counter: <strong>{user?.pickup_address || user?.address || 'Shop Front Counter'}</strong>
-                                        {b.pickupInstructions ? ` • Instructions: ${b.pickupInstructions}` : ''}
+                                        {t('portal_pickupCounter')}: <strong>{user?.pickup_address || user?.address || t('portal_shopFrontCounter')}</strong>
+                                        {b.pickupInstructions ? ` • ${t('portal_instructionsLabel')}: ${b.pickupInstructions}` : ''}
                                       </span>
                                     </div>
                                   ) : (
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                                       <MapPin size={13} style={{ flexShrink: 0, color: THEME.secondary }} />
                                       <span>
-                                        Farm Delivery Address: <strong style={{ color: THEME.textPrimary }}>{b.deliveryAddress || b.deliveryDistrict || 'District on file'}</strong>
-                                        {b.deliveryFee > 0 ? ` (Includes ₹${b.deliveryFee.toLocaleString('en-IN')} delivery fee)` : ''}
+                                        {t('portal_farmDeliveryAddress')}: <strong style={{ color: THEME.textPrimary }}>{b.deliveryAddress || tLocation(b.deliveryDistrict) || t('portal_districtOnFile')}</strong>
+                                        {b.deliveryFee > 0 ? ` ${t('portal_includesDeliveryFee', { fee: formatNumber(b.deliveryFee) })}` : ''}
                                       </span>
                                     </div>
                                   )}
@@ -2596,23 +2598,23 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
 
                                 {/* Financial Summary */}
                                 <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', alignItems: 'center', fontSize: '11.5px' }}>
-                                  <span>Items Subtotal: <strong>₹{b.itemsSubtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></span>
+                                  <span>{t('portal_itemsSubtotal')}: <strong>₹{b.itemsSubtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></span>
                                   {b.deliveryFee > 0 && (
-                                    <span>Delivery Fee: <strong>₹{b.deliveryFee.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></span>
+                                    <span>{t('portal_deliveryFee')}: <strong>₹{b.deliveryFee.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></span>
                                   )}
                                   {!b.isCashPayment && (
                                     <span style={{ color: THEME.secondary, fontWeight: '700' }}>
-                                      Escrow Advance: ₹{b.advanceEscrowPaid.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                                      {t('portal_escrowAdvance')}: ₹{b.advanceEscrowPaid.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                                     </span>
                                   )}
                                   {b.balanceDue > 0 ? (
                                     <span style={{ color: '#D97706', fontWeight: '700' }}>
-                                      {b.isCashPayment ? (b.isStorePickup ? 'Due in Cash at Store: ' : 'Due in Cash on Delivery: ') : 'Due upon Delivery: '}
+                                      {b.isCashPayment ? (b.isStorePickup ? t('portal_dueCashAtStore') : t('portal_dueCashOnDelivery')) : t('portal_dueUponDelivery')}
                                       ₹{b.balanceDue.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                                     </span>
                                   ) : (
                                     <span style={{ color: THEME.primary, fontWeight: '800' }}>
-                                      ✓ Fully Paid
+                                      ✓ {t('portal_fullyPaid')}
                                     </span>
                                   )}
                                 </div>
@@ -2625,7 +2627,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                     ₹{b.grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                                   </div>
                                   <div style={{ fontSize: '11px', color: THEME.textSecondary, marginTop: '2px' }}>
-                                    Total Units: <strong>{b.totalUnits}</strong>
+                                    {t('portal_totalUnits')}: <strong>{formatNumber(b.totalUnits)}</strong>
                                   </div>
                                 </div>
 
@@ -2642,7 +2644,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                             className="btn btn-primary btn-sm"
                                             style={{ flex: 1, fontWeight: '700', fontSize: '11.5px', padding: '6px 10px', backgroundColor: THEME.primary, borderColor: THEME.primary }}
                                           >
-                                            {isUpdating ? <Loader2 size={13} className="spin" /> : 'Start Processing'}
+                                            {isUpdating ? <Loader2 size={13} className="spin" /> : t('portal_startProcessing')}
                                           </button>
                                           <button
                                             disabled={isUpdating}
@@ -2650,7 +2652,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                             className="btn btn-secondary btn-sm"
                                             style={{ color: THEME.error, borderColor: '#fca5a5', padding: '6px 10px', fontSize: '11.5px' }}
                                           >
-                                            Reject
+                                            {t('reject')}
                                           </button>
                                         </div>
                                       )}
@@ -2662,7 +2664,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                           className="btn btn-primary btn-sm"
                                           style={{ backgroundColor: THEME.secondary, borderColor: THEME.secondary, fontWeight: '700', fontSize: '12px' }}
                                         >
-                                          {isUpdating ? <Loader2 size={14} className="spin" /> : '✓ Mark Ready for Pickup'}
+                                          {isUpdating ? <Loader2 size={14} className="spin" /> : t('portal_markReadyForPickup')}
                                         </button>
                                       )}
 
@@ -2673,7 +2675,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                           className="btn btn-primary btn-sm"
                                           style={{ backgroundColor: THEME.primary, borderColor: THEME.primary, fontWeight: '800', fontSize: '12px' }}
                                         >
-                                          {isUpdating ? <Loader2 size={14} className="spin" /> : '✓ Confirm Handover / Collected'}
+                                          {isUpdating ? <Loader2 size={14} className="spin" /> : t('portal_confirmHandoverCollected')}
                                         </button>
                                       )}
 
@@ -2690,7 +2692,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                             border: `1px solid ${THEME.softBorder}`,
                                           }}
                                         >
-                                          ✓ Order Collected by Buyer
+                                          {t('portal_orderCollectedByBuyer')}
                                         </span>
                                       )}
                                     </>
@@ -2705,7 +2707,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                             className="btn btn-primary btn-sm"
                                             style={{ flex: 1, fontWeight: '700', fontSize: '11.5px', padding: '6px 10px', backgroundColor: THEME.primary, borderColor: THEME.primary }}
                                           >
-                                            {isUpdating ? <Loader2 size={13} className="spin" /> : 'Accept Order'}
+                                            {isUpdating ? <Loader2 size={13} className="spin" /> : t('portal_acceptOrder')}
                                           </button>
                                           <button
                                             disabled={isUpdating}
@@ -2713,7 +2715,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                             className="btn btn-secondary btn-sm"
                                             style={{ color: THEME.error, borderColor: '#fca5a5', padding: '6px 10px', fontSize: '11.5px' }}
                                           >
-                                            Reject
+                                            {t('reject')}
                                           </button>
                                         </div>
                                       )}
@@ -2725,7 +2727,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                           className="btn btn-primary btn-sm"
                                           style={{ backgroundColor: THEME.secondary, borderColor: THEME.secondary, fontWeight: '700', fontSize: '12px' }}
                                         >
-                                          {isUpdating ? <Loader2 size={14} className="spin" /> : '🚚 Mark Dispatched'}
+                                          {isUpdating ? <Loader2 size={14} className="spin" /> : t('portal_markDispatched')}
                                         </button>
                                       )}
 
@@ -2736,7 +2738,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                           className="btn btn-primary btn-sm"
                                           style={{ backgroundColor: THEME.primary, borderColor: THEME.primary, fontWeight: '800', fontSize: '12px' }}
                                         >
-                                          {isUpdating ? <Loader2 size={14} className="spin" /> : '✓ Confirm Delivered'}
+                                          {isUpdating ? <Loader2 size={14} className="spin" /> : t('portal_confirmDelivered')}
                                         </button>
                                       )}
 
@@ -2753,7 +2755,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                             border: `1px solid ${THEME.softBorder}`,
                                           }}
                                         >
-                                          ✓ Order Delivered to Farm
+                                          {t('portal_orderDeliveredToFarm')}
                                         </span>
                                       )}
                                     </>
@@ -2773,7 +2775,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                         border: '1px solid #FECACA',
                                       }}
                                     >
-                                      {b.status === 'Cancelled' ? '✕ Order Cancelled' : '✕ Order Rejected'}
+                                      {b.status === 'Cancelled' ? t('portal_orderCancelledBanner') : t('portal_orderRejectedBanner')}
                                     </span>
                                   )}
 
@@ -2795,7 +2797,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                         gap: '4px',
                                       }}
                                     >
-                                      {isUpdating ? <Loader2 size={13} className="spin" /> : '💵 Confirm Cash Received'}
+                                      {isUpdating ? <Loader2 size={13} className="spin" /> : t('portal_confirmCashReceived')}
                                     </button>
                                   )}
                                 </div>
@@ -2817,11 +2819,11 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '12px' }}>
                     <div>
                       <h3 style={{ fontSize: '18px', fontWeight: '800', color: '#0f172a', margin: 0 }}>
-                        Inventory & Stock Management / साठा व्यवस्थापन
+                        {t('portal_inventoryStockMgmt')}
                       </h3>
                       <p style={{ fontSize: '13px', color: '#64748b', margin: '4px 0 0 0' }}>
-                        Total listed products: <strong>{products.length}</strong> • Total available stock:{' '}
-                        <strong>{totalAvailableStock.toLocaleString('en-IN')} units</strong>
+                        {t('portal_totalListedProducts')}: <strong>{formatNumber(products.length)}</strong> • {t('portal_totalAvailableStock')}:{' '}
+                        <strong>{formatNumber(totalAvailableStock)} {t('portal_unitsLabel')}</strong>
                       </p>
                     </div>
 
@@ -2831,7 +2833,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                         <Search size={14} color="#94a3b8" style={{ position: 'absolute', left: '10px', top: '10px' }} />
                         <input
                           type="text"
-                          placeholder="Search product, brand..."
+                          placeholder={t('portal_searchProductBrand')}
                           value={inventorySearch}
                           onChange={(e) => setInventorySearch(e.target.value)}
                           className="form-control"
@@ -2849,10 +2851,10 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                         className="form-control"
                         style={{ width: '180px', padding: '7px 10px', fontSize: '13px' }}
                       >
-                        <option value="All">All Categories</option>
-                        <option value="Seeds">Seeds (बियाणे)</option>
-                        <option value="Fertilizers">Fertilizers (खते)</option>
-                        <option value="Crop Protection">Crop Protection (पीक संरक्षण)</option>
+                        <option value="All">{t('portal_allCategories')}</option>
+                        <option value="Seeds">{t('portal_catSeeds')}</option>
+                        <option value="Fertilizers">{t('portal_catFertilizers')}</option>
+                        <option value="Crop Protection">{t('portal_catCropProtection')}</option>
                       </select>
 
                       {/* Subcategory Filter (shown when Crop Protection is selected) */}
@@ -2863,10 +2865,10 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                           className="form-control"
                           style={{ width: '160px', padding: '7px 10px', fontSize: '13px' }}
                         >
-                          <option value="All">All Subcategories</option>
-                          <option value="Pesticides">Pesticides</option>
-                          <option value="Fungicides">Fungicides</option>
-                          <option value="Insecticides">Insecticides</option>
+                          <option value="All">{t('portal_allSubcategories')}</option>
+                          <option value="Pesticides">{t('portal_subcatPesticides')}</option>
+                          <option value="Fungicides">{t('portal_subcatFungicides')}</option>
+                          <option value="Insecticides">{t('portal_subcatInsecticides')}</option>
                         </select>
                       )}
 
@@ -2876,7 +2878,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                         className="btn btn-primary btn-sm"
                         style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '700' }}
                       >
-                        <Plus size={16} /> Add Product
+                        <Plus size={16} /> {t('portal_addProduct')}
                       </button>
                     </div>
                   </div>
@@ -2884,11 +2886,11 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                   {displayedProducts.length === 0 ? (
                     <div style={{ textAlign: 'center', padding: '56px 16px', backgroundColor: THEME.mainBg, borderRadius: '14px', border: `1px dashed ${THEME.softBorder}` }}>
                       <Package size={40} color={THEME.secondary} style={{ margin: '0 auto 8px' }} />
-                      <div style={{ fontSize: '16px', fontWeight: '700', color: THEME.textPrimary }}>No products found</div>
+                      <div style={{ fontSize: '16px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_noProductsFound')}</div>
                       <div style={{ fontSize: '13px', color: THEME.textSecondary, marginTop: '4px' }}>
                         {inventorySearch || inventoryCategoryFilter !== 'All'
-                          ? 'No items match your active filters. Try clearing search or category filter.'
-                          : 'Click "Add Product" above to list agricultural products in your inventory.'}
+                          ? t('portal_noProductsMatchFilter')
+                          : t('portal_addFirstProductHint')}
                       </div>
                     </div>
                   ) : (
@@ -2896,16 +2898,30 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                       <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
                         <thead>
                           <tr style={{ borderBottom: `2px solid ${THEME.softBorder}`, color: THEME.primary, backgroundColor: THEME.lightMint }}>
-                            <th style={{ padding: '12px' }}>Product & Variety</th>
-                            <th style={{ padding: '12px' }}>Category</th>
-                            <th style={{ padding: '12px' }}>Price (₹)</th>
-                            <th style={{ padding: '12px' }}>Available Stock</th>
-                            <th style={{ padding: '12px', textAlign: 'right' }}>Stock Actions</th>
+                            <th style={{ padding: '12px' }}>{t('portal_productAndVarietyCol')}</th>
+                            <th style={{ padding: '12px' }}>{t('portal_categoryCol')}</th>
+                            <th style={{ padding: '12px' }}>{t('portal_priceRupeeCol')}</th>
+                            <th style={{ padding: '12px' }}>{t('availableStock')}</th>
+                            <th style={{ padding: '12px', textAlign: 'right' }}>{t('portal_stockActionsCol')}</th>
                           </tr>
                         </thead>
                         <tbody>
                           {displayedProducts.map((p) => {
                             const isLowStock = (Number(p.available_quantity) || 0) < 50;
+                            const catLabel = p.category === 'Seeds'
+                              ? t('portal_catSeeds')
+                              : p.category === 'Fertilizers'
+                              ? t('portal_catFertilizers')
+                              : p.category === 'Crop Protection'
+                              ? t('portal_catCropProtection')
+                              : tCategory(p.category);
+                            const subcatLabel = p.subcategory === 'Pesticides'
+                              ? t('portal_subcatPesticides')
+                              : p.subcategory === 'Fungicides'
+                              ? t('portal_subcatFungicides')
+                              : p.subcategory === 'Insecticides'
+                              ? t('portal_subcatInsecticides')
+                              : p.subcategory;
                             return (
                               <tr key={p.id} style={{ borderBottom: `1px solid ${THEME.softBorder}` }}>
                                 <td style={{ padding: '14px 12px' }}>
@@ -2934,7 +2950,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                           flexShrink: 0,
                                           color: isSeedCategory(p) ? THEME.primary : isFertilizerCategory(p) ? THEME.secondary : isCropProtectionCategory(p) ? THEME.primary : THEME.accent,
                                         }}
-                                        title={`Category: ${p.category || 'Agri Product'}${p.subcategory ? ` • ${p.subcategory}` : ''}`}
+                                        title={`${t('portal_categoryCol')}: ${catLabel || t('portal_agriInputs')}${subcatLabel ? ` • ${subcatLabel}` : ''}`}
                                       >
                                         {isSeedCategory(p) ? (
                                           <Sprout size={20} />
@@ -2950,7 +2966,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                     <div>
                                       <div style={{ fontWeight: '800', color: THEME.textPrimary, fontSize: '13.5px' }}>{p.name}</div>
                                       <div style={{ fontSize: '11px', color: THEME.textSecondary, display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px', flexWrap: 'wrap' }}>
-                                        <span>{p.variety || 'Standard grade'}</span>
+                                        <span>{p.variety || t('portal_standardGrade')}</span>
                                         {p.root_health_grade && p.root_health_grade !== 'Grade A+ Genuine' && (
                                           <>
                                             <span>•</span>
@@ -2977,7 +2993,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                         border: `1px solid ${THEME.softBorder}`,
                                       }}
                                     >
-                                      {p.category}
+                                      {catLabel}
                                     </span>
                                     {p.subcategory && (
                                       <span
@@ -2992,7 +3008,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                           border: `1px solid ${THEME.softBorder}`,
                                         }}
                                       >
-                                        {p.subcategory}
+                                        {subcatLabel}
                                       </span>
                                     )}
                                   </div>
@@ -3003,15 +3019,15 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                 <td style={{ padding: '14px 12px' }}>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                     <span style={{ fontWeight: '800', fontSize: '14px', color: isLowStock ? THEME.error : THEME.textPrimary }}>
-                                      {(p.available_quantity || 0).toLocaleString('en-IN')}
+                                      {formatNumber(p.available_quantity || 0)}
                                     </span>
                                     {isLowStock && (
                                       <span
                                         className="badge badge-red"
                                         style={{ fontSize: '10px', padding: '1px 6px' }}
-                                        title="Low stock alert"
+                                        title={t('portal_lowStockAlert')}
                                       >
-                                        Low
+                                        {t('portal_lowBadge')}
                                       </span>
                                     )}
                                   </div>
@@ -3023,9 +3039,9 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                       onClick={() => handleQuickAddStock(p)}
                                       className="btn btn-secondary"
                                       style={{ padding: '3px 8px', fontSize: '12px', borderRadius: '6px', color: THEME.primary, borderColor: THEME.softBorder, backgroundColor: THEME.lightMint }}
-                                      title="Increase Stock (+)"
+                                      title={t('portal_increaseStockTitle')}
                                     >
-                                      + Stock
+                                      {t('portal_plusStock')}
                                     </button>
 
                                     {/* - Reduce Stock */}
@@ -3033,9 +3049,9 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                       onClick={() => handleQuickReduceStock(p)}
                                       className="btn btn-secondary"
                                       style={{ padding: '3px 8px', fontSize: '12px', borderRadius: '6px', color: '#d97706', borderColor: '#fde68a' }}
-                                      title="Reduce Stock (-)"
+                                      title={t('portal_reduceStockTitle')}
                                     >
-                                      - Stock
+                                      {t('portal_minusStock')}
                                     </button>
 
                                     {/* Adjust Total */}
@@ -3043,9 +3059,9 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                       onClick={() => handleQuickAdjustStock(p)}
                                       className="btn btn-secondary"
                                       style={{ padding: '3px 8px', fontSize: '12px', borderRadius: '6px' }}
-                                      title="Adjust Total Stock"
+                                      title={t('portal_adjustTotalStockTitle')}
                                     >
-                                      Adjust
+                                      {t('portal_adjustStockBtn')}
                                     </button>
 
                                     {/* Edit Product */}
@@ -3053,9 +3069,9 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                       onClick={() => handleOpenEditProduct(p)}
                                       className="btn btn-secondary"
                                       style={{ padding: '3px 8px', fontSize: '12px', borderRadius: '6px', color: THEME.primary, borderColor: THEME.softBorder, backgroundColor: THEME.lightMint, display: 'flex', alignItems: 'center', gap: '3px' }}
-                                      title="Edit Product Details"
+                                      title={t('portal_editProductDetailsTitle')}
                                     >
-                                      <Edit3 size={12} /> Edit
+                                      <Edit3 size={12} /> {t('edit')}
                                     </button>
 
                                     {/* Delete Product */}
@@ -3071,7 +3087,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                         background: 'transparent',
                                         border: 'none',
                                       }}
-                                      title="Delete Listing"
+                                      title={t('portal_deleteListingTitle')}
                                     >
                                       <Trash2 size={16} />
                                     </button>
@@ -3114,10 +3130,10 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                           </div>
                           <div>
                             <h3 style={{ fontSize: '18px', fontWeight: '800', color: THEME.textPrimary, margin: 0 }}>
-                              Order Fulfilment & Delivery Preferences / ऑर्डर पूर्तता व वितरण व्यवस्थापन
+                              {t('portal_fulfilmentDeliveryTitle')}
                             </h3>
                             <p style={{ fontSize: '13px', color: THEME.textSecondary, margin: '3px 0 0 0' }}>
-                              Configure whether farmers collect orders at your shop, receive farm delivery, or both, with independent payment settings.
+                              {t('portal_fulfilmentDeliveryDesc')}
                             </p>
                           </div>
                         </div>
@@ -3149,7 +3165,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                       {/* 1. Fulfilment Options Selection (Exactly 3 Options) */}
                       <div>
                         <label style={{ fontSize: '13.5px', fontWeight: '800', color: THEME.textPrimary, display: 'block', marginBottom: '8px' }}>
-                          1. Fulfilment Mode / पूर्तता पद्धत निवडा *
+                          {t('portal_fulfilmentModeLabel')} *
                         </label>
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
                           {/* Option 1: Store Pickup Only */}
@@ -3177,11 +3193,11 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                               />
                               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '800', color: THEME.primary, fontSize: '14px' }}>
                                 <Store size={16} />
-                                <span>Store Pickup Only</span>
+                                <span>{t('portal_storePickupOnly')}</span>
                               </div>
                             </div>
                             <div style={{ fontSize: '12px', color: THEME.textSecondary, paddingLeft: '26px' }}>
-                              फक्त दुकानातून स्वतः घेऊन जाणे. Customers book online and collect orders at your shop. No home delivery offered.
+                              {t('portal_storePickupOnlyDesc')}
                             </div>
                           </label>
 
@@ -3210,11 +3226,11 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                               />
                               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '800', color: THEME.primary, fontSize: '14px' }}>
                                 <Truck size={16} />
-                                <span>Home Delivery Only</span>
+                                <span>{t('portal_homeDeliveryOnly')}</span>
                               </div>
                             </div>
                             <div style={{ fontSize: '12px', color: THEME.textSecondary, paddingLeft: '26px' }}>
-                              फक्त थेट शेतावर डिलिव्हरी. You deliver orders directly to the customer's farm. In-store pickup is unavailable.
+                              {t('portal_homeDeliveryOnlyDesc')}
                             </div>
                           </label>
 
@@ -3243,11 +3259,11 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                               />
                               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '800', color: THEME.primary, fontSize: '14px' }}>
                                 <CheckCircle size={16} />
-                                <span>Both Available (दोन्ही उपलब्ध)</span>
+                                <span>{t('portal_bothAvailable')}</span>
                               </div>
                             </div>
                             <div style={{ fontSize: '12px', color: THEME.textSecondary, paddingLeft: '26px' }}>
-                              दोन्ही पर्याय उपलब्ध. Customers can choose either Store Pickup or Home Delivery during checkout.
+                              {t('portal_bothAvailableDesc')}
                             </div>
                           </label>
                         </div>
@@ -3265,20 +3281,20 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                         >
                           <div style={{ fontSize: '14px', fontWeight: '800', color: THEME.primary, display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '14px' }}>
                             <Store size={16} />
-                            <span>Store Pickup Details / दुकान पिकअप तपशील</span>
+                            <span>{t('portal_storePickupDetails')}</span>
                           </div>
 
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px' }}>
                             <div>
                               <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>
-                                Shop Pickup Address / दुकानाचा पत्ता *
+                                {t('portal_shopPickupAddress')} *
                               </label>
                               <input
                                 type="text"
                                 required
                                 value={fulfilmentForm.pickup_address}
                                 onChange={(e) => setFulfilmentForm({ ...fulfilmentForm, pickup_address: e.target.value })}
-                                placeholder="e.g. Shop No. 12, APMC Market Yard, Dindori Road, Nashik"
+                                placeholder={t('portal_placeholderPickupAddress')}
                                 className="form-control"
                                 style={{ marginTop: '4px' }}
                               />
@@ -3286,14 +3302,14 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
 
                             <div>
                               <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>
-                                Shop Opening & Pickup Hours / दुकानाची वेळ *
+                                {t('portal_shopOpeningHours')} *
                               </label>
                               <input
                                 type="text"
                                 required
                                 value={fulfilmentForm.pickup_hours}
                                 onChange={(e) => setFulfilmentForm({ ...fulfilmentForm, pickup_hours: e.target.value })}
-                                placeholder="e.g. 9:00 AM - 7:30 PM (Mon - Sat)"
+                                placeholder={t('portal_placeholderPickupHours')}
                                 className="form-control"
                                 style={{ marginTop: '4px' }}
                               />
@@ -3302,13 +3318,13 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
 
                           <div style={{ marginTop: '12px' }}>
                             <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>
-                              Pickup Instructions for Farmers / ग्राहकांसाठी सूचना
+                              {t('portal_pickupInstructionsForFarmers')}
                             </label>
                             <textarea
                               rows={2}
                               value={fulfilmentForm.pickup_instructions}
                               onChange={(e) => setFulfilmentForm({ ...fulfilmentForm, pickup_instructions: e.target.value })}
-                              placeholder="e.g. Please bring your Order ID or booking SMS to the front billing counter. Loading support is available."
+                              placeholder={t('portal_placeholderPickupInstructions')}
                               className="form-control"
                               style={{ marginTop: '4px' }}
                             />
@@ -3328,13 +3344,13 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                         >
                           <div style={{ fontSize: '14px', fontWeight: '800', color: THEME.secondary, display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '14px' }}>
                             <Truck size={16} />
-                            <span>Home Delivery Details / शेतावर डिलिव्हरी तपशील</span>
+                            <span>{t('portal_homeDeliveryDetails')}</span>
                           </div>
 
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
                             <div>
                               <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>
-                                Delivery Radius (km) / वितरण परिसर (कि.मी.)
+                                {t('portal_deliveryRadiusKm')}
                               </label>
                               <input
                                 type="number"
@@ -3343,18 +3359,18 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                 max="200"
                                 value={fulfilmentForm.delivery_radius_km}
                                 onChange={(e) => setFulfilmentForm({ ...fulfilmentForm, delivery_radius_km: e.target.value })}
-                                placeholder="e.g. 25"
+                                placeholder={t('portal_placeholderRadius')}
                                 className="form-control manual-num-input"
                                 style={{ marginTop: '4px' }}
                               />
                               <div style={{ fontSize: '11px', color: THEME.textSecondary, marginTop: '2px' }}>
-                                Optional: Radius served around your shop
+                                {t('portal_deliveryRadiusHint')}
                               </div>
                             </div>
 
                             <div>
                               <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>
-                                Standard Delivery Charges (₹) / वितरण शुल्क (₹) *
+                                {t('portal_standardDeliveryCharges')} *
                               </label>
                               <input
                                 type="number"
@@ -3363,18 +3379,18 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                 required
                                 value={fulfilmentForm.delivery_charges}
                                 onChange={(e) => setFulfilmentForm({ ...fulfilmentForm, delivery_charges: e.target.value })}
-                                placeholder="e.g. 50.00 (or 0 for Free Delivery)"
+                                placeholder={t('portal_placeholderDeliveryCharge')}
                                 className="form-control manual-num-input"
                                 style={{ marginTop: '4px' }}
                               />
                               <div style={{ fontSize: '11px', color: THEME.textSecondary, marginTop: '2px' }}>
-                                Added to order total during checkout
+                                {t('portal_deliveryChargeHint')}
                               </div>
                             </div>
 
                             <div>
                               <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>
-                                Minimum Order Amount for Delivery (₹)
+                                {t('portal_minDeliveryOrderAmount')}
                               </label>
                               <input
                                 type="number"
@@ -3382,12 +3398,12 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                                 min="0"
                                 value={fulfilmentForm.min_delivery_order_amount}
                                 onChange={(e) => setFulfilmentForm({ ...fulfilmentForm, min_delivery_order_amount: e.target.value })}
-                                placeholder="e.g. 500 (or 0 for no minimum)"
+                                placeholder={t('portal_placeholderMinDelivery')}
                                 className="form-control manual-num-input"
                                 style={{ marginTop: '4px' }}
                               />
                               <div style={{ fontSize: '11px', color: THEME.textSecondary, marginTop: '2px' }}>
-                                Optional minimum cart subtotal required
+                                {t('portal_minDeliveryHint')}
                               </div>
                             </div>
                           </div>
@@ -3404,10 +3420,10 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                         }}
                       >
                         <div style={{ fontSize: '14px', fontWeight: '800', color: THEME.primary, marginBottom: '6px' }}>
-                          4. Accepted Payment Methods / स्वीकारल्या जाणाऱ्या देयक पद्धती (Independent Configuration)
+                          {t('portal_acceptedPaymentMethods')}
                         </div>
                         <p style={{ fontSize: '12.5px', color: THEME.textSecondary, margin: '0 0 14px 0' }}>
-                          Select which payment methods you accept. Fulfilment and payment methods operate independently.
+                          {t('portal_acceptedPaymentMethodsDesc')}
                         </p>
 
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px' }}>
@@ -3432,10 +3448,10 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                             />
                             <div>
                               <div style={{ fontSize: '13.5px', fontWeight: '800', color: THEME.primary }}>
-                                Enable Online Payment (Kisan Escrow Protected)
+                                {t('portal_enableOnlinePayment')}
                               </div>
                               <div style={{ fontSize: '11.5px', color: THEME.textSecondary, marginTop: '2px' }}>
-                                UPI, Card & Net Banking. Advance is locked in Kisan Escrow and disbursed safely to your bank account upon delivery sign-off.
+                                {t('portal_enableOnlinePaymentDesc')}
                               </div>
                             </div>
                           </label>
@@ -3461,10 +3477,10 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                             />
                             <div>
                               <div style={{ fontSize: '13.5px', fontWeight: '800', color: THEME.primary }}>
-                                Enable Cash Payment (रोख देयक)
+                                {t('portal_enableCashPayment')}
                               </div>
                               <div style={{ fontSize: '11.5px', color: THEME.textSecondary, marginTop: '2px' }}>
-                                Direct settlement: For Store Pickup, collected at shop counter. For Home Delivery, collected on delivery (Cash on Delivery).
+                                {t('portal_enableCashPaymentDesc')}
                               </div>
                             </div>
                           </label>
@@ -3486,14 +3502,14 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                             flexWrap: 'wrap',
                           }}
                         >
-                          <span style={{ fontWeight: '800', color: THEME.primary }}>Active Combinations:</span>
-                          <span>🏪 Store Pickup + 💳 Online Escrow</span>
+                          <span style={{ fontWeight: '800', color: THEME.primary }}>{t('portal_activeCombinations')}</span>
+                          <span>{t('portal_comboPickupOnline')}</span>
                           <span>•</span>
-                          <span>🏪 Store Pickup + 💵 Cash at Shop</span>
+                          <span>{t('portal_comboPickupCash')}</span>
                           <span>•</span>
-                          <span>🚚 Home Delivery + 💳 Online Escrow</span>
+                          <span>{t('portal_comboDeliveryOnline')}</span>
                           <span>•</span>
-                          <span>🚚 Home Delivery + 💵 Cash on Delivery (COD)</span>
+                          <span>{t('portal_comboDeliveryCod')}</span>
                         </div>
                       </div>
 
@@ -3518,12 +3534,12 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                           {savingFulfilment ? (
                             <>
                               <Loader2 size={16} className="spin" />
-                              <span>Saving Preferences...</span>
+                              <span>{t('portal_savingPreferences')}</span>
                             </>
                           ) : (
                             <>
                               <Save size={16} />
-                              <span>Save Fulfilment & Payment Preferences / पूर्तता पर्याय जतन करा</span>
+                              <span>{t('portal_saveFulfilmentPrefs')}</span>
                             </>
                           )}
                         </button>
@@ -3533,24 +3549,24 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
 
                   <div className="card" style={{ padding: '24px', backgroundColor: '#ffffff', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
                     <h3 style={{ fontSize: '18px', fontWeight: '800', color: '#0f172a', margin: 0 }}>
-                      Seller Portal & Dealership Settings
+                      {t('portal_sellerSettingsTitle')}
                     </h3>
                     <p style={{ fontSize: '13px', color: '#64748b', margin: '4px 0 20px 0' }}>
-                      Configure notification preferences, shop details, and security controls
+                      {t('portal_sellerSettingsDesc')}
                     </p>
 
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
                       {/* Dealership Details */}
                       <div style={{ padding: '16px', borderRadius: '10px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc' }}>
                         <div style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a', marginBottom: '10px' }}>
-                          Verified Dealership Information
+                          {t('portal_verifiedDealershipInfo')}
                         </div>
                         <div style={{ fontSize: '13px', color: '#475569', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                          <div>Shop: <strong>{user?.business_name || 'Krushi Seva Kendra'}</strong></div>
-                          <div>License: <strong>{user?.license_no || 'MH-NSK-SEED-2026'}</strong></div>
-                          <div>Registered Dealer: <strong>{user?.name || 'Retailer Owner'}</strong></div>
-                          <div>Registered Mobile: <strong>{user?.phone || '9800000000'}</strong></div>
-                          <div>Registered Email: <strong>{user?.email || 'dealer@krushilink.com'}</strong></div>
+                          <div>{t('portal_shopLabel')}: <strong>{user?.business_name || t('portal_defaultKrushiKendra')}</strong></div>
+                          <div>{t('portal_license')}: <strong>{user?.license_no || 'MH-NSK-SEED-2026'}</strong></div>
+                          <div>{t('portal_registeredDealer')}: <strong>{user?.name || t('portal_retailerOwnerFallback')}</strong></div>
+                          <div>{t('portal_registeredMobile')}: <strong>{user?.phone || '9800000000'}</strong></div>
+                          <div>{t('portal_registeredEmail')}: <strong>{user?.email || 'dealer@krushilink.com'}</strong></div>
                         </div>
                         <button
                           onClick={() => setIsEditProfileModalOpen(true)}
@@ -3564,24 +3580,24 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                             fontWeight: '700',
                           }}
                         >
-                          <Edit3 size={13} style={{ marginRight: '4px' }} /> Update Details
+                          <Edit3 size={13} style={{ marginRight: '4px' }} /> {t('portal_updateDetails')}
                         </button>
                       </div>
 
                       {/* Multilingual Preference */}
                       <div style={{ padding: '16px', borderRadius: '10px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc' }}>
                         <div style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a', marginBottom: '10px' }}>
-                          Language Preference / भाषा निवड
+                          {t('portal_languagePreference')}
                         </div>
                         <p style={{ fontSize: '12.5px', color: '#64748b', marginBottom: '12px' }}>
-                          Select your preferred display language for orders and notifications:
+                          {t('portal_languagePreferenceDesc')}
                         </p>
                         <div style={{ display: 'flex', gap: '8px' }}>
                           <button
                             onClick={() => setLanguage && setLanguage('mr')}
                             className={`btn btn-sm ${language === 'mr' ? 'btn-primary' : 'btn-secondary'}`}
                           >
-                            मराठी (Marathi)
+                            मराठी
                           </button>
                           <button
                             onClick={() => setLanguage && setLanguage('en')}
@@ -3593,7 +3609,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                             onClick={() => setLanguage && setLanguage('hi')}
                             className={`btn btn-sm ${language === 'hi' ? 'btn-primary' : 'btn-secondary'}`}
                           >
-                            हिंदी (Hindi)
+                            हिन्दी
                           </button>
                         </div>
                       </div>
@@ -3601,16 +3617,16 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                       {/* Helpline & Support Desk */}
                       <div style={{ padding: '16px', borderRadius: '10px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc' }}>
                         <div style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a', marginBottom: '10px' }}>
-                          MahaAgri Dealer Support Desk
+                          {t('portal_dealerSupportDesk')}
                         </div>
                         <p style={{ fontSize: '12.5px', color: '#64748b', marginBottom: '8px' }}>
-                          Dedicated dealer helpline for escrow disbursement and catalog assistance:
+                          {t('portal_dealerSupportDesc')}
                         </p>
                         <div style={{ fontSize: '13px', fontWeight: '700', color: THEME.primary }}>
-                          Toll-Free: 1800-123-AGRI (24x7)
+                          {t('portal_dealerTollFree')}
                         </div>
                         <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
-                          Email: support@krushilink.maharashtra.gov.in
+                          {t('emailLabel')}: support@krushilink.maharashtra.gov.in
                         </div>
                       </div>
                     </div>
@@ -3622,7 +3638,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                         className="btn btn-secondary btn-sm"
                         style={{ color: '#dc2626', borderColor: '#fca5a5', backgroundColor: '#fef2f2', fontWeight: '700' }}
                       >
-                        Logout from Seller Portal / बाहेर पडा
+                        {t('portal_logoutSellerPortal')}
                       </button>
                     </div>
                   </div>
@@ -3664,10 +3680,10 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <div>
                 <h3 style={{ fontSize: '18px', fontWeight: '800', color: '#0f172a', margin: 0 }}>
-                  Edit Business Profile / दुकान प्रोफाईल बदला
+                  {t('portal_editBusinessProfile')}
                 </h3>
                 <p style={{ fontSize: '12px', color: '#64748b', margin: '2px 0 0 0' }}>
-                  Update your dealership and contact information displayed to farmers
+                  {t('portal_editBusinessProfileDesc')}
                 </p>
               </div>
               <button
@@ -3681,7 +3697,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
             <form onSubmit={handleSaveProfile} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
                 <label style={{ fontSize: '12px', fontWeight: '700', color: '#334155' }}>
-                  Shop / Business Name *
+                  {t('portal_shopBusinessName')} *
                 </label>
                 <input
                   type="text"
@@ -3696,7 +3712,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div>
                   <label style={{ fontSize: '12px', fontWeight: '700', color: '#334155' }}>
-                    Proprietor Name *
+                    {t('portal_proprietorName')} *
                   </label>
                   <input
                     type="text"
@@ -3709,7 +3725,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                 </div>
                 <div>
                   <label style={{ fontSize: '12px', fontWeight: '700', color: '#334155' }}>
-                    Contact Phone *
+                    {t('portal_contactPhone')} *
                   </label>
                   <input
                     type="text"
@@ -3725,7 +3741,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div>
                   <label style={{ fontSize: '12px', fontWeight: '700', color: '#334155' }}>
-                    Dealer License Number *
+                    {t('portal_dealerLicenseNumber')} *
                   </label>
                   <input
                     type="text"
@@ -3738,7 +3754,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                 </div>
                 <div>
                   <label style={{ fontSize: '12px', fontWeight: '700', color: '#334155' }}>
-                    District Location *
+                    {t('portal_districtLocationInput')} *
                   </label>
                   <input
                     type="text"
@@ -3753,11 +3769,11 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
 
               <div>
                 <label style={{ fontSize: '12px', fontWeight: '700', color: '#334155' }}>
-                  Taluka / Village / Market Location
+                  {t('portal_talukaVillageMarket')}
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Niphad APMC Market"
+                  placeholder={t('portal_placeholderNiphadMarket')}
                   value={profileForm.village_taluka}
                   onChange={(e) => setProfileForm({ ...profileForm, village_taluka: e.target.value })}
                   className="form-control"
@@ -3771,7 +3787,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                   onClick={() => setIsEditProfileModalOpen(false)}
                   className="btn btn-secondary btn-sm"
                 >
-                  Cancel
+                  {t('cancel')}
                 </button>
                 <button
                   type="submit"
@@ -3780,7 +3796,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                   style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
                   {savingProfile ? <Loader2 size={15} className="spin" /> : <Save size={15} />}
-                  <span>Save Changes</span>
+                  <span>{t('portal_saveChanges')}</span>
                 </button>
               </div>
             </form>
@@ -3818,7 +3834,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
               <div>
                 <h3 style={{ fontSize: '17px', fontWeight: '800', color: '#0f172a', margin: 0 }}>
-                  Adjust Stock / साठा बदला
+                  {t('portal_adjustStockTitle')}
                 </h3>
                 <div style={{ fontSize: '13px', fontWeight: '700', color: THEME.primary, marginTop: '2px' }}>
                   {stockModalData.product.name}
@@ -3833,15 +3849,15 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
             </div>
 
             <div style={{ padding: '12px 14px', borderRadius: '8px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', marginBottom: '16px' }}>
-              <div style={{ fontSize: '12px', color: '#64748b' }}>Current Available Stock:</div>
+              <div style={{ fontSize: '12px', color: '#64748b' }}>{t('portal_currentAvailableStock')}</div>
               <div style={{ fontSize: '20px', fontWeight: '900', color: '#0f172a' }}>
-                {(Number(stockModalData.product.available_quantity) || 0).toLocaleString('en-IN')} units
+                {formatNumber(Number(stockModalData.product.available_quantity) || 0)} {t('portal_unitsLabel')}
               </div>
             </div>
 
             <form onSubmit={handleExecuteStockAdjustment} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
-                <label style={{ fontSize: '12px', fontWeight: '700', color: '#334155' }}>Adjustment Mode</label>
+                <label style={{ fontSize: '12px', fontWeight: '700', color: '#334155' }}>{t('portal_adjustmentMode')}</label>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginTop: '4px' }}>
                   <button
                     type="button"
@@ -3849,7 +3865,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                     className={`btn btn-sm ${stockModalData.type === 'add' ? 'btn-primary' : 'btn-secondary'}`}
                     style={{ fontSize: '12px', fontWeight: '700' }}
                   >
-                    + Increase
+                    {t('portal_modeIncrease')}
                   </button>
                   <button
                     type="button"
@@ -3857,7 +3873,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                     className={`btn btn-sm ${stockModalData.type === 'reduce' ? 'btn-primary' : 'btn-secondary'}`}
                     style={{ fontSize: '12px', fontWeight: '700' }}
                   >
-                    - Reduce
+                    {t('portal_modeReduce')}
                   </button>
                   <button
                     type="button"
@@ -3865,7 +3881,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                     className={`btn btn-sm ${stockModalData.type === 'set' ? 'btn-primary' : 'btn-secondary'}`}
                     style={{ fontSize: '12px', fontWeight: '700' }}
                   >
-                    Set Total
+                    {t('portal_modeSetTotal')}
                   </button>
                 </div>
               </div>
@@ -3873,10 +3889,10 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
               <div>
                 <label style={{ fontSize: '12px', fontWeight: '700', color: '#334155' }}>
                   {stockModalData.type === 'add'
-                    ? 'Quantity to Add (+)'
+                    ? t('portal_qtyToAdd')
                     : stockModalData.type === 'reduce'
-                    ? 'Quantity to Reduce (-)'
-                    : 'New Total Quantity'}
+                    ? t('portal_qtyToReduce')
+                    : t('portal_newTotalQty')}
                 </label>
                 <input
                   type="number"
@@ -3913,8 +3929,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                     >
                       <AlertTriangle size={14} />
                       <span>
-                        Cannot reduce below 0! Maximum reduction allowed is{' '}
-                        {stockModalData.product.available_quantity} units.
+                        {t('portal_cannotReduceBelowZeroWarning', { max: formatNumber(stockModalData.product.available_quantity) })}
                       </span>
                     </div>
                   )}
@@ -3926,7 +3941,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                   onClick={() => setIsStockModalOpen(false)}
                   className="btn btn-secondary btn-sm"
                 >
-                  Cancel
+                  {t('cancel')}
                 </button>
                 <button
                   type="submit"
@@ -3937,7 +3952,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                   }
                   className="btn btn-primary btn-sm"
                 >
-                  {updatingStock ? <Loader2 size={15} className="spin" /> : 'Confirm Stock Update'}
+                  {updatingStock ? <Loader2 size={15} className="spin" /> : t('portal_confirmStockUpdate')}
                 </button>
               </div>
             </form>
@@ -3982,10 +3997,10 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                   <span style={{ width: '28px', height: '28px', borderRadius: '7px', backgroundColor: THEME.lightMint, color: THEME.primary, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                     <Plus size={16} />
                   </span>
-                  <span>Add New Product / नवीन उत्पादन नोंदणी</span>
+                  <span>{t('portal_addNewProduct')}</span>
                 </h3>
                 <p style={{ fontSize: '12.5px', color: THEME.textSecondary, margin: '4px 0 0 36px' }}>
-                  List agricultural products in your inventory with stock and pricing details
+                  {t('portal_addNewProductDesc')}
                 </p>
               </div>
               <button
@@ -4003,7 +4018,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                   fontWeight: '700',
                   borderRadius: '6px',
                 }}
-                title="Close"
+                title={t('close')}
               >
                 ✕
               </button>
@@ -4035,13 +4050,13 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
               {/* Field 1: Product Name */}
               <div>
                 <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <span>Product Name / उत्पादनाचे नाव</span>
+                  <span>{t('portal_productName')}</span>
                   <span style={{ color: THEME.error }}>*</span>
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Mahadhan DAP 18:46:00, Syngenta Saaho 1057, Bayer Confidor"
+                  placeholder={t('portal_placeholderProductName')}
                   value={newProduct.name}
                   onChange={(e) => {
                     setNewProduct({ ...newProduct, name: e.target.value });
@@ -4056,7 +4071,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
                 <div>
                   <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <span>Category / प्रकार</span>
+                    <span>{t('portal_categoryCol')}</span>
                     <span style={{ color: THEME.error }}>*</span>
                   </label>
                   <select
@@ -4073,16 +4088,16 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                     className="form-control"
                     style={{ marginTop: '5px' }}
                   >
-                    <option value="Seeds">Seeds / बियाणे</option>
-                    <option value="Fertilizers">Fertilizers / खते</option>
-                    <option value="Crop Protection">Crop Protection / पीक संरक्षण</option>
+                    <option value="Seeds">{t('portal_catSeeds')}</option>
+                    <option value="Fertilizers">{t('portal_catFertilizers')}</option>
+                    <option value="Crop Protection">{t('portal_catCropProtection')}</option>
                   </select>
                 </div>
 
                 {newProduct.category === 'Crop Protection' && (
                   <div>
                     <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <span>Subcategory / उपप्रकार</span>
+                      <span>{t('portal_subcategoryLabel')}</span>
                       <span style={{ color: THEME.error }}>*</span>
                     </label>
                     <select
@@ -4095,21 +4110,21 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                       style={{ marginTop: '5px' }}
                       required
                     >
-                      <option value="">Select Subcategory / निवडा</option>
-                      <option value="Pesticides">Pesticides (कीटकनाशके)</option>
-                      <option value="Fungicides">Fungicides (बुरशीनाशके)</option>
-                      <option value="Insecticides">Insecticides (जंतूनाशके)</option>
+                      <option value="">{t('portal_selectSubcategory')}</option>
+                      <option value="Pesticides">{t('portal_subcatPesticides')}</option>
+                      <option value="Fungicides">{t('portal_subcatFungicides')}</option>
+                      <option value="Insecticides">{t('portal_subcatInsecticides')}</option>
                     </select>
                   </div>
                 )}
 
                 <div>
                   <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>
-                    Brand / Company / कंपनी नाव <span style={{ fontSize: '11px', color: THEME.textSecondary, fontWeight: '500' }}>(Optional)</span>
+                    {t('portal_brandCompanyLabel')} <span style={{ fontSize: '11px', color: THEME.textSecondary, fontWeight: '500' }}>({t('optional')})</span>
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Mahadhan, Bayer, Syngenta, Godrej, UPL"
+                    placeholder={t('portal_placeholderBrand')}
                     value={newProduct.variety}
                     onChange={(e) => setNewProduct({ ...newProduct, variety: e.target.value })}
                     className="form-control"
@@ -4122,7 +4137,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
                 <div>
                   <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <span>Price / विक्री किंमत (₹)</span>
+                    <span>{t('portal_salePriceRupee')}</span>
                     <span style={{ color: THEME.error }}>*</span>
                   </label>
                   <input
@@ -4130,7 +4145,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                     step="any"
                     min="0.01"
                     required
-                    placeholder="0.00 (e.g. 125.50)"
+                    placeholder={t('portal_placeholderPrice')}
                     value={newProduct.price_per_plant}
                     onChange={(e) => {
                       setNewProduct({ ...newProduct, price_per_plant: e.target.value });
@@ -4140,13 +4155,13 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                     style={{ marginTop: '5px' }}
                   />
                   <div style={{ fontSize: '11px', color: THEME.textSecondary, marginTop: '3px' }}>
-                    Accepts decimal values (e.g. ₹125.50 or ₹450)
+                    {t('portal_decimalPriceHint')}
                   </div>
                 </div>
 
                 <div>
                   <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <span>Available Quantity / उपलब्ध साठा</span>
+                    <span>{t('availableStock')}</span>
                     <span style={{ color: THEME.error }}>*</span>
                   </label>
                   <input
@@ -4154,7 +4169,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                     step="1"
                     min="0"
                     required
-                    placeholder="e.g. 100"
+                    placeholder="100"
                     value={newProduct.available_quantity}
                     onChange={(e) => {
                       setNewProduct({ ...newProduct, available_quantity: e.target.value });
@@ -4164,7 +4179,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                     style={{ marginTop: '5px' }}
                   />
                   <div style={{ fontSize: '11px', color: THEME.textSecondary, marginTop: '3px' }}>
-                    Whole numbers only (e.g. 10, 25, 100)
+                    {t('portal_wholeNumberHint')}
                   </div>
                 </div>
               </div>
@@ -4172,29 +4187,29 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
               {/* Field 6: Pack Size */}
               <div>
                 <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>
-                  Pack Size / पॅकिंग आकार <span style={{ fontSize: '11px', color: THEME.textSecondary, fontWeight: '500' }}>(Optional)</span>
+                  {t('portal_packSizeLabel')} <span style={{ fontSize: '11px', color: THEME.textSecondary, fontWeight: '500' }}>({t('optional')})</span>
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. 500 gm, 1 kg, 50 kg bag, 1 Litre bottle, 1 Piece"
+                  placeholder={t('portal_placeholderPackSize')}
                   value={newProduct.pack_size}
                   onChange={(e) => setNewProduct({ ...newProduct, pack_size: e.target.value })}
                   className="form-control"
                   style={{ marginTop: '5px' }}
                 />
                 <div style={{ fontSize: '11px', color: THEME.textSecondary, marginTop: '3px' }}>
-                  Packing weight, pouch size, or bottle volume displayed to buyers
+                  {t('portal_packSizeHint')}
                 </div>
               </div>
 
               {/* Field 7: Description (Optional) */}
               <div>
                 <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>
-                  Description / तपशील <span style={{ fontSize: '11px', color: THEME.textSecondary, fontWeight: '500' }}>(Optional)</span>
+                  {t('portal_descriptionLabel')} <span style={{ fontSize: '11px', color: THEME.textSecondary, fontWeight: '500' }}>({t('optional')})</span>
                 </label>
                 <textarea
                   rows="2"
-                  placeholder="Key features, dosage instructions, recommended crops, batch or warranty details..."
+                  placeholder={t('portal_placeholderDescription')}
                   value={newProduct.description}
                   onChange={(e) => setNewProduct({ ...newProduct, description: e.target.value })}
                   className="form-control"
@@ -4214,16 +4229,16 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                 <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <ImageIcon size={15} color={THEME.secondary} />
-                    <span>Product Image / उत्पादन छायाचित्र</span>
+                    <span>{t('portal_productImageLabel')}</span>
                   </span>
-                  <span style={{ fontSize: '11px', color: THEME.textSecondary, fontWeight: '500' }}>(Optional / ऐच्छिक)</span>
+                  <span style={{ fontSize: '11px', color: THEME.textSecondary, fontWeight: '500' }}>({t('optional')})</span>
                 </label>
 
                 {imagePreview || newProduct.image_url ? (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginTop: '10px' }}>
                     <img
                       src={imagePreview || newProduct.image_url}
-                      alt="Product preview"
+                      alt={t('portal_productPreviewAlt')}
                       onError={(e) => {
                         e.target.onerror = null;
                         e.target.style.display = 'none';
@@ -4237,7 +4252,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                       }}
                     />
                     <div>
-                      <div style={{ fontSize: '12px', fontWeight: '700', color: THEME.primary }}>Image attached</div>
+                      <div style={{ fontSize: '12px', fontWeight: '700', color: THEME.primary }}>{t('portal_imageAttached')}</div>
                       <button
                         type="button"
                         onClick={handleRemoveImage}
@@ -4253,7 +4268,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                           textDecoration: 'underline',
                         }}
                       >
-                        Remove Image
+                        {t('portal_removeImage')}
                       </button>
                     </div>
                   </div>
@@ -4276,7 +4291,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                         }}
                       >
                         <Upload size={14} />
-                        <span>Browse Image File</span>
+                        <span>{t('portal_browseImageFile')}</span>
                         <input
                           type="file"
                           accept="image/*"
@@ -4284,7 +4299,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                           style={{ display: 'none' }}
                         />
                       </label>
-                      <span style={{ fontSize: '11.5px', color: THEME.textSecondary }}>or paste image URL below:</span>
+                      <span style={{ fontSize: '11.5px', color: THEME.textSecondary }}>{t('portal_orPasteImageUrl')}</span>
                     </div>
 
                     <input
@@ -4302,7 +4317,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                 )}
 
                 <div style={{ fontSize: '11px', color: THEME.textSecondary, marginTop: '8px', lineHeight: 1.4 }}>
-                  💡 <strong>Image is optional:</strong> You can add this product without uploading an image. A clean category icon will be shown automatically in your inventory and store catalog.
+                  💡 <strong>{t('portal_imageOptionalTitle')}</strong> {t('portal_addImageOptionalHint')}
                 </div>
               </div>
 
@@ -4317,7 +4332,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                   className="btn btn-secondary btn-sm"
                   style={{ fontWeight: '600', padding: '8px 16px' }}
                 >
-                  Cancel
+                  {t('cancel')}
                 </button>
                 <button
                   type="submit"
@@ -4336,12 +4351,12 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                   {submittingProduct ? (
                     <>
                       <Loader2 size={16} className="spin" />
-                      <span>Adding to Catalog...</span>
+                      <span>{t('portal_addingToCatalog')}</span>
                     </>
                   ) : (
                     <>
                       <Check size={16} />
-                      <span>Add to Catalog / उत्पादन नोंदवा</span>
+                      <span>{t('portal_addToCatalog')}</span>
                     </>
                   )}
                 </button>
@@ -4384,7 +4399,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <h3 style={{ fontSize: '18px', fontWeight: '800', color: THEME.textPrimary, margin: 0 }}>
-                Edit Product / उत्पादन माहिती संपादन
+                {t('portal_editProductTitle')}
               </h3>
               <button
                 onClick={() => {
@@ -4420,7 +4435,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
 
             <form onSubmit={handleSaveEditProduct} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
-                <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Product Name *</label>
+                <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_productName')} *</label>
                 <input
                   type="text"
                   required
@@ -4433,7 +4448,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Brand / Variety</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_brandVarietyLabel')}</label>
                   <input
                     type="text"
                     value={editingProduct.variety}
@@ -4443,7 +4458,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                   />
                 </div>
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Category</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_categoryCol')}</label>
                   <select
                     value={editingProduct.category}
                     onChange={(e) => {
@@ -4458,16 +4473,16 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                     className="form-control"
                     style={{ marginTop: '4px' }}
                   >
-                    <option value="Seeds">Seeds / बियाणे</option>
-                    <option value="Fertilizers">Fertilizers / खते</option>
-                    <option value="Crop Protection">Crop Protection / पीक संरक्षण</option>
+                    <option value="Seeds">{t('portal_catSeeds')}</option>
+                    <option value="Fertilizers">{t('portal_catFertilizers')}</option>
+                    <option value="Crop Protection">{t('portal_catCropProtection')}</option>
                   </select>
                 </div>
 
                 {editingProduct.category === 'Crop Protection' && (
                   <div>
                     <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <span>Subcategory / उपप्रकार</span>
+                      <span>{t('portal_subcategoryLabel')}</span>
                       <span style={{ color: THEME.error }}>*</span>
                     </label>
                     <select
@@ -4480,10 +4495,10 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                       style={{ marginTop: '4px' }}
                       required
                     >
-                      <option value="">Select Subcategory / निवडा</option>
-                      <option value="Pesticides">Pesticides (कीटकनाशके)</option>
-                      <option value="Fungicides">Fungicides (बुरशीनाशके)</option>
-                      <option value="Insecticides">Insecticides (जंतूनाशके)</option>
+                      <option value="">{t('portal_selectSubcategory')}</option>
+                      <option value="Pesticides">{t('portal_subcatPesticides')}</option>
+                      <option value="Fungicides">{t('portal_subcatFungicides')}</option>
+                      <option value="Insecticides">{t('portal_subcatInsecticides')}</option>
                     </select>
                   </div>
                 )}
@@ -4491,7 +4506,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Price (₹) *</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_priceRupeeCol')} *</label>
                   <input
                     type="number"
                     step="any"
@@ -4504,10 +4519,10 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                     className="form-control manual-num-input"
                     style={{ marginTop: '4px' }}
                   />
-                  <div style={{ fontSize: '11px', color: THEME.textSecondary, marginTop: '2px' }}>Accepts decimals (e.g. ₹125.50)</div>
+                  <div style={{ fontSize: '11px', color: THEME.textSecondary, marginTop: '2px' }}>{t('portal_decimalPriceShortHint')}</div>
                 </div>
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Available Stock Units *</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_availableStockUnits')} *</label>
                   <input
                     type="number"
                     step="1"
@@ -4523,15 +4538,15 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                     className="form-control manual-num-input"
                     style={{ marginTop: '4px' }}
                   />
-                  <div style={{ fontSize: '11px', color: THEME.textSecondary, marginTop: '2px' }}>Whole numbers only (e.g. 10, 50, 100)</div>
+                  <div style={{ fontSize: '11px', color: THEME.textSecondary, marginTop: '2px' }}>{t('portal_wholeNumberShortHint')}</div>
                 </div>
               </div>
 
               <div>
-                <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Pack Size</label>
+                <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_packSizeLabel')}</label>
                 <input
                   type="text"
-                  placeholder="e.g. 500 gm, 1 kg, 50 kg bag, 1 Litre"
+                  placeholder={t('portal_placeholderPackSizeShort')}
                   value={editingProduct.pack_size || ''}
                   onChange={(e) => setEditingProduct({ ...editingProduct, pack_size: e.target.value })}
                   className="form-control"
@@ -4540,7 +4555,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
               </div>
 
               <div>
-                <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Description</label>
+                <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_descriptionLabel')}</label>
                 <textarea
                   rows="2"
                   value={editingProduct.description}
@@ -4552,14 +4567,14 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
 
               <div>
                 <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary, display: 'block' }}>
-                  Product Image (Optional) / उत्पादनाची प्रतिमा
+                  {t('portal_productImageLabel')} ({t('optional')})
                 </label>
 
                 {editImagePreview ? (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginTop: '10px' }}>
                     <img
                       src={editImagePreview}
-                      alt="Product preview"
+                      alt={t('portal_productPreviewAlt')}
                       onError={(e) => {
                         e.target.onerror = null;
                         e.target.style.display = 'none';
@@ -4573,7 +4588,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                       }}
                     />
                     <div>
-                      <div style={{ fontSize: '12px', fontWeight: '700', color: THEME.primary }}>Current Image</div>
+                      <div style={{ fontSize: '12px', fontWeight: '700', color: THEME.primary }}>{t('portal_currentImage')}</div>
                       <div style={{ display: 'flex', gap: '10px', marginTop: '4px' }}>
                         <label
                           style={{
@@ -4584,7 +4599,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                             textDecoration: 'underline',
                           }}
                         >
-                          Replace Image
+                          {t('portal_replaceImage')}
                           <input
                             type="file"
                             accept="image/*"
@@ -4606,7 +4621,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                             textDecoration: 'underline',
                           }}
                         >
-                          Remove Image
+                          {t('portal_removeImage')}
                         </button>
                       </div>
                     </div>
@@ -4630,7 +4645,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                         }}
                       >
                         <Upload size={14} />
-                        <span>Browse Image File</span>
+                        <span>{t('portal_browseImageFile')}</span>
                         <input
                           type="file"
                           accept="image/*"
@@ -4638,7 +4653,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                           style={{ display: 'none' }}
                         />
                       </label>
-                      <span style={{ fontSize: '11.5px', color: THEME.textSecondary }}>or paste image URL below:</span>
+                      <span style={{ fontSize: '11.5px', color: THEME.textSecondary }}>{t('portal_orPasteImageUrl')}</span>
                     </div>
 
                     <input
@@ -4653,7 +4668,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                 )}
 
                 <div style={{ fontSize: '11px', color: THEME.textSecondary, marginTop: '8px', lineHeight: 1.4 }}>
-                  💡 <strong>Image is optional:</strong> You can keep the existing image, upload a new image, paste a URL, or remove the image to display a clean category icon.
+                  💡 <strong>{t('portal_imageOptionalTitle')}</strong> {t('portal_editImageOptionalHint')}
                 </div>
               </div>
 
@@ -4663,7 +4678,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                   onClick={() => setIsEditProductModalOpen(false)}
                   className="btn btn-secondary btn-sm"
                 >
-                  Cancel
+                  {t('cancel')}
                 </button>
                 <button
                   type="submit"
@@ -4671,7 +4686,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                   className="btn btn-primary btn-sm"
                   style={{ backgroundColor: THEME.primary, borderColor: THEME.primary }}
                 >
-                  {submittingEditProduct ? <Loader2 size={16} className="spin" /> : 'Save Changes'}
+                  {submittingEditProduct ? <Loader2 size={16} className="spin" /> : t('portal_saveChanges')}
                 </button>
               </div>
             </form>
@@ -4726,10 +4741,10 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
               </div>
               <div>
                 <h3 style={{ fontSize: '17px', fontWeight: '800', color: THEME.textPrimary, margin: 0 }}>
-                  Delete Product / उत्पादन हटवा
+                  {t('portal_deleteProductTitle')}
                 </h3>
                 <p style={{ fontSize: '12px', color: THEME.textSecondary, margin: '2px 0 0 0' }}>
-                  This action will permanently remove the item from your inventory.
+                  {t('portal_deleteProductWarning')}
                 </p>
               </div>
             </div>
@@ -4761,16 +4776,24 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
               }}
             >
               <div style={{ fontSize: '11px', color: THEME.textSecondary, textTransform: 'uppercase', fontWeight: '700', letterSpacing: '0.5px' }}>
-                Product to be deleted:
+                {t('portal_productToBeDeleted')}
               </div>
               <div style={{ fontSize: '15px', fontWeight: '800', color: THEME.primary, marginTop: '4px' }}>
                 {productToDelete.name}
               </div>
               <div style={{ fontSize: '12px', color: THEME.textSecondary, marginTop: '2px' }}>
-                <span>{productToDelete.category}</span>
-                {productToDelete.subcategory && <span> • {productToDelete.subcategory}</span>}
+                <span>{tCategory(productToDelete.category)}</span>
+                {productToDelete.subcategory && (
+                  <span> • {productToDelete.subcategory === 'Pesticides'
+                    ? t('portal_subcatPesticides')
+                    : productToDelete.subcategory === 'Fungicides'
+                    ? t('portal_subcatFungicides')
+                    : productToDelete.subcategory === 'Insecticides'
+                    ? t('portal_subcatInsecticides')
+                    : productToDelete.subcategory}</span>
+                )}
                 <span> • ₹{Number(productToDelete.price_per_plant || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
-                <span> • {productToDelete.available_quantity || 0} units</span>
+                <span> • {formatNumber(productToDelete.available_quantity || 0)} {t('portal_unitsLabel')}</span>
               </div>
             </div>
 
@@ -4785,7 +4808,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                 className="btn btn-secondary btn-sm"
                 style={{ fontWeight: '600', padding: '8px 16px' }}
               >
-                Cancel
+                {t('cancel')}
               </button>
               <button
                 type="button"
@@ -4808,12 +4831,12 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                 {deletingProduct ? (
                   <>
                     <Loader2 size={16} className="spin" />
-                    <span>Deleting...</span>
+                    <span>{t('portal_deleting')}</span>
                   </>
                 ) : (
                   <>
                     <Trash2 size={16} />
-                    <span>Confirm Delete</span>
+                    <span>{t('portal_confirmDelete')}</span>
                   </>
                 )}
               </button>
@@ -4858,7 +4881,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <h3 style={{ fontSize: '18px', fontWeight: '800', color: THEME.primary, margin: 0 }}>
-                    Order #{selectedOrderDetails.orderNumber}
+                    {t('portal_orderHashTitle', { orderNumber: selectedOrderDetails.orderNumber })}
                   </h3>
                   <span
                     style={{
@@ -4875,7 +4898,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                   </span>
                 </div>
                 <div style={{ fontSize: '12px', color: THEME.textSecondary, marginTop: '2px' }}>
-                  Placed on {formatOrderDate(selectedOrderDetails.createdAt)}
+                  {t('portal_placedOn', { date: formatOrderDate(selectedOrderDetails.createdAt) })}
                 </div>
               </div>
               <button
@@ -4908,38 +4931,38 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
             >
               <div>
                 <div style={{ fontSize: '11px', fontWeight: '700', color: THEME.secondary, textTransform: 'uppercase' }}>
-                  Customer Details
+                  {t('portal_customerDetails')}
                 </div>
                 <div style={{ fontSize: '14px', fontWeight: '800', color: THEME.textPrimary, marginTop: '3px' }}>
                   {selectedOrderDetails.farmerName}
                 </div>
                 <div style={{ fontSize: '12px', color: THEME.textSecondary, marginTop: '2px' }}>
-                  Contact:{' '}
+                  {t('portal_contactLabel')}:{' '}
                   {selectedOrderDetails.farmerPhone ? (
                     <a href={`tel:${selectedOrderDetails.farmerPhone}`} style={{ color: THEME.primary, fontWeight: '700' }}>
                       {selectedOrderDetails.farmerPhone}
                     </a>
                   ) : (
-                    'On file'
+                    t('portal_onFile')
                   )}
                 </div>
               </div>
 
               <div>
                 <div style={{ fontSize: '11px', fontWeight: '700', color: THEME.secondary, textTransform: 'uppercase' }}>
-                  Fulfilment & Location
+                  {t('portal_fulfilmentAndLocation')}
                 </div>
                 <div style={{ fontSize: '13px', fontWeight: '700', color: THEME.textPrimary, marginTop: '3px' }}>
-                  {selectedOrderDetails.isStorePickup ? 'Store Pickup (दुकानातून पिकअप)' : 'Home Delivery (थेट शेतावर)'}
+                  {selectedOrderDetails.isStorePickup ? tStatus('Store Pickup') : tStatus('Home Delivery')}
                 </div>
                 <div style={{ fontSize: '12px', color: THEME.textSecondary, marginTop: '2px' }}>
                   {selectedOrderDetails.isStorePickup
-                    ? `Counter: ${user?.pickup_address || user?.address || 'Shop Front Counter'}${selectedOrderDetails.pickupInstructions ? ' • ' + selectedOrderDetails.pickupInstructions : ''}`
-                    : `Address: ${selectedOrderDetails.deliveryAddress || selectedOrderDetails.deliveryDistrict || 'District on file'}`}
+                    ? `${t('portal_counterLabel')}: ${user?.pickup_address || user?.address || t('portal_shopFrontCounter')}${selectedOrderDetails.pickupInstructions ? ' • ' + selectedOrderDetails.pickupInstructions : ''}`
+                    : `${t('addressLabel')}: ${selectedOrderDetails.deliveryAddress || tLocation(selectedOrderDetails.deliveryDistrict) || t('portal_districtOnFile')}`}
                 </div>
                 {selectedOrderDetails.trackingNumber && (
                   <div style={{ fontSize: '11.5px', color: THEME.secondary, fontWeight: '700', marginTop: '2px' }}>
-                    Tracking: {selectedOrderDetails.trackingNumber}
+                    {t('portal_trackingLabel')}: {selectedOrderDetails.trackingNumber}
                   </div>
                 )}
               </div>
@@ -4948,7 +4971,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
             {/* Itemized Products List */}
             <div style={{ marginBottom: '18px' }}>
               <div style={{ fontSize: '13px', fontWeight: '800', color: THEME.textPrimary, marginBottom: '8px' }}>
-                Order Items ({selectedOrderDetails.items.length})
+                {t('portal_orderItemsCount', { count: formatNumber(selectedOrderDetails.items.length) })}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 {selectedOrderDetails.items.map((item, idx) => {
@@ -5009,7 +5032,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                           {item.crop_name}
                         </div>
                         <div style={{ fontSize: '11.5px', color: THEME.textSecondary }}>
-                          {item.variety || 'Standard Grade'}
+                          {item.variety || t('portal_standardGrade')}
                           {item.root_health_grade ? ` • ${String(item.root_health_grade).replace(/^Pack:\s*/i, '')}` : ''}
                         </div>
                       </div>
@@ -5018,7 +5041,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                           ₹{subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                         </div>
                         <div style={{ fontSize: '11px', color: THEME.textSecondary }}>
-                          ₹{price.toLocaleString('en-IN', { minimumFractionDigits: 2 })} × {qty} units
+                          ₹{price.toLocaleString('en-IN', { minimumFractionDigits: 2 })} × {formatNumber(qty)} {t('portal_unitsLabel')}
                         </div>
                       </div>
                     </div>
@@ -5038,12 +5061,12 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', color: THEME.textSecondary, marginBottom: '6px' }}>
-                <span>Products Subtotal</span>
+                <span>{t('portal_productsSubtotal')}</span>
                 <span>₹{selectedOrderDetails.itemsSubtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
               </div>
               {selectedOrderDetails.deliveryFee > 0 && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', color: THEME.textSecondary, marginBottom: '6px' }}>
-                  <span>Delivery Charge</span>
+                  <span>{t('portal_deliveryCharge')}</span>
                   <span>₹{selectedOrderDetails.deliveryFee.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                 </div>
               )}
@@ -5059,21 +5082,21 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                   marginBottom: '8px',
                 }}
               >
-                <span>Total Booking Amount</span>
+                <span>{t('portal_totalBookingAmount')}</span>
                 <span>₹{selectedOrderDetails.grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
               </div>
               {!selectedOrderDetails.isCashPayment && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: THEME.secondary, fontWeight: '700', marginBottom: '4px' }}>
-                  <span>Kisan Escrow Advance Paid</span>
+                  <span>{t('portal_escrowAdvancePaid')}</span>
                   <span>₹{selectedOrderDetails.advanceEscrowPaid.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                 </div>
               )}
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', fontWeight: '700', color: selectedOrderDetails.balanceDue > 0 ? '#D97706' : THEME.primary, paddingTop: '4px' }}>
-                <span>{selectedOrderDetails.isCashPayment ? 'Payment Status' : 'Remaining Balance'}</span>
+                <span>{selectedOrderDetails.isCashPayment ? t('portal_paymentStatusCol') : t('portal_remainingBalance')}</span>
                 <span>
                   {selectedOrderDetails.balanceDue > 0
-                    ? `₹${selectedOrderDetails.balanceDue.toLocaleString('en-IN', { minimumFractionDigits: 2 })} Due`
-                    : '✓ Fully Paid'}
+                    ? t('portal_amountDue', { amount: selectedOrderDetails.balanceDue.toLocaleString('en-IN', { minimumFractionDigits: 2 }) })
+                    : `✓ ${t('portal_fullyPaid')}`}
                 </span>
               </div>
             </div>
@@ -5086,7 +5109,7 @@ export const SellerDashboardView = ({ initialTab = 'dashboard', onBack, onLogout
                 className="btn btn-secondary btn-sm"
                 style={{ fontWeight: '700', padding: '8px 20px' }}
               >
-                Close / बंद करा
+                {t('close')}
               </button>
             </div>
           </div>

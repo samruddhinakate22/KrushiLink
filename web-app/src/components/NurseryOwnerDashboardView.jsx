@@ -122,9 +122,34 @@ const STANDARD_CROPS = [
 ];
 
 export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, onPreviewPublic, onSwitchWorkspace }) => {
-  const { user, selectedDistrict, language, t, syncUserData } = useAuth();
+  const { user, selectedDistrict, language, setLanguage, t, tStatus, tRole, tCategory, tLocation, tError, formatDate, formatNumber, syncUserData } = useAuth();
   const [activeTab, setActiveTab] = useState(initialTab);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+
+  const getCropDisplayName = (cropName) => {
+    const keyMap = {
+      'Tomato': 'portal_cropTomato',
+      'Chilli': 'portal_cropChilli',
+      'Brinjal': 'portal_cropBrinjal',
+      'Pomegranate': 'portal_cropPomegranate',
+      'Mango': 'portal_cropMango',
+      'Guava': 'portal_cropGuava',
+      'Custard Apple': 'portal_cropCustardApple',
+      'Citrus / Lime': 'portal_cropCitrusLime',
+      'Papaya': 'portal_cropPapaya',
+      'Drumstick': 'portal_cropDrumstick',
+    };
+    return keyMap[cropName] ? t(keyMap[cropName]) : cropName;
+  };
+
+  const getSeedlingCategoryLabel = (cat) => {
+    if (cat === 'Vegetable Crop') return t('portal_catVegetableCrop');
+    if (cat === 'Fruit Crop') return t('portal_catFruitCrop');
+    if (cat === 'Flower Crop') return t('portal_catFlowerCrop');
+    if (cat === 'Cash Crop') return t('portal_catCashCrop');
+    if (cat === 'Forestry & Plantation') return t('portal_catForestryPlantation');
+    return tCategory(cat);
+  };
 
   // Live Database States
   const [loading, setLoading] = useState(true);
@@ -385,8 +410,9 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
     const months = [];
     for (let i = 5; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const loc = language === 'mr' ? 'mr-IN' : language === 'hi' ? 'hi-IN' : 'en-IN';
       months.push({
-        label: d.toLocaleString('en-US', { month: 'short' }),
+        label: d.toLocaleString(loc, { month: 'short' }),
         monthIndex: d.getMonth(),
         year: d.getFullYear(),
       });
@@ -424,7 +450,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
         orderCount: combinedOrders.length,
       };
     });
-  }, [validRevenueOrders]);
+  }, [validRevenueOrders, language]);
 
   // Line Chart Geometry Computation (Responsive SVG Spline)
   const lineChartData = useMemo(() => {
@@ -560,28 +586,28 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
     try {
       await apiService.updateOrderStatus(orderId, newStatus);
       await loadNurseryData();
-      alert(`Order status updated to '${newStatus}' successfully!`);
+      alert(t('portal_alertNurseryOrderStatusUpdated', { status: tStatus(newStatus) }));
     } catch (err) {
-      alert(`Failed to update status: ${err.message}`);
+      alert(t('portal_alertStatusUpdateFailed', { error: tError(err) }));
     }
   };
 
   // Quick Stock Adjustment Handler
   const handleQuickStockUpdate = async (cropId, currentQty) => {
-    const input = prompt('Enter new stock quantity for this seedling variety:', String(currentQty));
+    const input = prompt(t('portal_promptNewStockQty'), String(currentQty));
     if (input === null) return;
     const qty = parseInt(input.trim(), 10);
     if (isNaN(qty) || qty < 0) {
-      alert('Please enter a valid positive whole number (e.g. 2000).');
+      alert(t('portal_alertInvalidWholePositiveQty'));
       return;
     }
     try {
       const activeToken = user?.token || getStoredAccessToken();
       await apiService.updateCropStock(cropId, qty, 'set', 'Manual inventory audit', activeToken);
       await loadNurseryData();
-      alert(`Stock quantity updated to ${qty.toLocaleString('en-IN')} plants successfully!`);
+      alert(t('portal_alertStockPlantsUpdated', { qty: formatNumber(qty) }));
     } catch (err) {
-      alert(`Stock update failed: ${err.message}`);
+      alert(t('portal_alertStockUpdateFailedSimple', { error: tError(err) }));
     }
   };
 
@@ -627,34 +653,34 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
     const varietyName = (newSeedling.isCustomVariety ? newSeedling.variety : newSeedling.variety).trim();
 
     if (!cropName) {
-      setAddFormError('Please enter a valid Crop Name.');
+      setAddFormError(t('portal_errEnterCropName'));
       return;
     }
     if (!varietyName) {
-      setAddFormError('Please select or specify a Variety / वाण.');
+      setAddFormError(t('portal_errSelectVariety'));
       return;
     }
 
     const price = parseFloat(newSeedling.price_per_plant);
     if (isNaN(price) || price <= 0) {
-      setAddFormError('Plant Price must be greater than ₹0.00 (e.g. ₹3.50).');
+      setAddFormError(t('portal_errPlantPriceMin'));
       return;
     }
 
     const qty = Number(newSeedling.available_quantity);
     if (isNaN(qty) || !Number.isInteger(qty) || qty < 0) {
-      setAddFormError('Available Quantity must be a valid non-negative whole number (e.g. 2000 plants).');
+      setAddFormError(t('portal_errAvailQtyWhole'));
       return;
     }
 
     const moq = Number(newSeedling.min_order_qty);
     if (isNaN(moq) || !Number.isInteger(moq) || moq <= 0) {
-      setAddFormError('Minimum Order Quantity must be a whole number greater than 0 (e.g. 50 plants).');
+      setAddFormError(t('portal_errMoqWhole'));
       return;
     }
 
     if (moq > qty) {
-      setAddFormError(`Minimum Order Quantity (${moq}) cannot exceed Available Quantity (${qty} plants).`);
+      setAddFormError(t('portal_errMoqExceedsQty', { moq, qty }));
       return;
     }
 
@@ -687,9 +713,9 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
       setIsAddModalOpen(false);
       handleCropPresetChange('Tomato');
       await loadNurseryData();
-      alert(`Seedling variety '${cropName} - ${varietyName}' listed successfully! / नवीन रोप प्रकार यशस्वीरित्या नोंदवला गेला!`);
+      alert(t('portal_alertSeedlingListed', { crop: cropName, variety: varietyName }));
     } catch (err) {
-      setAddFormError(`Failed to list seedling: ${err.message}`);
+      setAddFormError(t('portal_errListSeedlingFailed', { error: tError(err) }));
     } finally {
       setIsSubmitting(false);
     }
@@ -727,34 +753,34 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
     const varietyName = (editingSeedling.variety || '').trim();
 
     if (!cropName) {
-      setEditFormError('Crop Name is required.');
+      setEditFormError(t('portal_errCropNameRequired'));
       return;
     }
     if (!varietyName) {
-      setEditFormError('Variety Name is required.');
+      setEditFormError(t('portal_errVarietyNameRequired'));
       return;
     }
 
     const price = parseFloat(editingSeedling.price_per_plant);
     if (isNaN(price) || price <= 0) {
-      setEditFormError('Plant Price must be greater than ₹0.00 (e.g. ₹3.50).');
+      setEditFormError(t('portal_errPlantPriceMin'));
       return;
     }
 
     const qty = Number(editingSeedling.available_quantity);
     if (isNaN(qty) || !Number.isInteger(qty) || qty < 0) {
-      setEditFormError('Available Quantity must be a valid non-negative whole number (e.g. 2000 plants).');
+      setEditFormError(t('portal_errAvailQtyWhole'));
       return;
     }
 
     const moq = Number(editingSeedling.min_order_qty);
     if (isNaN(moq) || !Number.isInteger(moq) || moq <= 0) {
-      setEditFormError('Minimum Order Quantity must be a whole number greater than 0 (e.g. 50 plants).');
+      setEditFormError(t('portal_errMoqWhole'));
       return;
     }
 
     if (moq > qty) {
-      setEditFormError(`Minimum Order Quantity (${moq}) cannot exceed Available Quantity (${qty} plants).`);
+      setEditFormError(t('portal_errMoqExceedsQty', { moq, qty }));
       return;
     }
 
@@ -780,23 +806,23 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
 
       setIsEditModalOpen(false);
       await loadNurseryData();
-      alert(`Seedling '${cropName} - ${varietyName}' updated successfully!`);
+      alert(t('portal_alertSeedlingUpdated', { crop: cropName, variety: varietyName }));
     } catch (err) {
-      setEditFormError(`Failed to update seedling: ${err.message}`);
+      setEditFormError(t('portal_errUpdateSeedlingFailed', { error: tError(err) }));
     } finally {
       setIsSubmittingEdit(false);
     }
   };
 
   const handleDeleteSeedling = async (cropId) => {
-    if (window.confirm('Are you sure you want to remove this seedling variety from your inventory?')) {
+    if (window.confirm(t('portal_confirmDeleteSeedling'))) {
       try {
         const activeToken = user?.token || getStoredAccessToken();
         await apiService.deleteCropProduct(cropId, activeToken);
         await loadNurseryData();
-        alert('Seedling removed successfully from your catalog.');
+        alert(t('portal_alertSeedlingRemoved'));
       } catch (err) {
-        alert(`Deletion failed: ${err.message}`);
+        alert(t('portal_alertDeletionFailed', { error: tError(err) }));
       }
     }
   };
@@ -841,13 +867,13 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
         await syncUserData(updatedUser, user?.token);
       }
 
-      setProfileSuccessMsg('Nursery profile updated successfully! / रोपवाटिका प्रोफाईल अद्ययावत झाली!');
+      setProfileSuccessMsg(t('portal_nurseryProfileUpdatedMsg'));
       setTimeout(() => {
         setIsEditProfileOpen(false);
         setProfileSuccessMsg('');
       }, 1200);
     } catch (err) {
-      alert(`Failed to save profile: ${err.message}`);
+      alert(t('portal_alertSaveProfileFailed', { error: tError(err) }));
     } finally {
       setIsSubmittingProfile(false);
     }
@@ -876,7 +902,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
       link.click();
       document.body.removeChild(link);
     } catch (err) {
-      alert('Unable to generate CSV report: ' + err.message);
+      alert(t('portal_alertCsvFailed', { error: tError(err) }));
     }
   };
 
@@ -929,7 +955,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                 color: THEME.primary,
                 cursor: 'pointer',
               }}
-              title="Open Navigation Menu"
+              title={t('portal_openNavMenu')}
             >
               <Menu size={20} />
             </button>
@@ -937,7 +963,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <span style={{ fontSize: '19px', fontWeight: '800', color: THEME.primary, letterSpacing: '-0.3px' }}>
-                  {nurseryDetails?.name || user?.business_name || 'Certified Plant Nursery'}
+                  {nurseryDetails?.name === 'KrushiLink Certified Mother Orchard' ? t('portal_defaultMotherOrchard') : (nurseryDetails?.name || user?.business_name || t('portal_certifiedPlantNursery'))}
                 </span>
                 <span
                   style={{
@@ -953,15 +979,15 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                     gap: '4px',
                   }}
                 >
-                  <ShieldCheck size={12} color={THEME.accent} /> ICAR Certified
+                  <ShieldCheck size={12} color={THEME.accent} /> {t('portal_icarCertified')}
                 </span>
               </div>
               <div style={{ fontSize: '12px', color: THEME.textSecondary, display: 'flex', alignItems: 'center', gap: '10px', marginTop: '3px' }}>
-                <span>Proprietor: <strong style={{ color: THEME.textPrimary }}>{nurseryDetails?.owner_name || user?.name || 'Nursery Owner'}</strong></span>
+                <span>{t('portal_proprietor')}: <strong style={{ color: THEME.textPrimary }}>{nurseryDetails?.owner_name === 'Nursery Proprietor' ? t('portal_nurseryProprietorFallback') : (nurseryDetails?.owner_name || user?.name || t('portal_nurseryOwnerFallback'))}</strong></span>
                 <span>•</span>
-                <span>License: <strong style={{ color: THEME.textPrimary }}>{nurseryDetails?.license_no || user?.license_no || 'MH-NSK-NUR-AUDITED'}</strong></span>
+                <span>{t('portal_license')}: <strong style={{ color: THEME.textPrimary }}>{nurseryDetails?.license_no || user?.license_no || 'MH-NSK-NUR-AUDITED'}</strong></span>
                 <span>•</span>
-                <span>District: <strong style={{ color: THEME.textPrimary }}>{nurseryDetails?.district || user?.district || 'Nashik'}</strong></span>
+                <span>{t('district')}: <strong style={{ color: THEME.textPrimary }}>{tLocation(nurseryDetails?.district || user?.district || 'Nashik')}</strong></span>
               </div>
             </div>
           </div>
@@ -978,10 +1004,10 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                 color: THEME.primary,
                 fontWeight: '700',
               }}
-              title="Refresh Live Data"
+              title={t('portal_refreshLiveData')}
             >
               <RefreshCw size={14} className={loading ? 'spin' : ''} />
-              <span>Refresh</span>
+              <span>{t('refresh')}</span>
             </button>
 
             {onPreviewPublic && (
@@ -1001,10 +1027,10 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                   cursor: 'pointer',
                   transition: 'all 0.15s ease',
                 }}
-                title="Preview Nursery Public Listing"
+                title={t('portal_previewNurseryListing')}
               >
                 <Store size={14} color={THEME.secondary} />
-                <span>Preview Public Hub</span>
+                <span>{t('portal_previewPublicHub')}</span>
               </button>
             )}
           </div>
@@ -1015,8 +1041,8 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
           {loading ? (
             <div style={{ textAlign: 'center', padding: '80px 20px', color: THEME.textSecondary }}>
               <Loader2 size={36} className="spin" style={{ margin: '0 auto 12px', color: THEME.accent }} />
-              <div style={{ fontSize: '16px', fontWeight: '800', color: THEME.primary }}>Synchronizing Nursery Portal...</div>
-              <div style={{ fontSize: '13px', marginTop: '4px' }}>Loading real-time orders, seedling stock, and verified accreditation details.</div>
+              <div style={{ fontSize: '16px', fontWeight: '800', color: THEME.primary }}>{t('portal_syncingNurseryPortal')}</div>
+              <div style={{ fontSize: '13px', marginTop: '4px' }}>{t('portal_syncingNurseryDesc')}</div>
             </div>
           ) : (
             <>
@@ -1054,13 +1080,13 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                             marginBottom: '10px',
                           }}
                         >
-                          <Sparkles size={13} color="#fde047" /> Govt. Accredited Mother Orchard & Hi-Tech Polyhouse
+                          <Sparkles size={13} color="#fde047" /> {t('portal_nurseryBannerBadge')}
                         </div>
                         <h1 style={{ fontSize: '24px', fontWeight: '900', lineHeight: 1.25, letterSpacing: '-0.3px', margin: 0 }}>
-                          Welcome back, {nurseryDetails?.owner_name || user?.name || 'Nursery Owner'}!
+                          {t('portal_welcomeBackOwner', { name: nurseryDetails?.owner_name || user?.name || t('portal_nurseryOwnerFallback') })}
                         </h1>
                         <p style={{ fontSize: '13.5px', color: '#D1FAE5', marginTop: '6px', lineHeight: 1.5 }}>
-                          Manage certified grafts, monitor customer orders with 100% Kisan Escrow protection, update seedling inventory, and review real-time revenue analytics.
+                          {t('portal_nurseryBannerDesc')}
                         </p>
                       </div>
 
@@ -1083,7 +1109,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                             transition: 'all 0.15s ease',
                           }}
                         >
-                          <Plus size={18} /> Add New Seedling
+                          <Plus size={18} /> {t('portal_addNewSeedling')}
                         </button>
                       </div>
                     </div>
@@ -1124,10 +1150,10 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                         <div>
                           <div style={{ fontSize: '11px', fontWeight: '800', color: THEME.textSecondary, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                            Listed Seedlings / Varieties
+                            {t('portal_listedSeedlingsVarieties')}
                           </div>
                           <div style={{ fontSize: '26px', fontWeight: '900', color: THEME.textPrimary, marginTop: '4px', lineHeight: 1.2 }}>
-                            {totalListedSeedlings.toLocaleString('en-IN')}
+                            {formatNumber(totalListedSeedlings)}
                           </div>
                         </div>
                         <div style={{ width: '40px', height: '40px', borderRadius: '10px', backgroundColor: THEME.lightMint, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -1135,7 +1161,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                         </div>
                       </div>
                       <div style={{ fontSize: '11.5px', color: THEME.secondary, fontWeight: '600', marginTop: '6px' }}>
-                        Certified rootstock & cultivars
+                        {t('portal_certifiedRootstockCultivars')}
                       </div>
                     </div>
 
@@ -1158,10 +1184,10 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                         <div>
                           <div style={{ fontSize: '11px', fontWeight: '800', color: THEME.textSecondary, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                            Available Plant Stock
+                            {t('portal_availablePlantStock')}
                           </div>
                           <div style={{ fontSize: '26px', fontWeight: '900', color: THEME.textPrimary, marginTop: '4px', lineHeight: 1.2 }}>
-                            {totalAvailableStock.toLocaleString('en-IN')}
+                            {formatNumber(totalAvailableStock)}
                           </div>
                         </div>
                         <div style={{ width: '40px', height: '40px', borderRadius: '10px', backgroundColor: THEME.lightMint, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -1169,7 +1195,9 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                         </div>
                       </div>
                       <div style={{ fontSize: '11.5px', color: lowStockSeedlings.length > 0 ? THEME.warning : THEME.textSecondary, fontWeight: lowStockSeedlings.length > 0 ? '700' : '500', marginTop: '6px' }}>
-                        {lowStockSeedlings.length > 0 ? `${lowStockSeedlings.length} varieties with low stock` : 'Ready for booking & dispatch'}
+                        {lowStockSeedlings.length > 0
+                          ? t('portal_varietiesLowStock', { count: formatNumber(lowStockSeedlings.length) })
+                          : t('portal_readyForBookingDispatch')}
                       </div>
                     </div>
 
@@ -1192,10 +1220,10 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                         <div>
                           <div style={{ fontSize: '11px', fontWeight: '800', color: THEME.textSecondary, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                            Farmer Orders
+                            {t('portal_farmerOrders')}
                           </div>
                           <div style={{ fontSize: '26px', fontWeight: '900', color: THEME.textPrimary, marginTop: '4px', lineHeight: 1.2 }}>
-                            {totalOrdersCount.toLocaleString('en-IN')}
+                            {formatNumber(totalOrdersCount)}
                           </div>
                         </div>
                         <div style={{ width: '40px', height: '40px', borderRadius: '10px', backgroundColor: '#FEF3C7', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -1204,10 +1232,10 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                       </div>
                       <div style={{ fontSize: '11.5px', color: totalOrdersCount === 0 ? THEME.textSecondary : pendingOrders.length > 0 ? THEME.warning : THEME.secondary, fontWeight: '700', marginTop: '6px' }}>
                         {totalOrdersCount === 0
-                          ? 'No orders received yet'
+                          ? t('portal_noOrdersReceivedYet')
                           : pendingOrders.length > 0
-                          ? `${pendingOrders.length} Pending Acceptance`
-                          : 'All bookings fulfilled'}
+                          ? t('portal_pendingAcceptanceCount', { count: formatNumber(pendingOrders.length) })
+                          : t('portal_allBookingsFulfilled')}
                       </div>
                     </div>
 
@@ -1230,10 +1258,10 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                         <div>
                           <div style={{ fontSize: '11px', fontWeight: '800', color: THEME.textSecondary, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                            Realized Order Revenue
+                            {t('portal_realizedOrderRevenue')}
                           </div>
                           <div style={{ fontSize: '26px', fontWeight: '900', color: THEME.primary, marginTop: '4px', lineHeight: 1.2 }}>
-                            {totalRevenue > 0 ? `₹${totalRevenue.toLocaleString('en-IN')}` : '₹0'}
+                            {totalRevenue > 0 ? `₹${formatNumber(totalRevenue)}` : '₹0'}
                           </div>
                         </div>
                         <div style={{ width: '40px', height: '40px', borderRadius: '10px', backgroundColor: THEME.lightMint, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -1241,7 +1269,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                         </div>
                       </div>
                       <div style={{ fontSize: '11.5px', color: THEME.textSecondary, marginTop: '6px' }}>
-                        ₹{totalEscrowHeld.toLocaleString('en-IN')} Kisan Escrow Held
+                        {t('portal_escrowHeldAmount', { amount: formatNumber(totalEscrowHeld) })}
                       </div>
                     </div>
                   </div>
@@ -1259,10 +1287,10 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
                       <div>
                         <h2 style={{ fontSize: '16.5px', fontWeight: '800', color: THEME.primary, margin: 0 }}>
-                          Revenue Overview & Booking Analytics
+                          {t('portal_revenueOverviewTitle')}
                         </h2>
                         <p style={{ fontSize: '12px', color: THEME.textSecondary, marginTop: '2px', margin: 0 }}>
-                          Realized sales from verified farmer bookings with 20% Kisan Escrow guarantee
+                          {t('portal_revenueOverviewDesc')}
                         </p>
                       </div>
 
@@ -1284,7 +1312,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                               transition: 'all 0.15s ease',
                             }}
                           >
-                            {df === 'all' ? 'All Time' : df === 'month' ? 'This Month' : 'This Week'}
+                            {df === 'all' ? t('portal_allTime') : df === 'month' ? t('portal_thisMonth') : t('portal_thisWeek')}
                           </button>
                         ))}
                       </div>
@@ -1293,21 +1321,21 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                     {/* KPI Pills Row */}
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginBottom: '16px' }}>
                       <div style={{ backgroundColor: THEME.mainBg, padding: '12px 14px', borderRadius: '10px', border: `1px solid ${THEME.softBorder}` }}>
-                        <div style={{ fontSize: '10.5px', fontWeight: '800', color: THEME.textSecondary, letterSpacing: '0.4px' }}>GROSS ORDER REVENUE</div>
+                        <div style={{ fontSize: '10.5px', fontWeight: '800', color: THEME.textSecondary, letterSpacing: '0.4px' }}>{t('portal_grossOrderRevenue')}</div>
                         <div style={{ fontSize: '19px', fontWeight: '900', color: THEME.primary, marginTop: '2px' }}>
-                          ₹{totalRevenue.toLocaleString('en-IN')}
+                          ₹{formatNumber(totalRevenue)}
                         </div>
                       </div>
                       <div style={{ backgroundColor: THEME.mainBg, padding: '12px 14px', borderRadius: '10px', border: `1px solid ${THEME.softBorder}` }}>
-                        <div style={{ fontSize: '10.5px', fontWeight: '800', color: THEME.textSecondary, letterSpacing: '0.4px' }}>TOTAL VALID ORDERS</div>
+                        <div style={{ fontSize: '10.5px', fontWeight: '800', color: THEME.textSecondary, letterSpacing: '0.4px' }}>{t('portal_totalValidOrders')}</div>
                         <div style={{ fontSize: '19px', fontWeight: '900', color: THEME.textPrimary, marginTop: '2px' }}>
-                          {totalSalesCount} Orders
+                          {t('portal_ordersCountLabel', { count: formatNumber(totalSalesCount) })}
                         </div>
                       </div>
                       <div style={{ backgroundColor: THEME.mainBg, padding: '12px 14px', borderRadius: '10px', border: `1px solid ${THEME.softBorder}` }}>
-                        <div style={{ fontSize: '10.5px', fontWeight: '800', color: THEME.textSecondary, letterSpacing: '0.4px' }}>AVERAGE ORDER VALUE</div>
+                        <div style={{ fontSize: '10.5px', fontWeight: '800', color: THEME.textSecondary, letterSpacing: '0.4px' }}>{t('portal_avgOrderValue')}</div>
                         <div style={{ fontSize: '19px', fontWeight: '900', color: THEME.secondary, marginTop: '2px' }}>
-                          ₹{averageOrderValue.toLocaleString('en-IN')}
+                          ₹{formatNumber(averageOrderValue)}
                         </div>
                       </div>
                     </div>
@@ -1331,11 +1359,11 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: THEME.textSecondary }}>
                           <TrendingUp size={18} color={THEME.secondary} />
                           <span style={{ fontSize: '13px', fontWeight: '800', color: THEME.textPrimary }}>
-                            No Realized Revenue for {dateFilter === 'week' ? 'This Week' : dateFilter === 'month' ? 'This Month' : 'This Period'}
+                            {t('portal_noRealizedRevenue', { period: dateFilter === 'week' ? t('portal_thisWeek') : dateFilter === 'month' ? t('portal_thisMonth') : t('portal_thisPeriod') })}
                           </span>
                         </div>
                         <p style={{ fontSize: '11.5px', color: THEME.textSecondary, margin: '4px 0 0 0' }}>
-                          Real-time revenue curve will automatically plot as incoming farmer bookings and advance escrow payments are verified.
+                          {t('portal_noRealizedRevenueDesc')}
                         </p>
                       </div>
                     ) : (
@@ -1375,14 +1403,14 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                             <div style={{ fontWeight: '800', color: '#A7F3D0', fontSize: '10.5px', display: 'flex', alignItems: 'center', gap: '4px' }}>
                               <span>{chartHoveredPoint.month}</span>
                               <span style={{ color: '#6EE7B7' }}>•</span>
-                              <span style={{ color: '#E2E8F0', fontWeight: '600' }}>Realized Revenue</span>
+                              <span style={{ color: '#E2E8F0', fontWeight: '600' }}>{t('portal_realizedRevenue')}</span>
                             </div>
                             <div style={{ fontWeight: '900', color: '#ffffff', fontSize: '14px', marginTop: '2px' }}>
-                              ₹{chartHoveredPoint.revenue.toLocaleString('en-IN')}
+                              ₹{formatNumber(chartHoveredPoint.revenue)}
                             </div>
                             {chartHoveredPoint.escrow > 0 && (
                               <div style={{ fontSize: '10.5px', color: '#D1FAE5', marginTop: '1px' }}>
-                                Escrow Held: ₹{chartHoveredPoint.escrow.toLocaleString('en-IN')}
+                                {t('portal_escrowHeldLabel', { amount: formatNumber(chartHoveredPoint.escrow) })}
                               </div>
                             )}
                           </div>
@@ -1537,10 +1565,10 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', fontSize: '11.5px', color: THEME.textSecondary }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <div style={{ width: '8px', height: '8px', backgroundColor: THEME.accent, borderRadius: '2px' }} />
-                        <span>Realized Booking Value</span>
+                        <span>{t('portal_realizedBookingValue')}</span>
                       </div>
                       <div>
-                        Total Kisan Escrow Reserved: <strong>₹{totalEscrowHeld.toLocaleString('en-IN')}</strong>
+                        {t('portal_totalEscrowReserved')} <strong>₹{formatNumber(totalEscrowHeld)}</strong>
                       </div>
                     </div>
                   </div>
@@ -1567,10 +1595,10 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                     >
                       <div>
                         <h2 style={{ fontSize: '16.5px', fontWeight: '800', color: THEME.primary, margin: 0 }}>
-                          Recent Orders / ग्राहक ऑर्डर्स
+                          {t('portal_recentOrders')}
                         </h2>
                         <p style={{ fontSize: '12px', color: THEME.textSecondary, marginTop: '2px', margin: 0 }}>
-                          Latest farmer bookings protected with 100% Kisan Escrow guarantee
+                          {t('portal_recentOrdersDesc')}
                         </p>
                       </div>
 
@@ -1591,7 +1619,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                           transition: 'background-color 0.15s ease',
                         }}
                       >
-                        View All Orders ({orders.length}) <ChevronRight size={14} />
+                        {t('portal_viewAllOrdersCount', { count: formatNumber(orders.length) })} <ChevronRight size={14} />
                       </button>
                     </div>
 
@@ -1607,10 +1635,10 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                       >
                         <ShoppingCart size={28} color={THEME.textSecondary} style={{ margin: '0 auto 6px', opacity: 0.7 }} />
                         <div style={{ fontSize: '13.5px', fontWeight: '800', color: THEME.textPrimary }}>
-                          No Orders Received Yet
+                          {t('portal_noOrdersReceivedYet')}
                         </div>
                         <div style={{ fontSize: '12px', color: THEME.textSecondary, maxWidth: '380px', margin: '4px auto 0' }}>
-                          When local farmers reserve saplings from your nursery, their order details and Kisan Escrow guarantee will appear here immediately.
+                          {t('portal_noOrdersYetDesc')}
                         </div>
                       </div>
                     ) : (
@@ -1618,12 +1646,12 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '12.5px' }}>
                           <thead>
                             <tr style={{ borderBottom: `2px solid ${THEME.softBorder}`, color: THEME.textSecondary, fontSize: '11.5px' }}>
-                              <th style={{ padding: '8px 10px', fontWeight: '800' }}>Order ID</th>
-                              <th style={{ padding: '8px 10px', fontWeight: '800' }}>Farmer</th>
-                              <th style={{ padding: '8px 10px', fontWeight: '800' }}>Seedling</th>
-                              <th style={{ padding: '8px 10px', fontWeight: '800' }}>Quantity</th>
-                              <th style={{ padding: '8px 10px', fontWeight: '800' }}>Amount</th>
-                              <th style={{ padding: '8px 10px', fontWeight: '800', textAlign: 'right' }}>Order Status</th>
+                              <th style={{ padding: '8px 10px', fontWeight: '800' }}>{t('portal_orderIdCol')}</th>
+                              <th style={{ padding: '8px 10px', fontWeight: '800' }}>{t('portal_farmerCol')}</th>
+                              <th style={{ padding: '8px 10px', fontWeight: '800' }}>{t('portal_seedlingCol')}</th>
+                              <th style={{ padding: '8px 10px', fontWeight: '800' }}>{t('quantityLabel')}</th>
+                              <th style={{ padding: '8px 10px', fontWeight: '800' }}>{t('portal_amountCol')}</th>
+                              <th style={{ padding: '8px 10px', fontWeight: '800', textAlign: 'right' }}>{t('portal_orderStatusCol')}</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -1642,34 +1670,34 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                                 </td>
                                 <td style={{ padding: '10px' }}>
                                   <div style={{ fontWeight: '700', color: THEME.textPrimary }}>
-                                    {ord.farmer_name || 'Farmer Member'}
+                                    {ord.farmer_name || t('portal_farmerMemberFallback')}
                                   </div>
                                   <div style={{ fontSize: '11px', color: THEME.textSecondary }}>
-                                    {ord.delivery_district || user?.district || 'Maharashtra'}
+                                    {tLocation(ord.delivery_district || user?.district || 'Maharashtra')}
                                   </div>
                                   <div style={{ fontSize: '10.5px', marginTop: '2px', display: 'flex', gap: '4px' }}>
                                     <span style={{ color: (ord.fulfilment_method || '').toLowerCase().includes('pickup') ? '#92400E' : '#0369A1', fontWeight: '600' }}>
-                                      {(ord.fulfilment_method || '').toLowerCase().includes('pickup') ? 'Store Pickup' : 'Home Delivery'}
+                                      {(ord.fulfilment_method || '').toLowerCase().includes('pickup') ? tStatus('Store Pickup') : tStatus('Home Delivery')}
                                     </span>
                                     <span>•</span>
                                     <span style={{ color: (ord.payment_method || '').toLowerCase().includes('cash') ? '#B45309' : '#15803D', fontWeight: '600' }}>
-                                      {(ord.payment_method || '').toLowerCase().includes('cash') ? 'Cash on Store' : 'Online Escrow'}
+                                      {(ord.payment_method || '').toLowerCase().includes('cash') ? t('portal_statusCashOnStore') : t('portal_statusOnlineEscrow')}
                                     </span>
                                   </div>
                                 </td>
                                 <td style={{ padding: '10px' }}>
                                   <div style={{ fontWeight: '800', color: THEME.primary }}>
-                                    {ord.crop_name || 'Seedling'}
+                                    {ord.crop_name || t('portal_seedlingCol')}
                                   </div>
                                   <div style={{ fontSize: '11px', color: THEME.secondary }}>
-                                    {ord.variety || 'Certified Variety'}
+                                    {ord.variety || t('portal_certifiedVariety')}
                                   </div>
                                 </td>
                                 <td style={{ padding: '10px', fontWeight: '700', color: THEME.textPrimary }}>
-                                  {(Number(ord.quantity) || 0).toLocaleString('en-IN')} plants
+                                  {t('portal_plantsCount', { count: formatNumber(Number(ord.quantity) || 0) })}
                                 </td>
                                 <td style={{ padding: '10px', fontWeight: '900', color: THEME.primary }}>
-                                  ₹{(Number(ord.total_amount) || 0).toLocaleString('en-IN')}
+                                  ₹{formatNumber(Number(ord.total_amount) || 0)}
                                 </td>
                                 <td style={{ padding: '10px', textAlign: 'right' }}>
                                   <span
@@ -1697,7 +1725,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                                       }`,
                                     }}
                                   >
-                                    {ord.status || 'Pending'}
+                                    {ord.status === 'Collected' ? t('portal_statusCollected') : tStatus(ord.status || 'Pending')}
                                   </span>
                                 </td>
                               </tr>
@@ -1713,24 +1741,24 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                     {/* F. Accreditation Details */}
                     <div style={{ backgroundColor: THEME.cardBg, border: `1px solid ${THEME.softBorder}`, borderRadius: '16px', padding: '20px', boxShadow: '0 4px 18px -2px rgba(6, 78, 59, 0.05)' }}>
                       <h3 style={{ fontSize: '15px', fontWeight: '800', color: THEME.primary, marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <ShieldCheck size={18} color={THEME.accent} /> Accreditation & Compliance
+                        <ShieldCheck size={18} color={THEME.accent} /> {t('portal_accreditationCompliance')}
                       </h3>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '12.5px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: `1px solid ${THEME.softBorder}` }}>
-                          <span style={{ color: THEME.textSecondary }}>Accreditation Status:</span>
-                          <strong style={{ color: THEME.primary }}>ICAR & NSC Certified</strong>
+                          <span style={{ color: THEME.textSecondary }}>{t('portal_accreditationStatus')}</span>
+                          <strong style={{ color: THEME.primary }}>{t('portal_icarNscCertified')}</strong>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: `1px solid ${THEME.softBorder}` }}>
-                          <span style={{ color: THEME.textSecondary }}>Mother Stock:</span>
-                          <strong style={{ color: THEME.textPrimary }}>Class A - GI Certified Orchard</strong>
+                          <span style={{ color: THEME.textSecondary }}>{t('portal_motherStock')}</span>
+                          <strong style={{ color: THEME.textPrimary }}>{t('portal_classAGiOrchard')}</strong>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: `1px solid ${THEME.softBorder}` }}>
-                          <span style={{ color: THEME.textSecondary }}>Escrow Guarantee:</span>
-                          <strong style={{ color: THEME.secondary }}>100% Protected (20% Upfront)</strong>
+                          <span style={{ color: THEME.textSecondary }}>{t('portal_escrowGuaranteeLabel')}</span>
+                          <strong style={{ color: THEME.secondary }}>{t('portal_protected20Upfront')}</strong>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span style={{ color: THEME.textSecondary }}>Facility District:</span>
-                          <strong style={{ color: THEME.textPrimary }}>{nurseryDetails?.district || user?.district || 'Nashik'}, Maharashtra</strong>
+                          <span style={{ color: THEME.textSecondary }}>{t('portal_facilityDistrict')}</span>
+                          <strong style={{ color: THEME.textPrimary }}>{tLocation(nurseryDetails?.district || user?.district || 'Nashik')}, {t('maharashtra')}</strong>
                         </div>
                       </div>
                     </div>
@@ -1738,7 +1766,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                     {/* G. Quick Actions */}
                     <div style={{ backgroundColor: THEME.cardBg, border: `1px solid ${THEME.softBorder}`, borderRadius: '16px', padding: '22px', boxShadow: '0 4px 18px -2px rgba(6, 78, 59, 0.05)' }}>
                       <h3 style={{ fontSize: '15px', fontWeight: '800', color: THEME.primary, marginBottom: '12px' }}>
-                        Quick Operational Actions
+                        {t('portal_quickOperationalActions')}
                       </h3>
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                         <button
@@ -1758,7 +1786,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                             gap: '6px',
                           }}
                         >
-                          <Plus size={15} /> Add Seedling
+                          <Plus size={15} /> {t('portal_addSeedling')}
                         </button>
 
                         <button
@@ -1778,7 +1806,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                             gap: '6px',
                           }}
                         >
-                          <Sprout size={15} /> Update Stock
+                          <Sprout size={15} /> {t('portal_updateStock')}
                         </button>
 
                         <button
@@ -1798,7 +1826,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                             gap: '6px',
                           }}
                         >
-                          <Edit3 size={15} /> Edit Profile
+                          <Edit3 size={15} /> {t('portal_editProfile')}
                         </button>
 
                         <button
@@ -1818,7 +1846,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                             gap: '6px',
                           }}
                         >
-                          <Download size={15} /> Export CSV
+                          <Download size={15} /> {t('portal_exportCsv')}
                         </button>
                       </div>
                     </div>
@@ -1826,23 +1854,23 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                     {/* H. Nursery at a Glance */}
                     <div style={{ backgroundColor: THEME.cardBg, border: `1px solid ${THEME.softBorder}`, borderRadius: '16px', padding: '22px', boxShadow: '0 4px 18px -2px rgba(6, 78, 59, 0.05)' }}>
                       <h3 style={{ fontSize: '15px', fontWeight: '800', color: THEME.primary, marginBottom: '12px' }}>
-                        Nursery at a Glance
+                        {t('portal_nurseryAtAGlance')}
                       </h3>
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                         <div style={{ backgroundColor: THEME.mainBg, padding: '10px 12px', borderRadius: '8px', border: `1px solid ${THEME.softBorder}` }}>
-                          <div style={{ fontSize: '11px', color: THEME.textSecondary, fontWeight: '700' }}>TOTAL VARIETIES</div>
-                          <div style={{ fontSize: '18px', fontWeight: '900', color: THEME.primary }}>{totalListedSeedlings}</div>
+                          <div style={{ fontSize: '11px', color: THEME.textSecondary, fontWeight: '700' }}>{t('portal_totalVarieties')}</div>
+                          <div style={{ fontSize: '18px', fontWeight: '900', color: THEME.primary }}>{formatNumber(totalListedSeedlings)}</div>
                         </div>
                         <div style={{ backgroundColor: THEME.mainBg, padding: '10px 12px', borderRadius: '8px', border: `1px solid ${THEME.softBorder}` }}>
-                          <div style={{ fontSize: '11px', color: THEME.textSecondary, fontWeight: '700' }}>PLANT STOCK</div>
-                          <div style={{ fontSize: '18px', fontWeight: '900', color: THEME.secondary }}>{totalAvailableStock.toLocaleString('en-IN')}</div>
+                          <div style={{ fontSize: '11px', color: THEME.textSecondary, fontWeight: '700' }}>{t('portal_plantStock')}</div>
+                          <div style={{ fontSize: '18px', fontWeight: '900', color: THEME.secondary }}>{formatNumber(totalAvailableStock)}</div>
                         </div>
                         <div style={{ backgroundColor: THEME.mainBg, padding: '10px 12px', borderRadius: '8px', border: `1px solid ${THEME.softBorder}` }}>
-                          <div style={{ fontSize: '11px', color: THEME.textSecondary, fontWeight: '700' }}>ACTIVE ORDERS</div>
-                          <div style={{ fontSize: '18px', fontWeight: '900', color: THEME.warning }}>{orders.length}</div>
+                          <div style={{ fontSize: '11px', color: THEME.textSecondary, fontWeight: '700' }}>{t('portal_activeOrders')}</div>
+                          <div style={{ fontSize: '18px', fontWeight: '900', color: THEME.warning }}>{formatNumber(orders.length)}</div>
                         </div>
                         <div style={{ backgroundColor: THEME.mainBg, padding: '10px 12px', borderRadius: '8px', border: `1px solid ${THEME.softBorder}` }}>
-                          <div style={{ fontSize: '11px', color: THEME.textSecondary, fontWeight: '700' }}>RATING SCORE</div>
+                          <div style={{ fontSize: '11px', color: THEME.textSecondary, fontWeight: '700' }}>{t('portal_ratingScore')}</div>
                           <div style={{ fontSize: '18px', fontWeight: '900', color: THEME.primary }}>4.8 ★</div>
                         </div>
                       </div>
@@ -1852,15 +1880,15 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                     <div style={{ backgroundColor: THEME.cardBg, border: `1px solid ${THEME.softBorder}`, borderRadius: '16px', padding: '22px', boxShadow: '0 4px 18px -2px rgba(6, 78, 59, 0.05)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
                         <h3 style={{ fontSize: '15px', fontWeight: '800', color: THEME.primary, margin: 0 }}>
-                          Stock Volume by Variety
+                          {t('portal_stockVolumeByVariety')}
                         </h3>
                         <span style={{ fontSize: '11px', color: THEME.textSecondary, fontWeight: '700' }}>
-                          Inventory Share
+                          {t('portal_inventoryShare')}
                         </span>
                       </div>
                       {varietyPerformance.length === 0 ? (
                         <div style={{ textAlign: 'center', padding: '20px 10px', color: THEME.textSecondary, fontSize: '12.5px' }}>
-                          No seedling varieties listed.
+                          {t('portal_noSeedlingVarietiesListed')}
                         </div>
                       ) : (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -1868,10 +1896,10 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                             <div key={idx}>
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px', fontSize: '12px' }}>
                                 <span style={{ fontWeight: '700', color: THEME.textPrimary }}>
-                                  {vp.name} <span style={{ color: THEME.secondary }}>({vp.variety})</span>
+                                  {getCropDisplayName(vp.name)} <span style={{ color: THEME.secondary }}>({vp.variety})</span>
                                 </span>
                                 <span style={{ fontWeight: '800', color: THEME.primary }}>
-                                  {vp.stock.toLocaleString('en-IN')} plants
+                                  {t('portal_plantsCount', { count: formatNumber(vp.stock) })}
                                 </span>
                               </div>
                               <div style={{ height: '6px', width: '100%', backgroundColor: THEME.mainBg, borderRadius: '999px', overflow: 'hidden' }}>
@@ -1908,14 +1936,14 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                         <div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                             <h2 style={{ fontSize: '22px', fontWeight: '900', color: THEME.primary, margin: 0 }}>
-                              {nurseryDetails?.name || user?.business_name || 'Certified Plant Nursery'}
+                              {nurseryDetails?.name || user?.business_name || t('portal_certifiedPlantNursery')}
                             </h2>
                             <span style={{ backgroundColor: THEME.lightMint, color: THEME.primary, border: `1px solid ${THEME.softBorder}`, fontSize: '11.5px', fontWeight: '700', padding: '3px 10px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                              <ShieldCheck size={13} color={THEME.accent} /> {nurseryDetails?.audit_badge || 'MahaAgri Audited'}
+                              <ShieldCheck size={13} color={THEME.accent} /> {nurseryDetails?.audit_badge === 'MahaAgri Audited & ICAR Certified' ? t('portal_defaultAuditBadge') : (nurseryDetails?.audit_badge || t('portal_mahaAgriAudited'))}
                             </span>
                           </div>
                           <p style={{ fontSize: '13px', color: THEME.textSecondary, marginTop: '4px' }}>
-                            {nurseryDetails?.address || 'Certified Mother Orchard & Hi-Tech Polyhouse Propagation Facility'}
+                            {nurseryDetails?.address || t('portal_defaultFacilityAddr')}
                           </p>
                         </div>
                       </div>
@@ -1936,30 +1964,30 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                           gap: '6px',
                         }}
                       >
-                        <Edit3 size={15} /> Edit Nursery Profile
+                        <Edit3 size={15} /> {t('portal_editNurseryProfile')}
                       </button>
                     </div>
 
                     {/* Quick Metric Cards */}
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px', marginTop: '20px' }}>
                       <div style={{ backgroundColor: THEME.mainBg, padding: '16px', borderRadius: '10px', border: `1px solid ${THEME.softBorder}` }}>
-                        <div style={{ fontSize: '11px', color: THEME.textSecondary, fontWeight: '700' }}>LICENSE NUMBER</div>
+                        <div style={{ fontSize: '11px', color: THEME.textSecondary, fontWeight: '700' }}>{t('portal_licenseNumberUpper')}</div>
                         <div style={{ fontSize: '15px', fontWeight: '800', color: THEME.textPrimary, marginTop: '4px' }}>
                           {nurseryDetails?.license_no || user?.license_no || 'MH-NSK-NUR-2026-AUDITED'}
                         </div>
-                        <div style={{ fontSize: '11px', color: THEME.primary, marginTop: '2px' }}>Maharashtra Nursery Act Valid</div>
+                        <div style={{ fontSize: '11px', color: THEME.primary, marginTop: '2px' }}>{t('portal_maharashtraNurseryActValid')}</div>
                       </div>
 
                       <div style={{ backgroundColor: THEME.mainBg, padding: '16px', borderRadius: '10px', border: `1px solid ${THEME.softBorder}` }}>
-                        <div style={{ fontSize: '11px', color: THEME.textSecondary, fontWeight: '700' }}>PROPRIETOR DETAILS</div>
+                        <div style={{ fontSize: '11px', color: THEME.textSecondary, fontWeight: '700' }}>{t('portal_proprietorDetailsUpper')}</div>
                         <div style={{ fontSize: '15px', fontWeight: '800', color: THEME.textPrimary, marginTop: '4px' }}>
-                          {nurseryDetails?.owner_name || user?.name || 'Nursery Owner'}
+                          {nurseryDetails?.owner_name || user?.name || t('portal_nurseryOwnerFallback')}
                         </div>
-                        <div style={{ fontSize: '11px', color: THEME.textSecondary, marginTop: '2px' }}>Certified Horticulturist</div>
+                        <div style={{ fontSize: '11px', color: THEME.textSecondary, marginTop: '2px' }}>{t('portal_certifiedHorticulturist')}</div>
                       </div>
 
                       <div style={{ backgroundColor: THEME.mainBg, padding: '16px', borderRadius: '10px', border: `1px solid ${THEME.softBorder}` }}>
-                        <div style={{ fontSize: '11px', color: THEME.textSecondary, fontWeight: '700' }}>CONTACT DETAILS</div>
+                        <div style={{ fontSize: '11px', color: THEME.textSecondary, fontWeight: '700' }}>{t('portal_contactDetailsUpper')}</div>
                         <div style={{ fontSize: '14px', fontWeight: '700', color: THEME.textPrimary, marginTop: '4px' }}>
                           +91 {nurseryDetails?.phone || user?.phone || '9800000000'}
                         </div>
@@ -1969,12 +1997,12 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                       </div>
 
                       <div style={{ backgroundColor: THEME.mainBg, padding: '16px', borderRadius: '10px', border: `1px solid ${THEME.softBorder}` }}>
-                        <div style={{ fontSize: '11px', color: THEME.textSecondary, fontWeight: '700' }}>GEOGRAPHIC LOCATION</div>
+                        <div style={{ fontSize: '11px', color: THEME.textSecondary, fontWeight: '700' }}>{t('portal_geographicLocationUpper')}</div>
                         <div style={{ fontSize: '15px', fontWeight: '800', color: THEME.textPrimary, marginTop: '4px' }}>
-                          {nurseryDetails?.village_taluka ? `${nurseryDetails.village_taluka}, ` : ''}{nurseryDetails?.district || user?.district || 'Nashik'}
+                          {nurseryDetails?.village_taluka ? `${nurseryDetails.village_taluka}, ` : ''}{tLocation(nurseryDetails?.district || user?.district || 'Nashik')}
                         </div>
                         <div style={{ fontSize: '11px', color: THEME.primary }}>
-                          PIN: {nurseryDetails?.pincode || user?.pincode || '422303'}
+                          {t('portal_pinLabel')}: {nurseryDetails?.pincode || user?.pincode || '422303'}
                         </div>
                       </div>
                     </div>
@@ -1984,40 +2012,40 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
                     <div style={{ backgroundColor: THEME.cardBg, border: `1px solid ${THEME.softBorder}`, borderRadius: '16px', padding: '22px', boxShadow: '0 4px 18px -2px rgba(6, 78, 59, 0.05)' }}>
                       <h3 style={{ fontSize: '16px', fontWeight: '800', color: THEME.primary, marginBottom: '10px' }}>
-                        About Our Nursery & Mother Stock / रोपवाटिका परिचय
+                        {t('portal_aboutNurseryMotherStock')}
                       </h3>
                       <p style={{ fontSize: '13px', color: THEME.textPrimary, lineHeight: '1.6' }}>
-                        {nurseryDetails?.description || 'Government-certified mother orchard and hi-tech polyhouse propagation nursery operating under the Maharashtra Nursery Act. Providing authentic, disease-free, high-yield certified grafts to farmers with full traceability.'}
+                        {(!nurseryDetails?.description || nurseryDetails.description.startsWith('Government-certified mother orchard and hi-tech polyhouse')) ? t('portal_defaultNurseryDesc') : nurseryDetails.description}
                       </p>
 
                       <div style={{ marginTop: '16px', paddingTop: '14px', borderTop: `1px solid ${THEME.softBorder}` }}>
-                        <div style={{ fontSize: '11.5px', fontWeight: '700', color: THEME.textSecondary }}>PRIMARY SPECIALITY</div>
+                        <div style={{ fontSize: '11.5px', fontWeight: '700', color: THEME.textSecondary }}>{t('portal_primarySpecialityUpper')}</div>
                         <div style={{ fontSize: '14px', fontWeight: '800', color: THEME.secondary, marginTop: '2px' }}>
-                          {nurseryDetails?.speciality || user?.product_categories || 'Fruit Crop Grafts & Vegetable Plug-Trays'}
+                          {nurseryDetails?.speciality || user?.product_categories || t('portal_defaultSpeciality')}
                         </div>
                       </div>
                     </div>
 
                     <div style={{ backgroundColor: THEME.cardBg, border: `1px solid ${THEME.softBorder}`, borderRadius: '16px', padding: '22px', boxShadow: '0 4px 18px -2px rgba(6, 78, 59, 0.05)' }}>
                       <h3 style={{ fontSize: '16px', fontWeight: '800', color: THEME.primary, marginBottom: '12px' }}>
-                        Legal Accreditation & Mother Stock Classification
+                        {t('portal_legalAccreditationTitle')}
                       </h3>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '12.5px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: `1px solid ${THEME.softBorder}` }}>
-                          <span style={{ color: THEME.textSecondary }}>Nursery Act License:</span>
+                          <span style={{ color: THEME.textSecondary }}>{t('portal_nurseryActLicense')}</span>
                           <strong style={{ color: THEME.textPrimary }}>{nurseryDetails?.license_no || 'MH-NSK-NUR-2026-AUDITED'}</strong>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: `1px solid ${THEME.softBorder}` }}>
-                          <span style={{ color: THEME.textSecondary }}>Mother Stock Audit:</span>
-                          <strong style={{ color: THEME.primary }}>Class A - ICAR & National Seeds Corp. Accredited</strong>
+                          <span style={{ color: THEME.textSecondary }}>{t('portal_motherStockAudit')}</span>
+                          <strong style={{ color: THEME.primary }}>{t('portal_classAIcarNsc')}</strong>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: `1px solid ${THEME.softBorder}` }}>
-                          <span style={{ color: THEME.textSecondary }}>Kisan Escrow Protection:</span>
-                          <strong style={{ color: THEME.secondary }}>100% Guaranteed on Booking</strong>
+                          <span style={{ color: THEME.textSecondary }}>{t('portal_escrowProtectionLabel')}</span>
+                          <strong style={{ color: THEME.secondary }}>{t('portal_guaranteedOnBooking')}</strong>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span style={{ color: THEME.textSecondary }}>Kisan Call Center Link:</span>
-                          <strong>Toll-Free 1800-KRUSHI Connected</strong>
+                          <span style={{ color: THEME.textSecondary }}>{t('portal_kisanCallCenterLink')}</span>
+                          <strong>{t('portal_tollFreeKrushiConnected')}</strong>
                         </div>
                       </div>
                     </div>
@@ -2026,38 +2054,38 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                   {/* Available Facilities Cards */}
                   <div style={{ backgroundColor: THEME.cardBg, border: `1px solid ${THEME.softBorder}`, borderRadius: '16px', padding: '22px', boxShadow: '0 4px 18px -2px rgba(6, 78, 59, 0.05)' }}>
                     <h3 style={{ fontSize: '16px', fontWeight: '800', color: THEME.primary, marginBottom: '14px' }}>
-                      Available Nursery Facilities & Technologies / उपलब्ध तंत्रज्ञान
+                      {t('portal_availableFacilitiesTitle')}
                     </h3>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '14px', backgroundColor: THEME.lightMint, borderRadius: '10px', border: `1px solid ${THEME.softBorder}` }}>
                         <Sprout size={20} color={THEME.primary} />
                         <div>
-                          <div style={{ fontSize: '13px', fontWeight: '800', color: THEME.primary }}>Hi-Tech Climate Polyhouse</div>
-                          <div style={{ fontSize: '11px', color: THEME.secondary }}>Automated temperature & humidity control</div>
+                          <div style={{ fontSize: '13px', fontWeight: '800', color: THEME.primary }}>{t('portal_facPolyhouseTitle')}</div>
+                          <div style={{ fontSize: '11px', color: THEME.secondary }}>{t('portal_facPolyhouseDesc')}</div>
                         </div>
                       </div>
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '14px', backgroundColor: THEME.lightMint, borderRadius: '10px', border: `1px solid ${THEME.softBorder}` }}>
                         <Truck size={20} color={THEME.primary} />
                         <div>
-                          <div style={{ fontSize: '13px', fontWeight: '800', color: THEME.primary }}>Safe Delivery Fleet</div>
-                          <div style={{ fontSize: '11px', color: THEME.secondary }}>Cushioned trays for zero root transit shock</div>
+                          <div style={{ fontSize: '13px', fontWeight: '800', color: THEME.primary }}>{t('portal_facFleetTitle')}</div>
+                          <div style={{ fontSize: '11px', color: THEME.secondary }}>{t('portal_facFleetDesc')}</div>
                         </div>
                       </div>
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '14px', backgroundColor: THEME.lightMint, borderRadius: '10px', border: `1px solid ${THEME.softBorder}` }}>
                         <Layers size={20} color={THEME.primary} />
                         <div>
-                          <div style={{ fontSize: '13px', fontWeight: '800', color: THEME.primary }}>Hardening & Acclimatization</div>
-                          <div style={{ fontSize: '11px', color: THEME.secondary }}>Sun-hardened root system for 99% field survival</div>
+                          <div style={{ fontSize: '13px', fontWeight: '800', color: THEME.primary }}>{t('portal_facHardeningTitle')}</div>
+                          <div style={{ fontSize: '11px', color: THEME.secondary }}>{t('portal_facHardeningDesc')}</div>
                         </div>
                       </div>
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '14px', backgroundColor: THEME.lightMint, borderRadius: '10px', border: `1px solid ${THEME.softBorder}` }}>
                         <ShieldCheck size={20} color={THEME.primary} />
                         <div>
-                          <div style={{ fontSize: '13px', fontWeight: '800', color: THEME.primary }}>Soil & Water Testing Desk</div>
-                          <div style={{ fontSize: '11px', color: THEME.secondary }}>Certified pH & EC root substrate verification</div>
+                          <div style={{ fontSize: '13px', fontWeight: '800', color: THEME.primary }}>{t('portal_facSoilTitle')}</div>
+                          <div style={{ fontSize: '11px', color: THEME.secondary }}>{t('portal_facSoilDesc')}</div>
                         </div>
                       </div>
                     </div>
@@ -2067,17 +2095,17 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                   <div style={{ backgroundColor: THEME.cardBg, border: `1px solid ${THEME.softBorder}`, borderRadius: '16px', padding: '22px', boxShadow: '0 4px 18px -2px rgba(6, 78, 59, 0.05)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
                       <h3 style={{ fontSize: '16px', fontWeight: '800', color: THEME.primary, margin: 0 }}>
-                        Facility Photos & Infrastructure Showcase / रोपवाटिका छायाचित्रे
+                        {t('portal_facilityPhotosTitle')}
                       </h3>
-                      <span style={{ fontSize: '12px', color: THEME.textSecondary }}>Verified Photo Inspection</span>
+                      <span style={{ fontSize: '12px', color: THEME.textSecondary }}>{t('portal_verifiedPhotoInspection')}</span>
                     </div>
 
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
                       {[
-                        { title: 'Mother Orchard Cultivars', desc: 'Disease-free scion collection zone', img: 'https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?auto=format&fit=crop&w=600&q=80' },
-                        { title: 'Hi-Tech Polyhouse Unit', desc: 'Controlled fogging & mist propagation', img: 'https://images.unsplash.com/photo-1592841200221-a6898f307baa?auto=format&fit=crop&w=600&q=80' },
-                        { title: 'Plug Tray Hardening', desc: 'Sterilized cocopeat root medium', img: 'https://images.unsplash.com/photo-1523348837708-15d4a09cfac2?auto=format&fit=crop&w=600&q=80' },
-                        { title: 'Quality Sorting & Dispatch', desc: 'Authenticity-tagged packing fleet', img: 'https://images.unsplash.com/photo-1628352081506-83c43123ed6d?auto=format&fit=crop&w=600&q=80' },
+                        { title: t('portal_photoMotherOrchardTitle'), desc: t('portal_photoMotherOrchardDesc'), img: 'https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?auto=format&fit=crop&w=600&q=80' },
+                        { title: t('portal_photoPolyhouseTitle'), desc: t('portal_photoPolyhouseDesc'), img: 'https://images.unsplash.com/photo-1592841200221-a6898f307baa?auto=format&fit=crop&w=600&q=80' },
+                        { title: t('portal_photoPlugTrayTitle'), desc: t('portal_photoPlugTrayDesc'), img: 'https://images.unsplash.com/photo-1523348837708-15d4a09cfac2?auto=format&fit=crop&w=600&q=80' },
+                        { title: t('portal_photoSortingTitle'), desc: t('portal_photoSortingDesc'), img: 'https://images.unsplash.com/photo-1628352081506-83c43123ed6d?auto=format&fit=crop&w=600&q=80' },
                       ].map((item, idx) => (
                         <div key={idx} style={{ borderRadius: '12px', overflow: 'hidden', border: `1px solid ${THEME.softBorder}` }}>
                           <img src={item.img} alt={item.title} style={{ width: '100%', height: '140px', objectFit: 'cover' }} />
@@ -2095,10 +2123,10 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
                       <div>
                         <h2 style={{ fontSize: '18px', fontWeight: '800', color: THEME.primary, margin: 0 }}>
-                          Farmer Reviews & Reputation Score / शेतकरी अभिप्राय
+                          {t('portal_reviewsReputationTitle')}
                         </h2>
                         <p style={{ fontSize: '13px', color: THEME.textSecondary, marginTop: '2px' }}>
-                          Verified ratings submitted by farmers upon receiving certified seedling dispatches
+                          {t('portal_reviewsReputationDesc')}
                         </p>
                       </div>
 
@@ -2107,7 +2135,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                         <div>
                           <div style={{ color: '#F59E0B', fontSize: '14px' }}>★★★★★</div>
                           <div style={{ fontSize: '11.5px', color: THEME.secondary, fontWeight: '700' }}>
-                            Based on {reviewsList.length + 24} Verified Reviews
+                            {t('portal_basedOnVerifiedReviews', { count: formatNumber(reviewsList.length + 24) })}
                           </div>
                         </div>
                       </div>
@@ -2132,11 +2160,11 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                               <strong style={{ fontSize: '14px', color: THEME.textPrimary }}>{rev.farmer_name}</strong>
                               <span style={{ backgroundColor: THEME.lightMint, color: THEME.primary, fontSize: '10.5px', fontWeight: '700', padding: '1px 7px', borderRadius: '999px', border: `1px solid ${THEME.softBorder}` }}>
-                                Verified Buyer ({rev.district})
+                                {t('portal_verifiedBuyer', { district: tLocation(rev.district) })}
                               </span>
                             </div>
                             <div style={{ fontSize: '12px', color: THEME.secondary, fontWeight: '700', marginTop: '2px' }}>
-                              Purchased: {rev.crop_name}
+                              {t('portal_purchasedLabel')} {rev.crop_name}
                             </div>
                           </div>
 
@@ -2144,7 +2172,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                             <div style={{ color: '#F59E0B', fontSize: '13px' }}>
                               {'★'.repeat(rev.rating || 5)}{'☆'.repeat(5 - (rev.rating || 5))}
                             </div>
-                            <div style={{ fontSize: '11px', color: THEME.textSecondary, marginTop: '2px' }}>{rev.date || 'Recent'}</div>
+                            <div style={{ fontSize: '11px', color: THEME.textSecondary, marginTop: '2px' }}>{rev.date || t('portal_recentLabel')}</div>
                           </div>
                         </div>
 
@@ -2165,10 +2193,10 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '12px' }}>
                     <div>
                       <h2 style={{ fontSize: '18px', fontWeight: '800', color: THEME.primary, margin: 0 }}>
-                        Seedling Inventory & Variety Management / रोपे साठा व वाण व्यवस्थापन
+                        {t('portal_seedlingInventoryMgmt')}
                       </h2>
                       <p style={{ fontSize: '13px', color: THEME.textSecondary, marginTop: '2px' }}>
-                        Centralized place to manage available varieties, stocks, prices, and certified batches
+                        {t('portal_seedlingInventoryMgmtDesc')}
                       </p>
                     </div>
 
@@ -2188,7 +2216,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                         gap: '6px',
                       }}
                     >
-                      <Plus size={16} /> Add Seedling Variety
+                      <Plus size={16} /> {t('portal_addSeedlingVariety')}
                     </button>
                   </div>
 
@@ -2198,7 +2226,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                       <Search size={15} color={THEME.textSecondary} />
                       <input
                         type="text"
-                        placeholder="Search variety, crop, or category..."
+                        placeholder={t('portal_searchSeedlingPlaceholder')}
                         value={inventorySearch}
                         onChange={(e) => setInventorySearch(e.target.value)}
                         style={{ border: 'none', outline: 'none', width: '100%', fontSize: '13px', padding: '6px 0' }}
@@ -2206,33 +2234,33 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <span style={{ fontSize: '12px', fontWeight: '700', color: THEME.textSecondary }}>Crop:</span>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: THEME.textSecondary }}>{t('portal_cropLabel')}:</span>
                       <select
                         value={inventoryCropFilter}
                         onChange={(e) => setInventoryCropFilter(e.target.value)}
                         className="form-control"
                         style={{ fontSize: '12.5px', padding: '6px 10px', width: '150px' }}
                       >
-                        <option value="all">All Crops</option>
+                        <option value="all">{t('portal_allCrops')}</option>
                         {availableCropsForFilter.map((c, i) => (
-                          <option key={i} value={c}>{c}</option>
+                          <option key={i} value={c}>{getCropDisplayName(c)}</option>
                         ))}
                       </select>
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <span style={{ fontSize: '12px', fontWeight: '700', color: THEME.textSecondary }}>Category:</span>
+                      <span style={{ fontSize: '12px', fontWeight: '700', color: THEME.textSecondary }}>{t('portal_categoryCol')}:</span>
                       <select
                         value={inventoryCategoryFilter}
                         onChange={(e) => setInventoryCategoryFilter(e.target.value)}
                         className="form-control"
                         style={{ fontSize: '12.5px', padding: '6px 10px', width: '160px' }}
                       >
-                        <option value="all">All Categories</option>
-                        <option value="Fruit Crop">Fruit Crop</option>
-                        <option value="Vegetable Crop">Vegetable Crop</option>
-                        <option value="Flower Crop">Flower Crop</option>
-                        <option value="Cash Crop">Cash Crop</option>
+                        <option value="all">{t('portal_allCategories')}</option>
+                        <option value="Fruit Crop">{t('portal_catFruitCrop')}</option>
+                        <option value="Vegetable Crop">{t('portal_catVegetableCrop')}</option>
+                        <option value="Flower Crop">{t('portal_catFlowerCrop')}</option>
+                        <option value="Cash Crop">{t('portal_catCashCrop')}</option>
                       </select>
                     </div>
 
@@ -2245,7 +2273,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                         }}
                         style={{ fontSize: '11.5px', padding: '6px 10px', border: `1px solid ${THEME.softBorder}`, backgroundColor: '#ffffff', borderRadius: '6px', color: THEME.textSecondary, cursor: 'pointer' }}
                       >
-                        Clear Filters
+                        {t('clearFilters')}
                       </button>
                     )}
                   </div>
@@ -2253,9 +2281,9 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                   {displayedSeedlings.length === 0 ? (
                     <div style={{ textAlign: 'center', padding: '48px 16px', backgroundColor: THEME.mainBg, borderRadius: '12px' }}>
                       <Sprout size={36} color={THEME.primary} style={{ margin: '0 auto 8px' }} />
-                      <div style={{ fontSize: '15px', fontWeight: '800', color: THEME.textPrimary }}>No seedlings found matching criteria</div>
+                      <div style={{ fontSize: '15px', fontWeight: '800', color: THEME.textPrimary }}>{t('portal_noSeedlingsFound')}</div>
                       <div style={{ fontSize: '13px', color: THEME.textSecondary, marginTop: '4px' }}>
-                        {inventorySearch || inventoryCropFilter !== 'all' ? 'Try adjusting your search query or crop filters.' : 'Click "Add Seedling Variety" above to list your first seedling batch.'}
+                        {inventorySearch || inventoryCropFilter !== 'all' ? t('portal_noSeedlingsFilterHint') : t('portal_addFirstSeedlingHint')}
                       </div>
                     </div>
                   ) : (
@@ -2263,13 +2291,13 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                       <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
                         <thead>
                           <tr style={{ borderBottom: `2px solid ${THEME.softBorder}`, color: THEME.textSecondary, fontSize: '12px' }}>
-                            <th style={{ padding: '10px' }}>Crop & Variety Details</th>
-                            <th style={{ padding: '10px' }}>Category</th>
-                            <th style={{ padding: '10px' }}>Plant Price</th>
-                            <th style={{ padding: '10px' }}>Available Stock</th>
-                            <th style={{ padding: '10px' }}>Min Order Qty</th>
-                            <th style={{ padding: '10px' }}>Root Health Grade</th>
-                            <th style={{ padding: '10px', textAlign: 'right' }}>Actions</th>
+                            <th style={{ padding: '10px' }}>{t('portal_cropVarietyDetailsCol')}</th>
+                            <th style={{ padding: '10px' }}>{t('portal_categoryCol')}</th>
+                            <th style={{ padding: '10px' }}>{t('portal_plantPriceCol')}</th>
+                            <th style={{ padding: '10px' }}>{t('availableStock')}</th>
+                            <th style={{ padding: '10px' }}>{t('minOrderQty')}</th>
+                            <th style={{ padding: '10px' }}>{t('rootHealth')}</th>
+                            <th style={{ padding: '10px', textAlign: 'right' }}>{t('actions')}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -2290,7 +2318,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                                     </div>
                                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
                                       <span style={{ backgroundColor: THEME.lightMint, color: THEME.primary, border: `1px solid ${THEME.softBorder}`, fontSize: '10.5px', fontWeight: '700', padding: '1px 7px', borderRadius: '4px' }}>
-                                        {seed.variety || 'Certified Cultivar'}
+                                        {seed.variety || t('portal_certifiedCultivar')}
                                       </span>
                                     </div>
                                   </div>
@@ -2299,12 +2327,12 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
 
                               <td style={{ padding: '12px 10px' }}>
                                 <span style={{ backgroundColor: THEME.lightMint, color: THEME.primary, fontSize: '11px', fontWeight: '700', padding: '2px 8px', borderRadius: '999px' }}>
-                                  {seed.category}
+                                  {getSeedlingCategoryLabel(seed.category)}
                                 </span>
                               </td>
 
                               <td style={{ padding: '12px 10px', fontWeight: '800', color: THEME.primary }}>
-                                ₹{seed.price_per_plant} <span style={{ fontSize: '11px', color: THEME.textSecondary }}>/ plant</span>
+                                ₹{seed.price_per_plant} <span style={{ fontSize: '11px', color: THEME.textSecondary }}>{t('portal_perPlant')}</span>
                               </td>
 
                               <td style={{ padding: '12px 10px' }}>
@@ -2313,7 +2341,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                                     fontWeight: '800',
                                     color: (seed.available_quantity || 0) < 500 ? THEME.error : THEME.textPrimary,
                                   }}>
-                                    {(seed.available_quantity || 0).toLocaleString('en-IN')} plants
+                                    {t('portal_plantsCount', { count: formatNumber(seed.available_quantity || 0) })}
                                   </span>
                                   <button
                                     onClick={() => handleQuickStockUpdate(seed.id, seed.available_quantity || 0)}
@@ -2327,19 +2355,19 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                                       fontWeight: '700',
                                       cursor: 'pointer',
                                     }}
-                                    title="Quick Stock Adjustment"
+                                    title={t('portal_quickStockAdjustmentTitle')}
                                   >
-                                    Adjust
+                                    {t('portal_adjustStockBtn')}
                                   </button>
                                 </div>
                               </td>
 
                               <td style={{ padding: '12px 10px', fontWeight: '700', color: THEME.textSecondary }}>
-                                {seed.min_order_qty || 1} plants
+                                {t('portal_plantsCount', { count: formatNumber(seed.min_order_qty || 1) })}
                               </td>
 
                               <td style={{ padding: '12px 10px', color: THEME.textPrimary }}>
-                                {seed.root_health_grade || 'Grade A+ Hardened'}
+                                {seed.root_health_grade || t('portal_gradeAPlusHardened')}
                               </td>
 
                               <td style={{ padding: '12px 10px', textAlign: 'right' }}>
@@ -2347,14 +2375,14 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                                   <button
                                     onClick={() => handleOpenEditSeedling(seed)}
                                     style={{ padding: '4px 8px', fontSize: '11.5px', borderRadius: '4px', color: THEME.secondary, border: `1px solid ${THEME.softBorder}`, backgroundColor: '#ffffff', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
-                                    title="Edit Variety"
+                                    title={t('portal_editVarietyTitle')}
                                   >
-                                    <Edit3 size={13} /> Edit
+                                    <Edit3 size={13} /> {t('edit')}
                                   </button>
                                   <button
                                     onClick={() => handleDeleteSeedling(seed.id)}
                                     style={{ color: THEME.error, padding: '6px', cursor: 'pointer', background: 'transparent', border: 'none' }}
-                                    title="Delete Listing"
+                                    title={t('portal_deleteListingTitle')}
                                   >
                                     <Trash2 size={15} />
                                   </button>
@@ -2377,10 +2405,10 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '12px' }}>
                     <div>
                       <h2 style={{ fontSize: '18px', fontWeight: '800', color: THEME.primary, margin: 0 }}>
-                        Farmer Plant Bookings & Escrow Management / ऑर्डर्स व एस्क्रो
+                        {t('portal_farmerBookingsEscrowTitle')}
                       </h2>
                       <p style={{ fontSize: '13px', color: THEME.textSecondary, marginTop: '2px' }}>
-                        Track incoming bookings, cold-chain dispatches, and Kisan Escrow guarantee allocations
+                        {t('portal_farmerBookingsEscrowDesc')}
                       </p>
                     </div>
 
@@ -2390,13 +2418,13 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                       className="form-control"
                       style={{ padding: '7px 12px', fontSize: '13px', width: '200px' }}
                     >
-                      <option value="all">All Orders ({orders.length})</option>
-                      <option value="Booking Confirmed">New Bookings / Confirmed</option>
-                      <option value="Ready for Pickup">Ready for Pickup</option>
-                      <option value="Preparing">Preparing / In Progress</option>
-                      <option value="Dispatched">Dispatched</option>
-                      <option value="Delivered">Delivered / Collected</option>
-                      <option value="Cancelled">Cancelled</option>
+                      <option value="all">{t('portal_allOrdersCount', { count: formatNumber(orders.length) })}</option>
+                      <option value="Booking Confirmed">{t('portal_filterNewConfirmed')}</option>
+                      <option value="Ready for Pickup">{tStatus('Ready for Pickup')}</option>
+                      <option value="Preparing">{t('portal_filterPreparing')}</option>
+                      <option value="Dispatched">{tStatus('Dispatched')}</option>
+                      <option value="Delivered">{t('portal_filterDeliveredCollected')}</option>
+                      <option value="Cancelled">{tStatus('Cancelled')}</option>
                     </select>
                   </div>
 
@@ -2404,16 +2432,16 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                   <div style={{ backgroundColor: THEME.lightMint, border: `1px solid ${THEME.softBorder}`, borderRadius: '10px', padding: '12px 16px', marginBottom: '18px', display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <ShieldCheck size={20} color={THEME.primary} />
                     <div style={{ fontSize: '12.5px', color: THEME.primary }}>
-                      <strong>20% Kisan Escrow Guarantee:</strong> Advance bookings are securely locked upon reservation. Store Pickup + Cash orders are payable directly at the shop counter upon inspection.
+                      <strong>{t('portal_escrowBannerPrefix')}</strong> {t('portal_escrowBannerDesc')}
                     </div>
                   </div>
 
                   {displayedOrders.length === 0 ? (
                     <div style={{ textAlign: 'center', padding: '48px 16px', backgroundColor: THEME.mainBg, borderRadius: '12px' }}>
                       <ShoppingCart size={36} color={THEME.primary} style={{ margin: '0 auto 8px' }} />
-                      <div style={{ fontSize: '15px', fontWeight: '800', color: THEME.textPrimary }}>No orders found</div>
+                      <div style={{ fontSize: '15px', fontWeight: '800', color: THEME.textPrimary }}>{t('portal_noOrdersFound')}</div>
                       <div style={{ fontSize: '13px', color: THEME.textSecondary, marginTop: '4px' }}>
-                        No farmer bookings match the selected status filter.
+                        {t('portal_noOrdersMatchStatusFilter')}
                       </div>
                     </div>
                   ) : (
@@ -2460,18 +2488,18 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                                     ord.status === 'Delivered' || ord.status === 'Collected' ? THEME.primary : '#6D28D9',
                                 }}
                               >
-                                {ord.status}
+                                {ord.status === 'Collected' ? t('portal_statusCollected') : tStatus(ord.status)}
                               </span>
                             </div>
 
                             <div style={{ fontSize: '14px', fontWeight: '800', color: THEME.primary, marginTop: '4px' }}>
-                              {ord.crop_name} ({ord.variety}) • Qty: <strong>{ord.quantity}</strong> plants
+                              {ord.crop_name} ({ord.variety}) • {t('portal_qtyShort')}: <strong>{t('portal_plantsCount', { count: formatNumber(ord.quantity) })}</strong>
                             </div>
 
                             <div style={{ fontSize: '12px', color: THEME.textSecondary, marginTop: '2px', display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-                              <span>Farmer: <strong style={{ color: THEME.textPrimary }}>{ord.farmer_name || 'Farmer Member'}</strong></span>
-                              <span>District: <strong style={{ color: THEME.textPrimary }}>{ord.delivery_district || user?.district || 'Nashik'}</strong></span>
-                              {ord.farmer_phone && <span>Contact: <strong style={{ color: THEME.textPrimary }}>{ord.farmer_phone}</strong></span>}
+                              <span>{t('portal_farmerCol')}: <strong style={{ color: THEME.textPrimary }}>{ord.farmer_name || t('portal_farmerMemberFallback')}</strong></span>
+                              <span>{t('district')}: <strong style={{ color: THEME.textPrimary }}>{tLocation(ord.delivery_district || user?.district || 'Nashik')}</strong></span>
+                              {ord.farmer_phone && <span>{t('portal_contactLabel')}: <strong style={{ color: THEME.textPrimary }}>{ord.farmer_phone}</strong></span>}
                             </div>
 
                             {/* Fulfillment Method, Payment Method & Payment Status Badges */}
@@ -2491,7 +2519,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                                 }}
                               >
                                 {isStorePickup ? <Store size={12} /> : <Truck size={12} />}
-                                {ord.fulfilment_method || (isStorePickup ? 'Store Pickup' : 'Home Delivery')}
+                                {tStatus(ord.fulfilment_method || (isStorePickup ? 'Store Pickup' : 'Home Delivery'))}
                               </span>
 
                               <span
@@ -2508,7 +2536,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                                   border: `1px solid ${isCashOrder ? '#FDE68A' : '#BBF7D0'}`
                                 }}
                               >
-                                {isCashOrder ? 'Cash on Store' : 'Online Payment'}
+                                {isCashOrder ? t('portal_statusCashOnStore') : t('portal_statusOnlinePayment')}
                               </span>
 
                               <span
@@ -2525,14 +2553,14 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                                   border: `1px ${isCashOrder ? 'dashed #F59E0B' : 'solid #A7F3D0'}`
                                 }}
                               >
-                                {isCashOrder ? 'Pending / Pay at Store' : (ord.payment_status || 'Paid (Escrow Secured)')}
+                                {isCashOrder ? t('portal_statusPendingPayAtStore') : tStatus(ord.payment_status || 'Paid (Escrow Secured)')}
                               </span>
                             </div>
 
                             {/* Pickup Instructions */}
                             {isStorePickup && ord.pickup_instructions && (
                               <div style={{ fontSize: '11px', color: '#92400E', marginTop: '6px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                <Info size={12} /> Pickup Instructions: <em>{ord.pickup_instructions}</em>
+                                <Info size={12} /> {t('portal_pickupInstructions')} <em>{ord.pickup_instructions}</em>
                               </div>
                             )}
                           </div>
@@ -2540,15 +2568,15 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                           <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
                             <div style={{ textAlign: 'right' }}>
                               <div style={{ fontSize: '18px', fontWeight: '900', color: THEME.primary }}>
-                                ₹{(ord.total_amount || 0).toLocaleString('en-IN')}
+                                ₹{formatNumber(ord.total_amount || 0)}
                               </div>
                               {isCashOrder ? (
                                 <div style={{ fontSize: '11px', color: '#B45309', fontWeight: '700' }}>
-                                  Pay at Store: ₹{(ord.total_amount || 0).toLocaleString('en-IN')}
+                                  {t('portal_payAtStoreLabel', { amount: formatNumber(ord.total_amount || 0) })}
                                 </div>
                               ) : (
                                 <div style={{ fontSize: '11px', color: THEME.secondary, fontWeight: '700' }}>
-                                  Escrow Paid: ₹{(ord.advance_escrow_paid || 0).toLocaleString('en-IN')}
+                                  {t('portal_escrowPaidLabel', { amount: formatNumber(ord.advance_escrow_paid || 0) })}
                                 </div>
                               )}
                             </div>
@@ -2560,16 +2588,16 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                                 className="form-control"
                                 style={{ fontSize: '12px', padding: '6px 10px', width: '160px' }}
                               >
-                                <option value="Booking Confirmed">Booking Confirmed</option>
-                                <option value="New Order">New Order</option>
-                                <option value="Accepted">Accepted</option>
-                                <option value="Confirmed">Confirmed</option>
-                                <option value="Preparing">Preparing</option>
-                                <option value="Ready for Pickup">Ready for Pickup</option>
-                                <option value="Dispatched">Dispatched</option>
-                                <option value="Delivered">Delivered</option>
-                                <option value="Collected">Collected</option>
-                                <option value="Cancelled">Cancelled</option>
+                                <option value="Booking Confirmed">{tStatus('Booking Confirmed')}</option>
+                                <option value="New Order">{t('portal_statusNewOrder')}</option>
+                                <option value="Accepted">{tStatus('Accepted')}</option>
+                                <option value="Confirmed">{tStatus('Confirmed')}</option>
+                                <option value="Preparing">{tStatus('Preparing')}</option>
+                                <option value="Ready for Pickup">{tStatus('Ready for Pickup')}</option>
+                                <option value="Dispatched">{tStatus('Dispatched')}</option>
+                                <option value="Delivered">{tStatus('Delivered')}</option>
+                                <option value="Collected">{t('portal_statusCollected')}</option>
+                                <option value="Cancelled">{tStatus('Cancelled')}</option>
                               </select>
                             </div>
                           </div>
@@ -2587,40 +2615,40 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
               {normalizedTab === 'settings' && (
                 <div style={{ backgroundColor: THEME.cardBg, border: `1px solid ${THEME.softBorder}`, borderRadius: '16px', padding: '24px', boxShadow: '0 4px 18px -2px rgba(6, 78, 59, 0.05)' }}>
                   <h2 style={{ fontSize: '18px', fontWeight: '800', color: THEME.primary, margin: 0 }}>
-                    Nursery Portal Settings & Preferences
+                    {t('portal_nurserySettingsTitle')}
                   </h2>
                   <p style={{ fontSize: '13px', color: THEME.textSecondary, marginTop: '2px', marginBottom: '20px' }}>
-                    Configure dispatch notifications, SMS alerts, and helpline integration.
+                    {t('portal_nurserySettingsDesc')}
                   </p>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', maxWidth: '540px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 16px', backgroundColor: THEME.mainBg, borderRadius: '10px', border: `1px solid ${THEME.softBorder}` }}>
                       <div>
-                        <div style={{ fontSize: '13.5px', fontWeight: '800', color: THEME.textPrimary }}>Real-Time Order Email Alerts</div>
-                        <div style={{ fontSize: '11.5px', color: THEME.textSecondary }}>Dispatched to {user?.email || 'registered email'}</div>
+                        <div style={{ fontSize: '13.5px', fontWeight: '800', color: THEME.textPrimary }}>{t('portal_emailAlertsTitle')}</div>
+                        <div style={{ fontSize: '11.5px', color: THEME.textSecondary }}>{t('portal_dispatchedToEmail', { email: user?.email || t('portal_registeredEmailFallback') })}</div>
                       </div>
                       <span style={{ backgroundColor: THEME.lightMint, color: THEME.primary, fontSize: '11px', fontWeight: '800', padding: '2px 8px', borderRadius: '999px' }}>
-                        Active
+                        {t('active')}
                       </span>
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 16px', backgroundColor: THEME.mainBg, borderRadius: '10px', border: `1px solid ${THEME.softBorder}` }}>
                       <div>
-                        <div style={{ fontSize: '13.5px', fontWeight: '800', color: THEME.textPrimary }}>Kisan Call Center Integration</div>
-                        <div style={{ fontSize: '11.5px', color: THEME.textSecondary }}>Toll-Free 1800-KRUSHI support desk link</div>
+                        <div style={{ fontSize: '13.5px', fontWeight: '800', color: THEME.textPrimary }}>{t('portal_kisanCallCenterTitle')}</div>
+                        <div style={{ fontSize: '11.5px', color: THEME.textSecondary }}>{t('portal_kisanCallCenterDesc')}</div>
                       </div>
                       <span style={{ backgroundColor: THEME.lightMint, color: THEME.primary, fontSize: '11px', fontWeight: '800', padding: '2px 8px', borderRadius: '999px' }}>
-                        Verified
+                        {t('portal_verifiedStatus')}
                       </span>
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 16px', backgroundColor: THEME.mainBg, borderRadius: '10px', border: `1px solid ${THEME.softBorder}` }}>
                       <div>
-                        <div style={{ fontSize: '13.5px', fontWeight: '800', color: THEME.textPrimary }}>ICAR Accreditation Badge</div>
-                        <div style={{ fontSize: '11.5px', color: THEME.textSecondary }}>Shown publicly to farmers in comparison tools</div>
+                        <div style={{ fontSize: '13.5px', fontWeight: '800', color: THEME.textPrimary }}>{t('portal_icarBadgeSettingTitle')}</div>
+                        <div style={{ fontSize: '11.5px', color: THEME.textSecondary }}>{t('portal_icarBadgeSettingDesc')}</div>
                       </div>
                       <span style={{ backgroundColor: THEME.lightMint, color: THEME.primary, fontSize: '11px', fontWeight: '800', padding: '2px 8px', borderRadius: '999px' }}>
-                        Enabled
+                        {t('portal_enabledStatus')}
                       </span>
                     </div>
                   </div>
@@ -2664,10 +2692,10 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <div>
                 <h3 style={{ fontSize: '18px', fontWeight: '900', color: THEME.primary, margin: 0 }}>
-                  List New Seedling Variety / नवीन रोप नोंदणी
+                  {t('portal_listNewSeedlingTitle')}
                 </h3>
                 <p style={{ fontSize: '12px', color: THEME.textSecondary, marginTop: '2px' }}>
-                  Select or specify crop and certified variety without creating duplicate records
+                  {t('portal_listNewSeedlingDesc')}
                 </p>
               </div>
 
@@ -2689,7 +2717,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
             <form onSubmit={handleAddSeedling} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Select Crop (पीक निवडा) *</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_selectCropLabel')} *</label>
                   <select
                     value={newSeedling.selectedCropPreset}
                     onChange={(e) => handleCropPresetChange(e.target.value)}
@@ -2697,25 +2725,25 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                     style={{ marginTop: '4px' }}
                   >
                     {STANDARD_CROPS.map((c, i) => (
-                      <option key={i} value={c.crop}>{c.crop} ({c.crop_mr})</option>
+                      <option key={i} value={c.crop}>{getCropDisplayName(c.crop)}</option>
                     ))}
-                    <option value="Custom">+ Other / Custom Crop (इतर पीक)</option>
+                    <option value="Custom">{t('portal_customCropOption')}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Category *</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_categoryCol')} *</label>
                   <select
                     value={newSeedling.category}
                     onChange={(e) => setNewSeedling({ ...newSeedling, category: e.target.value })}
                     className="form-control"
                     style={{ marginTop: '4px' }}
                   >
-                    <option value="Vegetable Crop">Vegetable Crop (भाजीपाला)</option>
-                    <option value="Fruit Crop">Fruit Crop (फळपिके)</option>
-                    <option value="Flower Crop">Flower Crop (फूलशेती)</option>
-                    <option value="Cash Crop">Cash Crop (नगदी पिके)</option>
-                    <option value="Forestry & Plantation">Forestry & Plantation (वनशेती)</option>
+                    <option value="Vegetable Crop">{t('portal_catVegetableCrop')}</option>
+                    <option value="Fruit Crop">{t('portal_catFruitCrop')}</option>
+                    <option value="Flower Crop">{t('portal_catFlowerCrop')}</option>
+                    <option value="Cash Crop">{t('portal_catCashCrop')}</option>
+                    <option value="Forestry & Plantation">{t('portal_catForestryPlantation')}</option>
                   </select>
                 </div>
               </div>
@@ -2723,11 +2751,11 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
               {newSeedling.isCustomCrop && (
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                   <div>
-                    <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Custom Crop Name (English) *</label>
+                    <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_customCropNameEn')} *</label>
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Dragon Fruit"
+                      placeholder={t('portal_placeholderDragonFruit')}
                       value={newSeedling.name}
                       onChange={(e) => setNewSeedling({ ...newSeedling, name: e.target.value })}
                       className="form-control"
@@ -2735,10 +2763,10 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Crop Name (मराठी)</label>
+                    <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_cropNameMr')}</label>
                     <input
                       type="text"
-                      placeholder="उदा. कमलम / ड्रॅगन फ्रूट"
+                      placeholder={t('portal_placeholderDragonFruitMr')}
                       value={newSeedling.name_mr}
                       onChange={(e) => setNewSeedling({ ...newSeedling, name_mr: e.target.value })}
                       className="form-control"
@@ -2749,7 +2777,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
               )}
 
               <div>
-                <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Variety / वाण *</label>
+                <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_varietyLabel')} *</label>
                 {!newSeedling.isCustomCrop && (
                   <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
                     <select
@@ -2767,7 +2795,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                       {(STANDARD_CROPS.find((c) => c.crop === newSeedling.selectedCropPreset)?.varieties || []).map((v, i) => (
                         <option key={i} value={v}>{v}</option>
                       ))}
-                      <option value="custom">+ Type Custom Variety...</option>
+                      <option value="custom">{t('portal_customVarietyOption')}</option>
                     </select>
                   </div>
                 )}
@@ -2776,7 +2804,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Hybrid, Cherry, Byadgi, Purple Long"
+                    placeholder={t('portal_placeholderCustomVariety')}
                     value={newSeedling.variety}
                     onChange={(e) => setNewSeedling({ ...newSeedling, variety: e.target.value })}
                     className="form-control"
@@ -2788,60 +2816,60 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
               {/* Manual Number Inputs (No Spinners) */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Plant Price (₹) *</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_plantPriceRupee')} *</label>
                   <input
                     type="number"
                     step="0.01"
                     min="0.01"
                     required
-                    placeholder="e.g. 3.50"
+                    placeholder="3.50"
                     value={newSeedling.price_per_plant}
                     onChange={(e) => setNewSeedling({ ...newSeedling, price_per_plant: e.target.value })}
                     className="form-control manual-num-input"
                     style={{ marginTop: '4px' }}
                   />
-                  <div style={{ fontSize: '10.5px', color: THEME.textSecondary, marginTop: '2px' }}>Accepts decimals (₹3.50)</div>
+                  <div style={{ fontSize: '10.5px', color: THEME.textSecondary, marginTop: '2px' }}>{t('portal_acceptsDecimalsPlantHint')}</div>
                 </div>
 
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Available Quantity *</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('availableStock')} *</label>
                   <input
                     type="number"
                     step="1"
                     min="0"
                     required
-                    placeholder="e.g. 2000"
+                    placeholder="2000"
                     value={newSeedling.available_quantity}
                     onChange={(e) => setNewSeedling({ ...newSeedling, available_quantity: e.target.value })}
                     className="form-control manual-num-input"
                     style={{ marginTop: '4px' }}
                   />
-                  <div style={{ fontSize: '10.5px', color: THEME.textSecondary, marginTop: '2px' }}>Whole number (2000)</div>
+                  <div style={{ fontSize: '10.5px', color: THEME.textSecondary, marginTop: '2px' }}>{t('portal_wholeNumberPlantHint')}</div>
                 </div>
 
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Min Order Qty *</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('minOrderQty')} *</label>
                   <input
                     type="number"
                     step="1"
                     min="1"
                     required
-                    placeholder="e.g. 50"
+                    placeholder="50"
                     value={newSeedling.min_order_qty}
                     onChange={(e) => setNewSeedling({ ...newSeedling, min_order_qty: e.target.value })}
                     className="form-control manual-num-input"
                     style={{ marginTop: '4px' }}
                   />
-                  <div style={{ fontSize: '10.5px', color: THEME.textSecondary, marginTop: '2px' }}>Min limit (≤ Available)</div>
+                  <div style={{ fontSize: '10.5px', color: THEME.textSecondary, marginTop: '2px' }}>{t('portal_minOrderLimitHint')}</div>
                 </div>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Root Health Grade</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('rootHealth')}</label>
                   <input
                     type="text"
-                    placeholder="e.g. Grade A+ Certified Grafts"
+                    placeholder={t('portal_placeholderRootGrade')}
                     value={newSeedling.root_health_grade}
                     onChange={(e) => setNewSeedling({ ...newSeedling, root_health_grade: e.target.value })}
                     className="form-control"
@@ -2850,7 +2878,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                 </div>
 
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Age in Months</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_ageInMonths')}</label>
                   <input
                     type="number"
                     step="1"
@@ -2864,7 +2892,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
               </div>
 
               <div>
-                <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Image URL</label>
+                <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_imageUrlLabel')}</label>
                 <input
                   type="url"
                   placeholder="https://..."
@@ -2881,7 +2909,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                   onClick={() => setIsAddModalOpen(false)}
                   style={{ padding: '8px 14px', borderRadius: '8px', border: `1px solid ${THEME.softBorder}`, backgroundColor: '#ffffff', color: THEME.textSecondary, cursor: 'pointer', fontWeight: '600' }}
                 >
-                  Cancel
+                  {t('cancel')}
                 </button>
                 <button
                   type="submit"
@@ -2901,7 +2929,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                   }}
                 >
                   {isSubmitting ? <Loader2 size={16} className="spin" /> : <Plus size={16} />}
-                  <span>List Seedling</span>
+                  <span>{t('portal_listSeedlingBtn')}</span>
                 </button>
               </div>
             </form>
@@ -2942,10 +2970,10 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <div>
                 <h3 style={{ fontSize: '18px', fontWeight: '900', color: THEME.primary, margin: 0 }}>
-                  Edit Seedling Variety / रोपाची माहिती संपादन
+                  {t('portal_editSeedlingTitle')}
                 </h3>
                 <p style={{ fontSize: '12px', color: THEME.textSecondary, marginTop: '2px' }}>
-                  Update details, pricing, or certified specifications for this variety
+                  {t('portal_editSeedlingDesc')}
                 </p>
               </div>
               <button
@@ -2966,7 +2994,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
             <form onSubmit={handleSaveEditedSeedling} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Crop Name (English) *</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_cropNameEn')} *</label>
                   <input
                     type="text"
                     required
@@ -2977,7 +3005,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                   />
                 </div>
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Crop Name (मराठी)</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_cropNameMr')}</label>
                   <input
                     type="text"
                     value={editingSeedling.name_mr}
@@ -2990,7 +3018,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Variety / वाण *</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_varietyLabel')} *</label>
                   <input
                     type="text"
                     required
@@ -3001,18 +3029,18 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                   />
                 </div>
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Category</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_categoryCol')}</label>
                   <select
                     value={editingSeedling.category}
                     onChange={(e) => setEditingSeedling({ ...editingSeedling, category: e.target.value })}
                     className="form-control"
                     style={{ marginTop: '4px' }}
                   >
-                    <option value="Vegetable Crop">Vegetable Crop</option>
-                    <option value="Fruit Crop">Fruit Crop</option>
-                    <option value="Flower Crop">Flower Crop</option>
-                    <option value="Cash Crop">Cash Crop</option>
-                    <option value="Forestry & Plantation">Forestry & Plantation</option>
+                    <option value="Vegetable Crop">{t('portal_catVegetableCrop')}</option>
+                    <option value="Fruit Crop">{t('portal_catFruitCrop')}</option>
+                    <option value="Flower Crop">{t('portal_catFlowerCrop')}</option>
+                    <option value="Cash Crop">{t('portal_catCashCrop')}</option>
+                    <option value="Forestry & Plantation">{t('portal_catForestryPlantation')}</option>
                   </select>
                 </div>
               </div>
@@ -3020,7 +3048,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
               {/* Manual Number Inputs */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Price / Plant (₹) *</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_pricePerPlantLabel')} *</label>
                   <input
                     type="number"
                     step="0.01"
@@ -3034,7 +3062,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                 </div>
 
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Available Quantity *</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('availableStock')} *</label>
                   <input
                     type="number"
                     step="1"
@@ -3048,7 +3076,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                 </div>
 
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Min Order Qty *</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('minOrderQty')} *</label>
                   <input
                     type="number"
                     step="1"
@@ -3063,7 +3091,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
               </div>
 
               <div>
-                <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Root Health & Quality Grade</label>
+                <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_rootHealthQualityGrade')}</label>
                 <input
                   type="text"
                   value={editingSeedling.root_health_grade}
@@ -3074,7 +3102,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
               </div>
 
               <div>
-                <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Description & Cultivar History</label>
+                <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_descriptionCultivarHistory')}</label>
                 <textarea
                   rows="2"
                   value={editingSeedling.description}
@@ -3090,7 +3118,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                   onClick={() => setIsEditModalOpen(false)}
                   style={{ padding: '8px 14px', borderRadius: '8px', border: `1px solid ${THEME.softBorder}`, backgroundColor: '#ffffff', color: THEME.textSecondary, cursor: 'pointer', fontWeight: '600' }}
                 >
-                  Cancel
+                  {t('cancel')}
                 </button>
                 <button
                   type="submit"
@@ -3110,7 +3138,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                   }}
                 >
                   {isSubmittingEdit ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
-                  <span>Save Changes</span>
+                  <span>{t('portal_saveChanges')}</span>
                 </button>
               </div>
             </form>
@@ -3151,10 +3179,10 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <div>
                 <h3 style={{ fontSize: '18px', fontWeight: '900', color: THEME.primary, margin: 0 }}>
-                  Edit Nursery Profile & Details / रोपवाटिका प्रोफाईल संपादन
+                  {t('portal_editNurseryProfileTitle')}
                 </h3>
                 <p style={{ fontSize: '12px', color: THEME.textSecondary, marginTop: '2px' }}>
-                  Update nursery name, contact, physical location, and facility details
+                  {t('portal_editNurseryProfileDesc')}
                 </p>
               </div>
               <button
@@ -3175,7 +3203,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
             <form onSubmit={handleSaveProfile} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Nursery Trade Name *</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_nurseryTradeName')} *</label>
                   <input
                     type="text"
                     required
@@ -3186,7 +3214,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                   />
                 </div>
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Certified Owner / Prop. *</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_certifiedOwnerProp')} *</label>
                   <input
                     type="text"
                     required
@@ -3200,7 +3228,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Contact Phone *</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_contactPhone')} *</label>
                   <input
                     type="tel"
                     required
@@ -3211,7 +3239,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                   />
                 </div>
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Registered Email *</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_registeredEmail')} *</label>
                   <input
                     type="email"
                     required
@@ -3224,7 +3252,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
               </div>
 
               <div>
-                <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Physical Address *</label>
+                <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_physicalAddress')} *</label>
                 <input
                   type="text"
                   required
@@ -3237,7 +3265,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Village / Taluka</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('taluka')}</label>
                   <input
                     type="text"
                     value={profileForm.village_taluka}
@@ -3247,7 +3275,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                   />
                 </div>
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>District *</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('district')} *</label>
                   <input
                     type="text"
                     required
@@ -3258,7 +3286,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                   />
                 </div>
                 <div>
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Pincode</label>
+                  <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('pincode')}</label>
                   <input
                     type="text"
                     value={profileForm.pincode}
@@ -3270,7 +3298,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
               </div>
 
               <div>
-                <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Nursery Description & History</label>
+                <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_nurseryDescHistory')}</label>
                 <textarea
                   rows="3"
                   value={profileForm.description}
@@ -3281,10 +3309,10 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
               </div>
 
               <div>
-                <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>Available Facilities</label>
+                <label style={{ fontSize: '12px', fontWeight: '700', color: THEME.textPrimary }}>{t('portal_availableFacilities')}</label>
                 <input
                   type="text"
-                  placeholder="Hi-Tech Polyhouse, Drip Fertigation, Cold Storage, Soil Testing Lab"
+                  placeholder={t('portal_placeholderFacilities')}
                   value={profileForm.facilities}
                   onChange={(e) => setProfileForm({ ...profileForm, facilities: e.target.value })}
                   className="form-control"
@@ -3298,7 +3326,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                   onClick={() => setIsEditProfileOpen(false)}
                   style={{ padding: '8px 14px', borderRadius: '8px', border: `1px solid ${THEME.softBorder}`, backgroundColor: '#ffffff', color: THEME.textSecondary, cursor: 'pointer', fontWeight: '600' }}
                 >
-                  Cancel
+                  {t('cancel')}
                 </button>
                 <button
                   type="submit"
@@ -3318,7 +3346,7 @@ export const NurseryOwnerDashboardView = ({ initialTab = 'dashboard', onLogout, 
                   }}
                 >
                   {isSubmittingProfile ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
-                  <span>Save Profile</span>
+                  <span>{t('portal_saveProfile')}</span>
                 </button>
               </div>
             </form>

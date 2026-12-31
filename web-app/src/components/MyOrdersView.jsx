@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { LiveTrackingMapModal } from './LiveTrackingMapModal';
 
 export const MyOrdersView = ({ onTrackOrder, onGoToLogin, onGoToCatalog }) => {
-  const { user, language, t } = useAuth();
+  const { user, t, tStatus, tLocation, formatDate, formatNumber } = useAuth();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedOrderForTracking, setSelectedOrderForTracking] = useState(null);
@@ -47,10 +47,10 @@ export const MyOrdersView = ({ onTrackOrder, onGoToLogin, onGoToCatalog }) => {
       <div className="card" style={{ padding: '60px 20px', textAlign: 'center', color: '#64748b' }}>
         <Package size={48} color="#cbd5e1" style={{ margin: '0 auto 16px' }} />
         <h3 style={{ fontSize: '18px', fontWeight: '800', color: '#1e293b' }}>
-          {language === 'mr' ? 'ऑर्डर्स पाहण्यासाठी साइन इन करा' : language === 'hi' ? 'ऑर्डर्स देखने के लिए साइन इन करें' : 'Sign In to View Your Orders'}
+          {t('fc_signInToViewOrders')}
         </h3>
         <p style={{ fontSize: '14px', marginTop: '6px', marginBottom: '20px' }}>
-          {language === 'mr' ? 'कृपया आपल्या ऑर्डर्स पाहण्यासाठी खात्यात लॉग इन करा.' : language === 'hi' ? 'कृपया अपने ऑर्डर देखने के लिए खाते में लॉगिन करें।' : 'Please sign in to your account to view your bookings and tracking.'}
+          {t('fc_signInToViewOrdersDesc')}
         </p>
         {onGoToLogin && (
           <button
@@ -70,30 +70,30 @@ export const MyOrdersView = ({ onTrackOrder, onGoToLogin, onGoToCatalog }) => {
       <div className="card" style={{ padding: '20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '14px' }}>
         <div>
           <h2 style={{ fontSize: '22px', fontWeight: '800', color: '#15803d', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Package size={24} /> {t('myOrders')} (माझे ऑर्डर्स)
+            <Package size={24} /> {t('myOrders')}
           </h2>
           <p style={{ fontSize: '13px', color: '#64748b' }}>
-            All bookings backed by 100% Kisan Escrow Deposit Guarantee with Live Delivery Tracking
+            {t('fc_ordersEscrowSubtitle')}
           </p>
         </div>
 
         <button onClick={loadOrders} className="btn btn-secondary btn-sm" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <RefreshCw size={14} /> Refresh Real-Time
+          <RefreshCw size={14} /> {t('fc_refreshRealTime')}
         </button>
       </div>
 
       {loading ? (
         <div className="card" style={{ textAlign: 'center', padding: '60px', color: '#64748b' }}>
-          Loading your verified bookings...
+          {t('fc_loadingBookings')}
         </div>
       ) : orders.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', padding: '60px 20px', color: '#64748b' }}>
           <Package size={48} color="#cbd5e1" style={{ margin: '0 auto 16px' }} />
           <h4 style={{ fontSize: '18px', fontWeight: '800', color: '#334155' }}>
-            {language === 'mr' ? 'कोणतीही सक्रिय नोंदणी आढळली नाही' : language === 'hi' ? 'कोई सक्रिय बुकिंग नहीं मिली' : 'No active bookings found'}
+            {t('fc_noActiveBookings')}
           </h4>
           <p style={{ fontSize: '14px', marginTop: '6px' }}>
-            {language === 'mr' ? 'कॅटलॉगमधून प्रमाणित रोपे एक्सप्लोर करा किंवा आमच्या एआय पीक सल्लागाराचा वापर करा.' : language === 'hi' ? 'कैटलॉग से प्रमाणित पौधे देखें या हमारे एआई फसल सलाहकार का उपयोग करें।' : 'Explore certified saplings in the catalog or try our AI Crop Recommendation.'}
+            {t('fc_noActiveBookingsDesc')}
           </p>
           {onGoToCatalog && (
             <button
@@ -120,17 +120,17 @@ export const MyOrdersView = ({ onTrackOrder, onGoToLogin, onGoToCatalog }) => {
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
                     <span style={{ fontSize: '16px', fontWeight: '800', color: '#0f172a' }}>
-                      Order #{ord.order_number || `KL-${ord.id}`}
+                      {t('fc_orderNumberLabel', { num: ord.order_number || `KL-${ord.id}` })}
                     </span>
                     <span className={`badge ${
                       ord.status === 'New Order' ? 'badge-amber' :
                       ord.status === 'Dispatched' ? 'badge-blue' :
                       ord.status === 'Delivered' ? 'badge-green' : 'badge-purple'
                     }`}>
-                      {ord.status}
+                      {ord.status === 'New Order' ? t('fc_statusNewOrder') : tStatus(ord.status)}
                     </span>
                     <span className="badge badge-green" style={{ fontSize: '10px' }}>
-                      <ShieldCheck size={11} /> Escrow Protected
+                      <ShieldCheck size={11} /> {t('fc_escrowProtected')}
                     </span>
                   </div>
 
@@ -139,23 +139,23 @@ export const MyOrdersView = ({ onTrackOrder, onGoToLogin, onGoToCatalog }) => {
                   </h3>
 
                   <div style={{ fontSize: '13px', color: '#475569', marginTop: '4px' }}>
-                    Quantity: <strong>{ord.quantity} saplings/units</strong> • Delivery District: <strong>{ord.delivery_district || 'Nashik'}</strong>
+                    {t('quantityLabel')}: <strong>{formatNumber(ord.quantity)} {t('fc_saplingsUnits')}</strong> • {t('fc_deliveryDistrict')}: <strong>{tLocation(ord.delivery_district || 'Nashik')}</strong>
                   </div>
 
                   <div style={{ fontSize: '12px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '6px' }}>
-                    <MapPin size={13} color="#15803d" /> Destination: {ord.delivery_address}
+                    <MapPin size={13} color="#15803d" /> {t('fc_destinationLabel')}: {ord.delivery_address}
                   </div>
                 </div>
 
                 <div style={{ textAlign: 'right' }}>
                   <div style={{ fontSize: '20px', fontWeight: '800', color: '#0f172a' }}>
-                    ₹{ord.total_amount}
+                    ₹{formatNumber(ord.total_amount)}
                   </div>
                   <div style={{ fontSize: '12px', color: '#15803d', fontWeight: '600', marginTop: '2px' }}>
-                    Advance Escrow Paid: ₹{ord.advance_escrow_paid || Math.round(ord.total_amount * 0.2)}
+                    {t('fc_advanceEscrowPaid')}: ₹{formatNumber(ord.advance_escrow_paid || Math.round(ord.total_amount * 0.2))}
                   </div>
                   <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>
-                    Booked on: {new Date(ord.created_at || Date.now()).toLocaleDateString()}
+                    {t('fc_bookedOn')}: {formatDate(ord.created_at || Date.now())}
                   </div>
 
                   {/* Buttons */}
@@ -165,7 +165,7 @@ export const MyOrdersView = ({ onTrackOrder, onGoToLogin, onGoToCatalog }) => {
                       className="btn btn-primary btn-sm"
                       style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
                     >
-                      <Truck size={14} /> Live Track on OpenStreetMap
+                      <Truck size={14} /> {t('fc_liveTrackOsm')}
                     </button>
                   </div>
                 </div>
@@ -174,16 +174,16 @@ export const MyOrdersView = ({ onTrackOrder, onGoToLogin, onGoToCatalog }) => {
               {/* Progress Steps */}
               <div style={{ marginTop: '18px', paddingTop: '16px', borderTop: '1px solid #f1f5f9', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', textAlign: 'center', fontSize: '12px' }}>
                 <div style={{ color: '#15803d', fontWeight: '700' }}>
-                  ✓ Order Booked
+                  ✓ {t('fc_stepOrderBooked')}
                 </div>
                 <div style={{ color: ['Processing', 'Ready for Pickup', 'Dispatched', 'Delivered'].includes(ord.status) ? '#15803d' : '#94a3b8', fontWeight: '700' }}>
-                  {['Processing', 'Ready for Pickup', 'Dispatched', 'Delivered'].includes(ord.status) ? '✓ Root Inspected' : 'Root Inspection'}
+                  {['Processing', 'Ready for Pickup', 'Dispatched', 'Delivered'].includes(ord.status) ? `✓ ${t('fc_stepRootInspected')}` : t('fc_stepRootInspection')}
                 </div>
                 <div style={{ color: ['Dispatched', 'Delivered'].includes(ord.status) ? '#0284c7' : '#94a3b8', fontWeight: '700' }}>
-                  {['Dispatched', 'Delivered'].includes(ord.status) ? '🚚 In Cold-Chain Transit' : 'Transit'}
+                  {['Dispatched', 'Delivered'].includes(ord.status) ? `🚚 ${t('fc_stepInTransit')}` : t('fc_stepTransit')}
                 </div>
                 <div style={{ color: ord.status === 'Delivered' ? '#16a34a' : '#94a3b8', fontWeight: '700' }}>
-                  {ord.status === 'Delivered' ? '★ Farm Delivered' : 'Farm Delivery'}
+                  {ord.status === 'Delivered' ? `★ ${t('fc_stepFarmDelivered')}` : t('fc_stepFarmDelivery')}
                 </div>
               </div>
             </div>

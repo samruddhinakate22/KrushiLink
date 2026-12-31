@@ -4,8 +4,10 @@ import {
   AlertTriangle, Eye, Award, Check, X, Loader2
 } from 'lucide-react';
 import { apiService } from '../services/apiService';
+import { useAuth } from '../context/AuthContext';
 
 export const AdminDashboardView = () => {
+  const { language, setLanguage, t, tStatus, tLocation } = useAuth();
   const [metrics, setMetrics] = useState({
     totalFarmers: '4,820',
     certifiedNurseries: '1,240',
@@ -65,10 +67,10 @@ export const AdminDashboardView = () => {
   const handleVerify = async (sellerId, action) => {
     try {
       await apiService.verifyAdminSeller(sellerId, action, 'Verified by MahaAgri State Inspector');
-      alert(`Vendor marked as: ${action}`);
+      alert(t('vendorMarkedAs', { status: tStatus(action === 'approve' ? 'approved' : 'rejected') }));
       loadAdminData();
     } catch (e) {
-      alert('Verification updated locally: ' + action);
+      alert(t('verificationUpdatedLocally', { status: tStatus(action === 'approve' ? 'approved' : 'rejected') }));
       loadAdminData();
     }
   };
@@ -80,35 +82,58 @@ export const AdminDashboardView = () => {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
           <div>
             <span className="badge badge-green" style={{ marginBottom: '8px' }}>
-              <ShieldCheck size={12} /> State Agro Accreditation Tribunal
+              <ShieldCheck size={12} /> {t('adminTribunalBadge')}
             </span>
             <h1 style={{ fontSize: '24px', fontWeight: '800' }}>
-              KrushiLink Regulatory & Admin Governance
+              {t('adminTitle')}
             </h1>
             <p style={{ fontSize: '13px', color: '#94a3b8', marginTop: '4px' }}>
-              MahaAgri / ICAR Certified Vendor License Audits • Escrow Release Overseer • Plant Quarantine Compliance
+              {t('adminSubtitle')}
             </p>
           </div>
 
-          <div style={{ display: 'flex', gap: '10px' }}>
-            <button
-              onClick={() => setSelectedTab('pending')}
-              className={`btn btn-sm ${selectedTab === 'pending' ? 'btn-primary' : 'btn-secondary'}`}
-            >
-              Pending Verification
-            </button>
-            <button
-              onClick={() => setSelectedTab('approved')}
-              className={`btn btn-sm ${selectedTab === 'approved' ? 'btn-primary' : 'btn-secondary'}`}
-            >
-              Approved Nurseries
-            </button>
-            <button
-              onClick={() => setSelectedTab('disputes')}
-              className={`btn btn-sm ${selectedTab === 'disputes' ? 'btn-primary' : 'btn-secondary'}`}
-            >
-              Escrow Protection Monitor
-            </button>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '10px' }}>
+            <div style={{ display: 'flex', gap: '6px', background: 'rgba(255,255,255,0.08)', padding: '4px', borderRadius: '8px' }}>
+              {[{ c: 'en', l: 'EN' }, { c: 'mr', l: 'मराठी' }, { c: 'hi', l: 'हिन्दी' }].map((opt) => (
+                <button
+                  key={opt.c}
+                  type="button"
+                  onClick={() => setLanguage(opt.c)}
+                  style={{
+                    padding: '4px 8px',
+                    borderRadius: '6px',
+                    border: 'none',
+                    fontSize: '11.5px',
+                    fontWeight: language === opt.c ? '800' : '500',
+                    background: language === opt.c ? '#10b981' : 'transparent',
+                    color: language === opt.c ? '#022c22' : '#cbd5e1',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {opt.l}
+                </button>
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              <button
+                onClick={() => setSelectedTab('pending')}
+                className={`btn btn-sm ${selectedTab === 'pending' ? 'btn-primary' : 'btn-secondary'}`}
+              >
+                {t('pendingVerification')}
+              </button>
+              <button
+                onClick={() => setSelectedTab('approved')}
+                className={`btn btn-sm ${selectedTab === 'approved' ? 'btn-primary' : 'btn-secondary'}`}
+              >
+                {t('approvedVendors')}
+              </button>
+              <button
+                onClick={() => setSelectedTab('disputes')}
+                className={`btn btn-sm ${selectedTab === 'disputes' ? 'btn-primary' : 'btn-secondary'}`}
+              >
+                {t('disputes')}
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -116,23 +141,23 @@ export const AdminDashboardView = () => {
       {/* Metrics */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '14px' }}>
         <div className="card" style={{ padding: '16px' }}>
-          <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b' }}>ACTIVE FARMERS</div>
+          <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b' }}>{t('totalFarmers')}</div>
           <div style={{ fontSize: '22px', fontWeight: '800', color: '#15803d', marginTop: '4px' }}>{metrics.totalFarmers}</div>
         </div>
         <div className="card" style={{ padding: '16px' }}>
-          <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b' }}>CERTIFIED CENTERS</div>
+          <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b' }}>{t('certifiedNurseries')}</div>
           <div style={{ fontSize: '22px', fontWeight: '800', color: '#0284c7', marginTop: '4px' }}>{metrics.certifiedNurseries}</div>
         </div>
         <div className="card" style={{ padding: '16px' }}>
-          <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b' }}>TOTAL ORDERS</div>
+          <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b' }}>{t('totalOrders')}</div>
           <div style={{ fontSize: '22px', fontWeight: '800', color: '#b45309', marginTop: '4px' }}>{metrics.totalOrders}</div>
         </div>
         <div className="card" style={{ padding: '16px' }}>
-          <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b' }}>PLATFORM GMV</div>
+          <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b' }}>{t('platformGmv')}</div>
           <div style={{ fontSize: '22px', fontWeight: '800', color: '#0f172a', marginTop: '4px' }}>{metrics.platformGMV}</div>
         </div>
         <div className="card" style={{ padding: '16px' }}>
-          <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b' }}>ESCROW PROTECTED</div>
+          <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b' }}>{t('escrowLocked')}</div>
           <div style={{ fontSize: '22px', fontWeight: '800', color: '#15803d', marginTop: '4px' }}>{metrics.escrowLocked}</div>
         </div>
       </div>
@@ -141,27 +166,27 @@ export const AdminDashboardView = () => {
       <div className="card" style={{ padding: '24px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '18px' }}>
           <h3 style={{ fontSize: '18px', fontWeight: '800', color: '#0f172a' }}>
-            {selectedTab === 'pending' ? 'Vendors Awaiting Audit Approval' : 'Verified Vendor Network'}
+            {selectedTab === 'pending' ? t('pendingVerification') : selectedTab === 'approved' ? t('approvedVendors') : t('disputes')}
           </h3>
-          <span className="badge badge-green">{sellers.length} Centers</span>
+          <span className="badge badge-green">{sellers.length}</span>
         </div>
 
         {loading ? (
           <div style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
             <Loader2 size={24} className="spin" style={{ margin: '0 auto 8px' }} />
-            Loading vendors...
+            {t('loading')}
           </div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
               <thead>
                 <tr style={{ borderBottom: '2px solid #e2e8f0', color: '#64748b' }}>
-                  <th style={{ padding: '12px 14px' }}>Business / Center</th>
-                  <th style={{ padding: '12px 14px' }}>Owner</th>
-                  <th style={{ padding: '12px 14px' }}>License No.</th>
-                  <th style={{ padding: '12px 14px' }}>District</th>
-                  <th style={{ padding: '12px 14px' }}>Speciality</th>
-                  <th style={{ padding: '12px 14px', textAlign: 'right' }}>Actions</th>
+                  <th style={{ padding: '12px 14px' }}>{t('certifiedNurseries')}</th>
+                  <th style={{ padding: '12px 14px' }}>{t('ownerLabel')}</th>
+                  <th style={{ padding: '12px 14px' }}>{t('licenseNo')}</th>
+                  <th style={{ padding: '12px 14px' }}>{t('district')}</th>
+                  <th style={{ padding: '12px 14px' }}>{t('speciality')}</th>
+                  <th style={{ padding: '12px 14px', textAlign: 'right' }}>{t('actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -177,7 +202,7 @@ export const AdminDashboardView = () => {
                       <span className="badge badge-blue">{s.license_no}</span>
                     </td>
                     <td style={{ padding: '14px', color: '#475569' }}>
-                      {s.district}
+                      {tLocation(s.district)}
                     </td>
                     <td style={{ padding: '14px', color: '#64748b', maxWidth: '240px' }}>
                       {s.speciality}
@@ -190,19 +215,19 @@ export const AdminDashboardView = () => {
                             className="btn btn-primary btn-sm"
                             style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
                           >
-                            <Check size={13} /> Approve (ICAR Badge)
+                            <Check size={13} /> {t('approve')}
                           </button>
                           <button
                             onClick={() => handleVerify(s.id, 'reject')}
                             className="btn btn-secondary btn-sm"
                             style={{ color: '#ef4444' }}
                           >
-                            <X size={13} /> Reject
+                            <X size={13} /> {t('reject')}
                           </button>
                         </div>
                       ) : (
                         <span className="badge badge-green" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          <CheckCircle2 size={12} /> Approved & Audited
+                          <CheckCircle2 size={12} /> {tStatus('approved')}
                         </span>
                       )}
                     </td>

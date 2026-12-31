@@ -64,7 +64,7 @@ export const LoginScreenView = ({
   onSuccessLogin,
   isModal = false,
 }) => {
-  const { loginPassword, googleLogin, sendOtp, verifyOtp, language, setLanguage, user } = useAuth();
+  const { loginPassword, googleLogin, sendOtp, verifyOtp, language, setLanguage, user, t, tRole, tError } = useAuth();
 
   // Form State - strictly starts empty matching mobile app (NO artificial demo data)
   const [selectedRole, setSelectedRole] = useState('seller');
@@ -108,13 +108,13 @@ export const LoginScreenView = ({
     const clean = email.trim().toLowerCase();
     const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
     if (!emailRegex.test(clean)) {
-      return { valid: false, error: 'Please enter a valid email format.' };
+      return { valid: false, error: t('auth_errInvalidEmailFormat') };
     }
     const domain = clean.split('@')[1];
     if (!ALLOWED_PERSONAL_DOMAINS.includes(domain)) {
       return {
         valid: false,
-        error: `Work/professional email domain '@${domain}' is not allowed. Please use standard personal email (@gmail.com, @yahoo.com, etc.).`,
+        error: t('auth_errWorkEmailNotAllowed', { domain }),
       };
     }
     return { valid: true, error: '' };
@@ -123,10 +123,10 @@ export const LoginScreenView = ({
   const validatePhoneFormat = (phone) => {
     const digits = phone.replace(/\D/g, '');
     if (digits.length !== 10) {
-      return { valid: false, error: 'Mobile number must be strictly 10 digits.' };
+      return { valid: false, error: t('auth_errMobile10Digits') };
     }
     if (!/^[6-9]\d{9}$/.test(digits)) {
-      return { valid: false, error: 'Mobile number must start with 6, 7, 8, or 9.' };
+      return { valid: false, error: t('auth_errMobileStartDigit') };
     }
     return { valid: true, error: '' };
   };
@@ -137,12 +137,12 @@ export const LoginScreenView = ({
 
     const cleanInput = identifier.trim();
     if (!cleanInput) {
-      setErrorMessage('Please enter your registered 10-digit mobile number or personal email.');
+      setErrorMessage(t('auth_errEnterIdentifier'));
       return;
     }
 
     if (!password) {
-      setErrorMessage('Please enter your account password.');
+      setErrorMessage(t('auth_errEnterPassword'));
       return;
     }
 
@@ -184,19 +184,10 @@ export const LoginScreenView = ({
           return;
         }
       } else {
-        setErrorMessage(res.message || 'Login failed. Please check credentials.');
+        setErrorMessage(res.message ? tError(res.message) : t('auth_loginFailed'));
       }
     } catch (err) {
-      const msg = err?.message || '';
-      if (msg.includes('Failed to fetch') || msg.includes('Network request failed')) {
-        setErrorMessage(
-          'Unable to connect to KrushiLink backend server at http://127.0.0.1:8000. Please ensure the backend server is running.'
-        );
-      } else {
-        setErrorMessage(
-          msg || 'Incorrect credentials or user not registered. Please verify and try again.'
-        );
-      }
+      setErrorMessage(tError(err));
     } finally {
       setIsSubmitting(false);
     }
@@ -222,7 +213,7 @@ export const LoginScreenView = ({
         return;
       }
     } catch (err) {
-      setErrorMessage(err?.message || 'Google authentication failed.');
+      setErrorMessage(err?.message ? tError(err) : t('auth_googleAuthFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -232,7 +223,7 @@ export const LoginScreenView = ({
   const handleVerifyOtp = async () => {
     const cleaned = enteredOtp.trim();
     if (!/^\d{6}$/.test(cleaned)) {
-      setOtpError('Please enter the complete 6-digit OTP code.');
+      setOtpError(t('auth_errEnter6DigitOtp'));
       return;
     }
     setOtpError('');
@@ -246,10 +237,10 @@ export const LoginScreenView = ({
         if (onSuccessLogin) onSuccessLogin(targetRole);
         return;
       } else {
-        setOtpError(res.message || 'Invalid or expired OTP. Please try again.');
+        setOtpError(res.message ? tError(res.message) : t('auth_errInvalidOtp'));
       }
     } catch (err) {
-      setOtpError(err?.message || 'OTP verification failed.');
+      setOtpError(err?.message ? tError(err) : t('auth_errOtpVerifyFailed'));
     } finally {
       setOtpLoading(false);
     }
@@ -265,7 +256,7 @@ export const LoginScreenView = ({
       setOtpTimer(45);
       setEnteredOtp('');
     } catch (err) {
-      setOtpError(err?.message || 'Failed to resend OTP.');
+      setOtpError(err?.message ? tError(err) : t('auth_errOtpResendFailed'));
     } finally {
       setOtpLoading(false);
     }
@@ -330,7 +321,7 @@ export const LoginScreenView = ({
                 color: '#0f172a',
                 transition: 'background 0.2s',
               }}
-              title="Back"
+              title={t('back')}
             >
               <ArrowLeft size={20} />
             </button>
@@ -356,7 +347,7 @@ export const LoginScreenView = ({
                   KrushiLink
                 </div>
                 <div style={{ fontSize: '10.5px', fontWeight: '700', color: '#047857' }}>
-                  {language === 'mr' ? 'कृषी लिंक • ग्रामीण कृषी व्यासपीठ' : language === 'hi' ? 'कृषि लिंक • ग्रामीण कृषि मंच' : 'Rural Agri Platform'}
+                  {t('auth_ruralAgriPlatform')}
                 </div>
               </div>
             </div>
@@ -481,7 +472,7 @@ export const LoginScreenView = ({
               marginTop: '2px',
             }}
           >
-            कृषी लिंक • Rural Agri Platform
+            {t('auth_ruralAgriPlatform')}
           </div>
         </div>
 
@@ -495,7 +486,7 @@ export const LoginScreenView = ({
               margin: '0 0 4px 0',
             }}
           >
-            Welcome Back / स्वागत आहे
+            {t('auth_welcomeBack')}
           </h1>
           <p
             style={{
@@ -505,7 +496,7 @@ export const LoginScreenView = ({
               lineHeight: '18px',
             }}
           >
-            Login to access verified agricultural inputs, live Mandi rates, and shop orders.
+            {t('auth_loginSubtitle')}
           </p>
         </div>
 
@@ -556,7 +547,7 @@ export const LoginScreenView = ({
                   marginBottom: '8px',
                 }}
               >
-                Choose Workspace / कार्यक्षेत्र निवडा
+                {t('auth_chooseWorkspace')}
               </label>
               <div
                 style={{
@@ -589,8 +580,7 @@ export const LoginScreenView = ({
                   }}
                 >
                   <Store size={15} style={{ marginBottom: '3px' }} />
-                  <span>Agri Seller</span>
-                  <span style={{ fontSize: '9px', opacity: 0.85 }}>कृषी केंद्र</span>
+                  <span>{t('auth_workspaceSeller')}</span>
                 </button>
                 <button
                   type="button"
@@ -613,8 +603,7 @@ export const LoginScreenView = ({
                   }}
                 >
                   <Sprout size={15} style={{ marginBottom: '3px' }} />
-                  <span>Nursery</span>
-                  <span style={{ fontSize: '9px', opacity: 0.85 }}>रोपवाटिका</span>
+                  <span>{t('auth_workspaceNursery')}</span>
                 </button>
                 <button
                   type="button"
@@ -637,8 +626,7 @@ export const LoginScreenView = ({
                   }}
                 >
                   <IoniconsLeaf size={15} style={{ marginBottom: '3px' }} />
-                  <span>Farmer</span>
-                  <span style={{ fontSize: '9px', opacity: 0.85 }}>शेतकरी</span>
+                  <span>{t('auth_workspaceFarmer')}</span>
                 </button>
               </div>
             </div>
@@ -654,7 +642,7 @@ export const LoginScreenView = ({
                   marginBottom: '6px',
                 }}
               >
-                Farmer Name / शेतकऱ्याचे नाव
+                {t('fullNameLabel')}
               </label>
               <div
                 style={{
@@ -696,7 +684,7 @@ export const LoginScreenView = ({
               >
                 <Sparkles size={13} color="#059669" />
                 <span style={{ fontSize: '11px', color: '#059669', fontWeight: '600' }}>
-                  Your name will appear on the farmer dashboard & invoices
+                  {t('auth_nameHelper')}
                 </span>
               </div>
             </div>
@@ -712,7 +700,7 @@ export const LoginScreenView = ({
                   marginBottom: '6px',
                 }}
               >
-                Mobile Number or Email / मोबाईल किंवा ईमेल
+                {t('auth_mobileOrEmailLabel')}
               </label>
               <div
                 style={{
@@ -757,7 +745,7 @@ export const LoginScreenView = ({
               >
                 <Info size={13} color="#059669" />
                 <span style={{ fontSize: '11px', color: '#059669', fontWeight: '600' }}>
-                  Valid 10-digit mobile number or personal email required
+                  {t('auth_mobileOrEmailHelper')}
                 </span>
               </div>
             </div>
@@ -773,7 +761,7 @@ export const LoginScreenView = ({
                   marginBottom: '6px',
                 }}
               >
-                Password / पासवर्ड
+                {t('auth_passwordLabel')}
               </label>
               <div
                 style={{
@@ -819,7 +807,7 @@ export const LoginScreenView = ({
                     display: 'flex',
                     alignItems: 'center',
                   }}
-                  title={showPassword ? 'Hide password' : 'Show password'}
+                  title={showPassword ? t('auth_hidePassword') : t('auth_showPassword')}
                 >
                   {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                 </button>
@@ -862,7 +850,7 @@ export const LoginScreenView = ({
                 >
                   {rememberMe && <Check size={14} color="#ffffff" />}
                 </div>
-                <span>Remember Me / मला लक्षात ठेवा</span>
+                <span>{t('auth_rememberMe')}</span>
               </label>
 
               <button
@@ -871,7 +859,7 @@ export const LoginScreenView = ({
                   if (onGoToForgotPassword) {
                     onGoToForgotPassword();
                   } else {
-                    alert('Redirecting to KrushiLink secure password reset.');
+                    alert(t('auth_redirectPasswordReset'));
                   }
                 }}
                 style={{
@@ -883,7 +871,7 @@ export const LoginScreenView = ({
                   fontSize: '11.5px',
                 }}
               >
-                Forgot Password? / पासवर्ड विसरलात?
+                {t('auth_forgotPassword')}
               </button>
             </div>
 
@@ -914,7 +902,7 @@ export const LoginScreenView = ({
                 <Loader2 size={18} className="spin" />
               ) : (
                 <>
-                  <span>Login / लॉगिन करा</span>
+                  <span>{t('auth_loginBtn')}</span>
                   <ArrowRight size={20} />
                 </>
               )}
@@ -931,7 +919,7 @@ export const LoginScreenView = ({
             >
               <div style={{ flex: 1, height: '1px', backgroundColor: '#e2e8f0' }} />
               <span style={{ fontSize: '11.5px', color: '#94a3b8' }}>
-                Or continue with / किंवा यासह सुरू ठेवा
+                {t('auth_orContinueWith')}
               </span>
               <div style={{ flex: 1, height: '1px', backgroundColor: '#e2e8f0' }} />
             </div>
@@ -950,7 +938,7 @@ export const LoginScreenView = ({
           }}
         >
           <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '4px' }}>
-            New to KrushiLink?
+            {t('auth_newToKrushiLink')}
           </div>
           <button
             type="button"
@@ -968,7 +956,7 @@ export const LoginScreenView = ({
               marginBottom: '4px',
             }}
           >
-            <span>Create an Account / नवीन खाते तयार करा</span>
+            <span>{t('auth_createAccount')}</span>
             <ExternalLink size={16} />
           </button>
         </div>
@@ -989,11 +977,11 @@ export const LoginScreenView = ({
         >
           <ShieldCheck size={16} color="#059669" />
           <span style={{ fontSize: '11px', fontWeight: '700', color: '#065f46' }}>
-            Kisan Verified Secure Login • 256-bit Encrypted
+            {t('auth_secureLoginBadge')}
           </span>
         </div>
         <div style={{ fontSize: '10.5px', color: '#94a3b8', textAlign: 'center' }}>
-          KrushiLink Agritech Digital Infrastructure © 2025
+          {t('auth_footerCopyright')}
         </div>
       </main>
 
@@ -1027,10 +1015,10 @@ export const LoginScreenView = ({
             </div>
 
             <div style={{ fontSize: '19px', fontWeight: '800', color: '#0f172a' }}>
-              Login Successful!
+              {t('auth_loginSuccessTitle')}
             </div>
             <div style={{ fontSize: '14px', fontWeight: '700', color: '#059669', marginBottom: '14px' }}>
-              लॉगिन यशस्वी झाले आहे
+              {t('auth_loginSuccessSub')}
             </div>
 
             <div
@@ -1046,10 +1034,10 @@ export const LoginScreenView = ({
               }}
             >
               <div style={{ fontSize: '11px', color: '#64748b', marginBottom: '2px' }}>
-                Matched Database Account:
+                {t('auth_matchedAccount')}
               </div>
               <div style={{ fontSize: '16px', fontWeight: '800', color: '#0f172a', marginBottom: '8px' }}>
-                {authenticatedUser?.name || user?.name || 'Verified User'}
+                {authenticatedUser?.name || user?.name || t('auth_verifiedUser')}
               </div>
 
               <div
@@ -1074,17 +1062,13 @@ export const LoginScreenView = ({
                   <IoniconsLeaf size={15} color="#ffffff" />
                 )}
                 <span>
-                  {((authenticatedUser?.role || user?.role) === 'nursery_owner' || (authenticatedUser?.role || user?.role) === 'nursery')
-                    ? 'Identified Role: NURSERY OWNER / रोपवाटिका मालक'
-                    : (authenticatedUser?.role || user?.role) === 'seller'
-                    ? 'Identified Role: AGRI SELLER / विक्रेता'
-                    : 'Identified Role: FARMER / शेतकरी'}
+                  {t('auth_identifiedRole', { role: tRole(authenticatedUser?.role || user?.role || 'farmer') })}
                 </span>
               </div>
 
               <div style={{ fontSize: '11px', color: '#64748b' }}>
-                Phone: {authenticatedUser?.phone || user?.phone || 'N/A'} | Email:{' '}
-                {authenticatedUser?.email || user?.email || 'N/A'}
+                {t('phoneLabel')}: {authenticatedUser?.phone || user?.phone || t('notAvailable')} | {t('emailLabel')}:{' '}
+                {authenticatedUser?.email || user?.email || t('notAvailable')}
               </div>
             </div>
 
@@ -1103,7 +1087,7 @@ export const LoginScreenView = ({
             >
               <Info size={18} color="#0284c7" style={{ flexShrink: 0, marginTop: '1px' }} />
               <div style={{ fontSize: '11px', color: '#0369a1', lineHeight: '15px' }}>
-                Role matched from SQLite database. Ready for respective dashboard integration as per your instructions.
+                {t('auth_roleMatchedNote')}
               </div>
             </div>
 
@@ -1125,7 +1109,7 @@ export const LoginScreenView = ({
                 cursor: 'pointer',
               }}
             >
-              <span>Continue to App / पुढे सुरू ठेवा</span>
+              <span>{t('auth_continueToApp')}</span>
               <ArrowRight size={18} />
             </button>
           </div>
@@ -1172,7 +1156,7 @@ export const LoginScreenView = ({
                   <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
                 </svg>
                 <span style={{ fontSize: '17px', fontWeight: '800', color: '#1e293b' }}>
-                  Choose an account
+                  {t('auth_googleChooseAccount')}
                 </span>
               </div>
               <button
@@ -1190,7 +1174,7 @@ export const LoginScreenView = ({
             </div>
 
             <div style={{ fontSize: '13px', color: '#64748b', marginBottom: '16px' }}>
-              to continue to <strong style={{ color: '#064e3b' }}>KrushiLink</strong>
+              {t('auth_googleContinueTo')} <strong style={{ color: '#064e3b' }}>KrushiLink</strong>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px' }}>
@@ -1247,7 +1231,7 @@ export const LoginScreenView = ({
                 cursor: 'pointer',
               }}
             >
-              Use another account
+              {t('auth_googleUseAnother')}
             </button>
           </div>
         </div>
@@ -1300,7 +1284,7 @@ export const LoginScreenView = ({
                 }}
               >
                 <ShieldCheck size={14} color="#107c41" />
-                <span>OTP Verification</span>
+                <span>{t('authModalOtpTitle')}</span>
               </div>
               <button
                 onClick={() => setOtpModalVisible(false)}
@@ -1335,10 +1319,10 @@ export const LoginScreenView = ({
             </div>
 
             <h3 style={{ fontSize: '18px', fontWeight: '800', color: '#0f172a', margin: '0 0 4px 0' }}>
-              Verify Your OTP / OTP पडताळणी
+              {t('auth_verifyYourOtp')}
             </h3>
             <p style={{ fontSize: '12px', color: '#64748b', margin: '0 0 16px 0', lineHeight: '16px' }}>
-              Enter the 6-digit verification code sent to{' '}
+              {t('auth_otpSentDesc')}{' '}
               <strong style={{ color: '#064e3b' }}>{otpIdentifier}</strong>
             </p>
 
@@ -1403,12 +1387,12 @@ export const LoginScreenView = ({
                 marginBottom: '12px',
               }}
             >
-              {otpLoading ? <Loader2 size={16} className="spin" /> : 'Confirm & Proceed / पुढे जा'}
+              {otpLoading ? <Loader2 size={16} className="spin" /> : t('auth_confirmProceed')}
             </button>
 
             <div style={{ fontSize: '11.5px', color: '#64748b' }}>
               {otpTimer > 0 ? (
-                <span>Resend OTP in <strong>{otpTimer}s</strong></span>
+                <span>{t('auth_resendOtpIn', { seconds: otpTimer })}</span>
               ) : (
                 <button
                   type="button"
@@ -1422,7 +1406,7 @@ export const LoginScreenView = ({
                     fontSize: '11.5px',
                   }}
                 >
-                  Resend OTP Code / पुन्हा पाठवा
+                  {t('resendCodeBtn')}
                 </button>
               )}
             </div>

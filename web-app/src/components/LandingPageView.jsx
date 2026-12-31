@@ -34,7 +34,7 @@ export const LandingPageView = ({
   onSelectNursery,
   onSelectProduct,
 }) => {
-  const { language, setLanguage, t, user } = useAuth();
+  const { t, user } = useAuth();
   const role = user?.role ? String(user.role).toLowerCase() : '';
   const isNursery = role === 'nursery_owner' || role === 'nursery';
   const isSeller = role === 'seller' || role === 'retailer' || role === 'agri_retailer';
@@ -150,16 +150,16 @@ export const LandingPageView = ({
                     {isNursery ? <Sprout size={20} /> : isSeller ? <Store size={20} /> : <ArrowRight size={20} />}
                     <span>
                       {isNursery
-                        ? (language === 'mr' ? 'माझी रोपवाटिका डॅशबोर्ड' : language === 'hi' ? 'मेरा नर्सरी डैशबोर्ड' : 'My Nursery Dashboard')
+                        ? t('nurseryDashboard')
                         : isSeller
-                        ? (language === 'mr' ? 'विक्रेता डॅशबोर्ड' : language === 'hi' ? 'विक्रेता डैशबोर्ड' : 'My Seller Dashboard')
-                        : (language === 'mr' ? 'शेतकरी डॅशबोर्ड' : language === 'hi' ? 'किसान डैशबोर्ड' : 'Farmer Dashboard')}
+                        ? t('sellerDashboard')
+                        : t('farmerDashboard')}
                     </span>
                     <ArrowRight size={18} />
                   </button>
 
                   <div style={{ fontSize: '12px', fontWeight: '700', color: '#059669', textAlign: 'center' }}>
-                    ✓ {user.business_name || user.name || 'Member'} • {isNursery ? 'Govt. Certified Nursery' : isSeller ? 'Registered Input Dealer' : 'Verified Farmer'}
+                    ✓ {user.business_name || user.name || t('fc_member')} • {isNursery ? t('badgeCertifiedNursery') : isSeller ? t('fc_registeredInputDealer') : t('fc_verifiedFarmer')}
                   </div>
 
                   {/* Authenticated Secondary CTA */}
@@ -183,7 +183,7 @@ export const LandingPageView = ({
                     }}
                   >
                     <ShoppingBag size={18} color="#065f46" />
-                    <span>{language === 'mr' ? 'उत्पादने व बियाणे कॅटलॉग पहा' : language === 'hi' ? 'उत्पाद और बीज कैटलॉग देखें' : 'Browse Products Catalog'}</span>
+                    <span>{t('fc_browseProductsCatalog')}</span>
                   </button>
                 </>
               ) : (
@@ -289,7 +289,7 @@ export const LandingPageView = ({
           >
             <img
               src="/assets/images/farmer_hero.png"
-              alt="Farmer in lush agricultural fields with wheat crop"
+              alt={t('fc_heroImageAlt')}
               style={{
                 width: '100%',
                 height: '100%',
@@ -363,7 +363,7 @@ export const LandingPageView = ({
               }}
             >
               <ShieldCheck size={16} color="#059669" />
-              <span>{language === 'mr' ? 'कृषी लिंक बद्दल' : language === 'hi' ? 'कृषि लिंक के बारे में' : 'About KrushiLink'}</span>
+              <span>{t('fc_aboutKrushiLink')}</span>
             </div>
             <h3
               style={{
@@ -374,11 +374,7 @@ export const LandingPageView = ({
                 letterSpacing: '-0.4px',
               }}
             >
-              {language === 'mr'
-                ? 'विश्वासार्ह कृषी निविष्ठा आणि थेट शेतकरी बाजारपेठ'
-                : language === 'hi'
-                ? 'विश्वसनीय कृषि इनपुट्स और प्रत्यक्ष किसान मंच'
-                : 'Direct Agrarian Commerce & Verified Input Marketplace'}
+              {t('fc_aboutHeading')}
             </h3>
             <p
               style={{

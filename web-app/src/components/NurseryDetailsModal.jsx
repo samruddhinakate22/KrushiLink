@@ -18,7 +18,7 @@ const pinIcon = new L.Icon({
 });
 
 export const NurseryDetailsModal = ({ isOpen, onClose, nurseryId, onSelectProduct }) => {
-  const { user } = useAuth();
+  const { user, language, t, tCategory, tLocation, tError, formatNumber } = useAuth();
   const { addToCart } = useCart();
 
   const [nurseryData, setNurseryData] = useState(null);
@@ -57,7 +57,7 @@ export const NurseryDetailsModal = ({ isOpen, onClose, nurseryId, onSelectProduc
     try {
       await apiService.submitReview({
         nursery_id: nurseryId,
-        farmer_name: user?.name || 'Verified Farmer',
+        farmer_name: user?.name || t('ff_verifiedFarmerFallback'),
         farmer_district: user?.district || 'Nashik',
         rating: reviewRating,
         comment: reviewComment,
@@ -65,10 +65,10 @@ export const NurseryDetailsModal = ({ isOpen, onClose, nurseryId, onSelectProduc
       });
       setReviewComment('');
       setReviewCrop('');
-      alert('Thank you! Your verified review has been submitted.');
+      alert(t('ff_reviewSubmittedAlert'));
       loadDetails();
     } catch (err) {
-      alert('Review submitted locally: ' + err.message);
+      alert(t('ff_reviewSubmittedLocalAlert', { error: tError(err) }));
     } finally {
       setSubmittingReview(false);
     }
@@ -89,17 +89,17 @@ export const NurseryDetailsModal = ({ isOpen, onClose, nurseryId, onSelectProduc
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span className="badge badge-green">
-                <ShieldCheck size={12} /> {nursery.audit_badge || 'MahaAgri Audited (Class-A)'}
+                <ShieldCheck size={12} /> {nursery.audit_badge || t('ff_defaultAuditBadge')}
               </span>
               <span className="badge badge-amber" style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                 <Star size={12} fill="#f59e0b" color="#f59e0b" /> {nursery.rating || 4.9} ({nursery.review_count || 120})
               </span>
             </div>
             <h2 style={{ fontSize: '20px', fontWeight: '800', color: '#0f172a', margin: '4px 0 2px' }}>
-              {nursery.name_mr ? `${nursery.name_mr} (${nursery.name})` : nursery.name}
+              {language === 'mr' && nursery.name_mr ? nursery.name_mr : nursery.name}
             </h2>
             <div style={{ fontSize: '13px', color: '#64748b' }}>
-              License No: <strong>{nursery.license_no || 'MH-NSK-2023-8891'}</strong> • Owner: <strong>{nursery.owner_name}</strong>
+              {t('ff_licenseNoColon')} <strong>{nursery.license_no || 'MH-NSK-2023-8891'}</strong> • {t('ff_ownerColon')} <strong>{nursery.owner_name}</strong>
             </div>
           </div>
           <button className="modal-close-btn" onClick={onClose}>
@@ -113,19 +113,19 @@ export const NurseryDetailsModal = ({ isOpen, onClose, nurseryId, onSelectProduc
             onClick={() => setActiveTab('products')}
             className={`btn btn-sm ${activeTab === 'products' ? 'btn-primary' : 'btn-secondary'}`}
           >
-            <Package size={14} /> Available Products & Saplings ({crops.length})
+            <Package size={14} /> {t('ff_tabProducts', { count: crops.length })}
           </button>
           <button
             onClick={() => setActiveTab('reviews')}
             className={`btn btn-sm ${activeTab === 'reviews' ? 'btn-primary' : 'btn-secondary'}`}
           >
-            <MessageSquare size={14} /> Verified Farmer Reviews ({reviews.length})
+            <MessageSquare size={14} /> {t('ff_tabReviews', { count: reviews.length })}
           </button>
           <button
             onClick={() => setActiveTab('location')}
             className={`btn btn-sm ${activeTab === 'location' ? 'btn-primary' : 'btn-secondary'}`}
           >
-            <MapPin size={14} /> Center Location & GPS Pin
+            <MapPin size={14} /> {t('ff_tabLocation')}
           </button>
         </div>
 
@@ -134,7 +134,7 @@ export const NurseryDetailsModal = ({ isOpen, onClose, nurseryId, onSelectProduc
           {loading ? (
             <div style={{ textAlign: 'center', padding: '60px', color: '#64748b' }}>
               <Loader2 size={32} className="spin" style={{ margin: '0 auto 12px' }} />
-              Loading center details...
+              {t('ff_loadingCenterDetails')}
             </div>
           ) : (
             <>
@@ -160,17 +160,17 @@ export const NurseryDetailsModal = ({ isOpen, onClose, nurseryId, onSelectProduc
                       />
                       <div style={{ flex: 1 }}>
                         <span className="badge badge-amber" style={{ fontSize: '10px' }}>
-                          {c.category || 'Sapling'}
+                          {tCategory(c.category || 'Sapling')}
                         </span>
                         <h4 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a', margin: '4px 0' }}>
-                          {c.name_mr ? `${c.name_mr} (${c.name})` : c.name}
+                          {language === 'mr' && c.name_mr ? c.name_mr : c.name}
                         </h4>
                         <div style={{ fontSize: '12px', color: '#64748b' }}>
-                          Variety: <strong>{c.variety}</strong>
+                          {t('ff_varietyLabel')} <strong>{c.variety}</strong>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '6px' }}>
                           <span style={{ fontSize: '17px', fontWeight: '800', color: '#15803d' }}>
-                            ₹{c.price_per_plant}
+                            ₹{formatNumber(c.price_per_plant)}
                           </span>
                           <button
                             onClick={(e) => {
@@ -185,7 +185,7 @@ export const NurseryDetailsModal = ({ isOpen, onClose, nurseryId, onSelectProduc
                             }}
                             className="btn btn-primary btn-sm"
                           >
-                            Add to Cart
+                            {t('addToCart')}
                           </button>
                         </div>
                       </div>
@@ -204,17 +204,17 @@ export const NurseryDetailsModal = ({ isOpen, onClose, nurseryId, onSelectProduc
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                           <div>
                             <strong style={{ fontSize: '14px', color: '#0f172a' }}>{rev.farmer_name}</strong>
-                            <span style={{ fontSize: '12px', color: '#64748b', marginLeft: '6px' }}>({rev.farmer_district})</span>
+                            <span style={{ fontSize: '12px', color: '#64748b', marginLeft: '6px' }}>({tLocation(rev.farmer_district)})</span>
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '2px', color: '#f59e0b', fontSize: '12px', fontWeight: '700' }}>
-                            <Star size={13} fill="#f59e0b" color="#f59e0b" /> {rev.rating} Stars
+                            <Star size={13} fill="#f59e0b" color="#f59e0b" /> {t('ff_starsCount', { count: rev.rating })}
                           </div>
                         </div>
                         <p style={{ fontSize: '13px', color: '#334155', marginTop: '6px' }}>
                           "{rev.comment}"
                         </p>
                         <div style={{ fontSize: '11px', color: '#15803d', fontWeight: '600', marginTop: '4px' }}>
-                          ✓ Verified Purchase: {rev.crop_bought || 'Certified Saplings'}
+                          {t('ff_verifiedPurchase')} {rev.crop_bought || t('ff_certifiedSaplings')}
                         </div>
                       </div>
                     ))}
@@ -223,28 +223,28 @@ export const NurseryDetailsModal = ({ isOpen, onClose, nurseryId, onSelectProduc
                   {/* Add Review Form */}
                   <div style={{ background: '#ffffff', padding: '18px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
                     <h4 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a', marginBottom: '12px' }}>
-                      Leave Verified Review / शेतकरी अभिप्राय नोंदवा
+                      {t('ff_leaveVerifiedReview')}
                     </h4>
                     <form onSubmit={handleSubmitReview}>
                       <div style={{ display: 'flex', gap: '16px', marginBottom: '12px' }}>
                         <div>
-                          <label className="form-label">Rating (स्टार रेटिंग):</label>
+                          <label className="form-label">{t('ff_ratingStarsLabel')}</label>
                           <select
                             className="form-control"
                             style={{ padding: '6px 12px' }}
                             value={reviewRating}
                             onChange={(e) => setReviewRating(parseFloat(e.target.value) || 5)}
                           >
-                            <option value="5">★★★★★ (5 Stars - उत्कृष्ट दर्जा)</option>
-                            <option value="4">★★★★☆ (4 Stars - चांगला)</option>
-                            <option value="3">★★★☆☆ (3 Stars - मध्यम)</option>
+                            <option value="5">{t('ff_rating5')}</option>
+                            <option value="4">{t('ff_rating4')}</option>
+                            <option value="3">{t('ff_rating3')}</option>
                           </select>
                         </div>
                         <div style={{ flex: 1 }}>
-                          <label className="form-label">Crop / Product Purchased:</label>
+                          <label className="form-label">{t('ff_cropPurchasedLabel')}</label>
                           <input
                             type="text"
-                            placeholder="e.g. Super Bhagwa Pomegranate, Arka Rakshak Tomato"
+                            placeholder={t('ff_cropPurchasedPlaceholder')}
                             className="form-control"
                             value={reviewCrop}
                             onChange={(e) => setReviewCrop(e.target.value)}
@@ -253,11 +253,11 @@ export const NurseryDetailsModal = ({ isOpen, onClose, nurseryId, onSelectProduc
                       </div>
 
                       <div className="form-group">
-                        <label className="form-label">Your Review Comment:</label>
+                        <label className="form-label">{t('ff_yourReviewComment')}</label>
                         <textarea
                           rows={2}
                           required
-                          placeholder="Root vigor, germination, survival rate, delivery packing..."
+                          placeholder={t('ff_reviewCommentPlaceholder')}
                           className="form-control"
                           value={reviewComment}
                           onChange={(e) => setReviewComment(e.target.value)}
@@ -265,7 +265,7 @@ export const NurseryDetailsModal = ({ isOpen, onClose, nurseryId, onSelectProduc
                       </div>
 
                       <button type="submit" disabled={submittingReview} className="btn btn-primary btn-sm">
-                        <Send size={14} /> {submittingReview ? 'Submitting...' : 'Post Review'}
+                        <Send size={14} /> {submittingReview ? t('ff_submitting') : t('ff_postReview')}
                       </button>
                     </form>
                   </div>
@@ -287,9 +287,9 @@ export const NurseryDetailsModal = ({ isOpen, onClose, nurseryId, onSelectProduc
                     />
                     <Marker position={[lat, lng]} icon={pinIcon}>
                       <Popup>
-                        <strong>{nursery.name}</strong><br />
+                        <strong>{language === 'mr' && nursery.name_mr ? nursery.name_mr : nursery.name}</strong><br />
                         {nursery.address}<br />
-                        Phone: {nursery.phone}
+                        {t('ff_popupPhone')} {nursery.phone}
                       </Popup>
                     </Marker>
                   </MapContainer>
@@ -302,11 +302,11 @@ export const NurseryDetailsModal = ({ isOpen, onClose, nurseryId, onSelectProduc
         {/* Footer */}
         <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '14px', marginTop: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ fontSize: '13px', color: '#475569', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <MapPin size={16} color="#15803d" /> {nursery.address || `${nursery.district}, Maharashtra`}
+            <MapPin size={16} color="#15803d" /> {nursery.address || `${tLocation(nursery.district)}, ${tLocation('Maharashtra')}`}
           </div>
 
           <a href={`tel:${nursery.phone}`} className="btn btn-secondary">
-            <Phone size={15} color="#15803d" /> Call Center ({nursery.phone})
+            <Phone size={15} color="#15803d" /> {t('ff_callCenterPhone', { phone: nursery.phone })}
           </a>
         </div>
       </div>

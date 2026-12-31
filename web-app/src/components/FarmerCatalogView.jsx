@@ -9,8 +9,22 @@ import { useCart } from '../context/CartContext';
 import { IoniconsLeaf } from './KrushiLinkLogo';
 
 export const FarmerCatalogView = ({ onSelectProduct, initialCategory = 'All' }) => {
-  const { selectedDistrict } = useAuth();
+  const { selectedDistrict, language, t, tCategory, tLocation, formatNumber } = useAuth();
   const { addToCart } = useCart();
+
+  const formatUnit = (unit) => {
+    const raw = String(unit || '').trim().toLowerCase();
+    if (!raw || raw === 'unit') return t('fc_unitDefault');
+    if (raw === 'plant' || raw === 'sapling' || raw === 'seedling') return t('fc_unitPlant');
+    if (raw === 'packet' || raw === 'pack' || raw === 'pkt') return t('fc_unitPacket');
+    if (raw === 'bag') return t('fc_unitBag');
+    if (raw === 'bottle') return t('fc_unitBottle');
+    if (raw === 'tray') return t('fc_unitTray');
+    if (raw === 'kg' || raw === 'kilogram') return t('fc_unitKg');
+    if (raw === 'g' || raw === 'gm' || raw === 'gram') return t('fc_unitGram');
+    if (raw === 'l' || raw === 'liter' || raw === 'litre') return t('fc_unitLiter');
+    return unit;
+  };
 
   const [category, setCategory] = useState(initialCategory);
   const [district, setDistrict] = useState(selectedDistrict || 'All');
@@ -124,12 +138,12 @@ export const FarmerCatalogView = ({ onSelectProduct, initialCategory = 'All' }) 
   };
 
   const categoryList = [
-    { key: 'All', label: 'All Products (सर्व)' },
-    { key: 'Fruit Crop', label: 'Fruit Crops (फळबागा कलमे)' },
-    { key: 'Vegetable', label: 'Vegetables (भाजीपाला रोपे)' },
-    { key: 'Seeds', label: 'Certified Seeds (बियाणे)' },
-    { key: 'Fertilizer', label: 'Fertilizers & Nutrients (खते)' },
-    { key: 'Cash Crops', label: 'Cash Crops (नगदी पिके)' },
+    { key: 'All', label: t('fc_catAllProducts') },
+    { key: 'Fruit Crop', label: t('fruitCrops') },
+    { key: 'Vegetable', label: t('vegetables') },
+    { key: 'Seeds', label: t('seeds') },
+    { key: 'Fertilizer', label: t('fertilizers') },
+    { key: 'Cash Crops', label: t('cashCrops') },
   ];
 
   return (
@@ -139,10 +153,10 @@ export const FarmerCatalogView = ({ onSelectProduct, initialCategory = 'All' }) 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
           <div>
             <h2 style={{ fontSize: '22px', fontWeight: '800', color: '#15803d', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <IoniconsLeaf size={24} color="#15803d" /> KrushiLink Agrarian Catalog (उत्पादने व रोपे)
+              <IoniconsLeaf size={24} color="#15803d" /> {t('fc_catalogHeading')}
             </h2>
             <p style={{ fontSize: '13px', color: '#64748b' }}>
-              Certified fruit saplings, hybrid vegetable seedlings, certified seeds and nano fertilizers
+              {t('fc_catalogSubtitle')}
             </p>
           </div>
 
@@ -164,7 +178,7 @@ export const FarmerCatalogView = ({ onSelectProduct, initialCategory = 'All' }) 
                 backgroundColor: '#f0fdf4'
               }}
             >
-              <RotateCcw size={14} /> Clear All Filters ({activeFiltersCount})
+              <RotateCcw size={14} /> {t('fc_clearAllFiltersCount', { count: formatNumber(activeFiltersCount) })}
             </button>
           )}
         </div>
@@ -178,7 +192,7 @@ export const FarmerCatalogView = ({ onSelectProduct, initialCategory = 'All' }) 
               type="text"
               className="form-control"
               style={{ paddingLeft: '36px', paddingRight: search ? '32px' : '12px', fontSize: '13px' }}
-              placeholder="Search crop, variety, nursery..."
+              placeholder={t('fc_catalogSearchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -210,7 +224,7 @@ export const FarmerCatalogView = ({ onSelectProduct, initialCategory = 'All' }) 
             value={variety}
             onChange={(e) => setVariety(e.target.value)}
           >
-            <option value="All">All Varieties (सर्व वाण)</option>
+            <option value="All">{t('fc_allVarieties')}</option>
             {allAvailableVarieties.map((v) => (
               <option key={v} value={v}>
                 {v}
@@ -225,16 +239,16 @@ export const FarmerCatalogView = ({ onSelectProduct, initialCategory = 'All' }) 
             value={district}
             onChange={(e) => setDistrict(e.target.value)}
           >
-            <option value="All">All Districts (सर्व जिल्हे)</option>
-            <option value="Nashik">Nashik (नाशिक)</option>
-            <option value="Pune">Pune (पुणे)</option>
-            <option value="Solapur">Solapur (सोलापूर)</option>
-            <option value="Kolhapur">Kolhapur (कोल्हापूर)</option>
-            <option value="Ratnagiri">Ratnagiri (रत्नागिरी)</option>
-            <option value="Nagpur">Nagpur (नागपूर)</option>
-            <option value="Ahmednagar">Ahmednagar (अहमदनगर)</option>
-            <option value="Sangli">Sangli (सांगली)</option>
-            <option value="Satara">Satara (सातारा)</option>
+            <option value="All">{t('allDistricts')}</option>
+            <option value="Nashik">{tLocation('Nashik')}</option>
+            <option value="Pune">{tLocation('Pune')}</option>
+            <option value="Solapur">{tLocation('Solapur')}</option>
+            <option value="Kolhapur">{tLocation('Kolhapur')}</option>
+            <option value="Ratnagiri">{tLocation('Ratnagiri')}</option>
+            <option value="Nagpur">{tLocation('Nagpur')}</option>
+            <option value="Ahmednagar">{tLocation('Ahmednagar')}</option>
+            <option value="Sangli">{tLocation('Sangli')}</option>
+            <option value="Satara">{tLocation('Satara')}</option>
           </select>
 
           {/* Price Range Filter */}
@@ -244,11 +258,11 @@ export const FarmerCatalogView = ({ onSelectProduct, initialCategory = 'All' }) 
             value={priceRange}
             onChange={(e) => setPriceRange(e.target.value)}
           >
-            <option value="All">All Prices (सर्व दर)</option>
-            <option value="under_10">Under ₹10 (₹१० पेक्षा कमी)</option>
-            <option value="10_50">₹10 – ₹50 (₹१० ते ₹५०)</option>
-            <option value="50_150">₹50 – ₹150 (₹५० ते ₹१५०)</option>
-            <option value="above_150">Above ₹150 (₹१५० पेक्षा जास्त)</option>
+            <option value="All">{t('fc_allPrices')}</option>
+            <option value="under_10">{t('fc_priceUnder10')}</option>
+            <option value="10_50">{t('fc_price10To50')}</option>
+            <option value="50_150">{t('fc_price50To150')}</option>
+            <option value="above_150">{t('fc_priceAbove150')}</option>
           </select>
 
           {/* Sort Dropdown */}
@@ -258,11 +272,11 @@ export const FarmerCatalogView = ({ onSelectProduct, initialCategory = 'All' }) 
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
           >
-            <option value="popular">Sort: Featured (वैशिष्ट्यपूर्ण)</option>
-            <option value="price_asc">Price: Low to High (किंमत: कमी ते जास्त)</option>
-            <option value="price_desc">Price: High to Low (किंमत: जास्त ते कमी)</option>
-            <option value="stock_desc">Highest Stock (सर्वात जास्त साठा)</option>
-            <option value="rating_desc">Nursery Rating (रोपवाटिका रेटिंग)</option>
+            <option value="popular">{t('fc_sortFeatured')}</option>
+            <option value="price_asc">{t('fc_sortPriceAsc')}</option>
+            <option value="price_desc">{t('fc_sortPriceDesc')}</option>
+            <option value="stock_desc">{t('fc_sortStockDesc')}</option>
+            <option value="rating_desc">{t('fc_sortRatingDesc')}</option>
           </select>
         </div>
 
@@ -289,7 +303,7 @@ export const FarmerCatalogView = ({ onSelectProduct, initialCategory = 'All' }) 
               onChange={(e) => setInStockOnly(e.target.checked)}
               style={{ width: '16px', height: '16px', accentColor: '#15803d', cursor: 'pointer' }}
             />
-            In Stock Only (शिल्लक रोपे)
+            {t('fc_inStockOnly')}
           </label>
         </div>
       </div>
@@ -297,10 +311,10 @@ export const FarmerCatalogView = ({ onSelectProduct, initialCategory = 'All' }) 
       {/* Catalog Results Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 4px' }}>
         <div style={{ fontSize: '13.5px', color: '#64748b' }}>
-          Showing <strong>{sortedCrops.length}</strong> authenticated products
-          {district !== 'All' && <span> in <strong>{district}</strong></span>}
-          {category !== 'All' && <span> under <strong>{category}</strong></span>}
-          {variety !== 'All' && <span> variety: <strong>{variety}</strong></span>}
+          {t('fc_showingAuthenticatedProducts', { count: formatNumber(sortedCrops.length) })}
+          {district !== 'All' && <span> {t('fc_inDistrictFilter', { district: tLocation(district) })}</span>}
+          {category !== 'All' && <span> {t('fc_underCategoryFilter', { category: tCategory(category) })}</span>}
+          {variety !== 'All' && <span> {t('fc_varietyFilterLabel', { variety })}</span>}
         </div>
       </div>
 
@@ -308,19 +322,19 @@ export const FarmerCatalogView = ({ onSelectProduct, initialCategory = 'All' }) 
       {loading ? (
         <div className="card" style={{ textAlign: 'center', padding: '60px', color: '#64748b' }}>
           <Loader2 size={32} className="spin" style={{ margin: '0 auto 12px', color: '#15803d' }} />
-          Loading certified catalog...
+          {t('fc_loadingCertifiedCatalog')}
         </div>
       ) : sortedCrops.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', padding: '60px 20px', color: '#64748b' }}>
           <Sprout size={48} color="#cbd5e1" style={{ margin: '0 auto 16px' }} />
-          <h4 style={{ fontSize: '18px', fontWeight: '800', color: '#334155' }}>No products match your criteria</h4>
-          <p style={{ fontSize: '14px', marginTop: '6px' }}>Try switching category, price range, or district filter.</p>
+          <h4 style={{ fontSize: '18px', fontWeight: '800', color: '#334155' }}>{t('fc_noProductsMatch')}</h4>
+          <p style={{ fontSize: '14px', marginTop: '6px' }}>{t('fc_tryAdjustingFilters')}</p>
           <button
             onClick={handleResetFilters}
             className="btn btn-primary btn-sm"
             style={{ marginTop: '16px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
           >
-            <RotateCcw size={14} /> Clear All Filters
+            <RotateCcw size={14} /> {t('fc_clearAllFilters')}
           </button>
         </div>
       ) : (
@@ -344,78 +358,78 @@ export const FarmerCatalogView = ({ onSelectProduct, initialCategory = 'All' }) 
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '10px' }}>
                   {(crop.root_health_grade || crop.is_certified) ? (
                     <span className="badge badge-green" style={{ fontSize: '10.5px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <ShieldCheck size={12} /> {crop.root_health_grade || 'Certified'}
+                      <ShieldCheck size={12} /> {crop.root_health_grade || t('fc_certifiedShort')}
                     </span>
                   ) : <span />}
 
                   {crop.nursery_district && (
                     <span style={{ fontSize: '11px', fontWeight: '700', color: '#475569', background: '#f1f5f9', padding: '2px 8px', borderRadius: '10px', display: 'flex', alignItems: 'center', gap: '3px' }}>
                       <MapPin size={11} color="#15803d" />
-                      {crop.nursery_district}
+                      {tLocation(crop.nursery_district)}
                     </span>
                   )}
                 </div>
 
                 {/* 2. Nursery Name (Green text) */}
                 <div style={{ fontSize: '12px', color: '#15803d', fontWeight: '700', marginBottom: '3px' }}>
-                  {crop.nursery_name || 'Kisan Certified Agro Center'}
+                  {crop.nursery_name || t('fc_kisanCertifiedCenterFallback')}
                 </div>
 
                 {/* 3. Product Title (Prominently in bold) */}
                 <h4 style={{ fontSize: '16.5px', fontWeight: '800', color: '#0f172a', margin: '0 0 4px', lineHeight: '1.25' }}>
-                  {crop.name_mr ? `${crop.name_mr}` : crop.name}
+                  {language === 'mr' && crop.name_mr ? crop.name_mr : crop.name}
                 </h4>
 
                 {/* 4. Variety (Clear display) */}
                 <div style={{ fontSize: '12.5px', color: '#64748b', marginBottom: '8px' }}>
-                  Variety: <strong style={{ color: '#334155' }}>{crop.variety || 'Certified Variety'}</strong>
+                  {t('fc_varietyLabel')}: <strong style={{ color: '#334155' }}>{crop.variety || t('fc_certifiedVarietyFallback')}</strong>
                 </div>
 
                 {/* 5. Pricing (Clearly highlighted) */}
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginBottom: '10px' }}>
                   <span style={{ fontSize: '22px', fontWeight: '900', color: '#15803d' }}>
-                    ₹{crop.price_per_plant}
+                    ₹{formatNumber(crop.price_per_plant)}
                   </span>
                   {crop.discount_price && Number(crop.discount_price) > 0 && Number(crop.discount_price) !== Number(crop.price_per_plant) && (
                     <span style={{ fontSize: '13px', textDecoration: 'line-through', color: '#94a3b8' }}>
-                      ₹{crop.discount_price}
+                      ₹{formatNumber(crop.discount_price)}
                     </span>
                   )}
                   <span style={{ fontSize: '11.5px', color: '#64748b', fontWeight: '600' }}>
-                    / {crop.unit || (crop.category === 'Seeds' ? 'packet' : crop.category === 'Fertilizers' ? 'bag' : 'plant')}
+                    / {formatUnit(crop.unit || (crop.category === 'Seeds' ? 'packet' : crop.category === 'Fertilizers' || crop.category === 'Fertilizer' ? 'bag' : 'plant'))}
                   </span>
                 </div>
 
                 {/* 6. Product Information Box: Stock & Minimum Order Quantity */}
                 <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '8px 12px', fontSize: '12px', color: '#475569', marginBottom: '10px' }}>
-                  Available: <strong style={{ color: Number(crop.available_quantity) > 0 ? '#15803d' : '#ef4444' }}>{crop.available_quantity}</strong> • Min Order: <strong>{crop.min_order_qty || (crop.category === 'Seeds' || crop.category === 'Fertilizers' ? 1 : 25)}</strong>
+                  {t('fc_availableLabel')}: <strong style={{ color: Number(crop.available_quantity) > 0 ? '#15803d' : '#ef4444' }}>{formatNumber(crop.available_quantity)}</strong> • {t('minOrderQty')}: <strong>{formatNumber(crop.min_order_qty || (crop.category === 'Seeds' || crop.category === 'Fertilizers' || crop.category === 'Fertilizer' ? 1 : 25))}</strong>
                 </div>
 
                 {/* 7. Authentic Fulfilment Badges from Seller Preferences */}
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginBottom: '6px' }}>
                   {crop.fulfilment_option === 'store_pickup_only' && (
                     <span className="badge badge-amber" style={{ fontSize: '9.5px', padding: '2px 6px', display: 'flex', alignItems: 'center', gap: '3px' }}>
-                      <Store size={10} /> Store Pickup Only
+                      <Store size={10} /> {t('fc_storePickupOnly')}
                     </span>
                   )}
                   {crop.fulfilment_option === 'home_delivery_only' && (
                     <span className="badge badge-blue" style={{ fontSize: '9.5px', padding: '2px 6px', display: 'flex', alignItems: 'center', gap: '3px' }}>
-                      <Truck size={10} /> Home Delivery Only
+                      <Truck size={10} /> {t('fc_homeDeliveryOnly')}
                     </span>
                   )}
                   {crop.fulfilment_option === 'both' && (
                     <span className="badge badge-green" style={{ fontSize: '9.5px', padding: '2px 6px', display: 'flex', alignItems: 'center', gap: '3px' }}>
-                      <Check size={10} /> Pickup & Delivery
+                      <Check size={10} /> {t('fc_pickupAndDelivery')}
                     </span>
                   )}
                   {Number(crop.delivery_charges) === 0 && crop.fulfilment_option !== 'store_pickup_only' && (
                     <span className="badge badge-purple" style={{ fontSize: '9.5px', padding: '2px 6px' }}>
-                      Free Delivery
+                      {t('fc_freeDelivery')}
                     </span>
                   )}
                   {crop.enable_cash_payment && (
                     <span className="badge" style={{ fontSize: '9.5px', padding: '2px 6px', background: '#fef3c7', color: '#92400e' }}>
-                      Cash Accepted
+                      {t('fc_cashAccepted')}
                     </span>
                   )}
                 </div>
@@ -428,13 +442,13 @@ export const FarmerCatalogView = ({ onSelectProduct, initialCategory = 'All' }) 
                     addToCart({
                       ...crop,
                       price: crop.price_per_plant,
-                      quantity: crop.min_order_qty || (crop.category === 'Seeds' || crop.category === 'Fertilizers' ? 1 : 25),
+                      quantity: crop.min_order_qty || (crop.category === 'Seeds' || crop.category === 'Fertilizers' || crop.category === 'Fertilizer' ? 1 : 25),
                     });
                   }}
                   className="btn btn-primary btn-sm"
                   style={{ width: '100%' }}
                 >
-                  <ShoppingBag size={14} /> Add to Cart
+                  <ShoppingBag size={14} /> {t('addToCart')}
                 </button>
               </div>
             </div>

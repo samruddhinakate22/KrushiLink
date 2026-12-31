@@ -11,20 +11,20 @@ import { isNurseryCenter } from '../constants/categoryClassifier';
 import { MAHARASHTRA_DISTRICTS } from '../constants/locationData';
 
 const SOIL_TYPES = [
-  { id: 'Any', labelEn: 'Any / Not Sure', labelMr: 'कोणतीही / माहित नाही', keywords: [] },
-  { id: 'Black Cotton', labelEn: 'Black Cotton Soil', labelMr: 'काळी कसदार माती', keywords: ['black', 'cotton', 'काळी'] },
-  { id: 'Medium Black Loam', labelEn: 'Medium Black Loamy', labelMr: 'मध्यम काळी पोयट्याची', keywords: ['medium', 'black', 'loam', 'काळी', 'पोयट्याची'] },
-  { id: 'Red Sandy Loam', labelEn: 'Red Sandy Loam', labelMr: 'तांबडी मुरमाड माती', keywords: ['red', 'sandy', 'loam', 'murmad', 'तांबडी', 'मुरमाड'] },
-  { id: 'Laterite', labelEn: 'Laterite / Jambha', labelMr: 'जांभा दगडी माती (कोकण)', keywords: ['laterite', 'jambha', 'जांभा', 'alluvial'] },
-  { id: 'Alluvial', labelEn: 'Alluvial / Riverbed', labelMr: 'गाळाची जमीन / नदिकाठची', keywords: ['alluvial', 'loam', 'riverbed', 'गाळाची'] },
+  { id: 'Any', labelKey: 'ff_soilAny', keywords: [] },
+  { id: 'Black Cotton', labelKey: 'ff_soilBlackCotton', keywords: ['black', 'cotton', 'काळी'] },
+  { id: 'Medium Black Loam', labelKey: 'ff_soilMediumBlack', keywords: ['medium', 'black', 'loam', 'काळी', 'पोयट्याची'] },
+  { id: 'Red Sandy Loam', labelKey: 'ff_soilRedSandy', keywords: ['red', 'sandy', 'loam', 'murmad', 'तांबडी', 'मुरमाड'] },
+  { id: 'Laterite', labelKey: 'ff_soilLaterite', keywords: ['laterite', 'jambha', 'जांभा', 'alluvial'] },
+  { id: 'Alluvial', labelKey: 'ff_soilAlluvial', keywords: ['alluvial', 'loam', 'riverbed', 'गाळाची'] },
 ];
 
 const WATER_SOURCES = [
-  { id: 'Any', labelEn: 'Any Water Source', labelMr: 'कोणतीही व्यवस्था' },
-  { id: 'Drip', labelEn: 'Drip Irrigation', labelMr: 'ठिबक सिंचन' },
-  { id: 'Canal', labelEn: 'Canal / Well Irrigation', labelMr: 'कालवा / विहीर' },
-  { id: 'Borewell', labelEn: 'Borewell', labelMr: 'बोअरवेल' },
-  { id: 'Rainfed', labelEn: 'Rainfed / Dryland', labelMr: 'कोरडवाहू' },
+  { id: 'Any', labelKey: 'ff_waterAny' },
+  { id: 'Drip', labelKey: 'ff_waterDrip' },
+  { id: 'Canal', labelKey: 'ff_waterCanal' },
+  { id: 'Borewell', labelKey: 'ff_waterBorewell' },
+  { id: 'Rainfed', labelKey: 'ff_waterRainfed' },
 ];
 
 export const SmartNurseryRecommendationsView = ({
@@ -34,7 +34,7 @@ export const SmartNurseryRecommendationsView = ({
   onSelectProduct,
   onSelectNursery,
 }) => {
-  const { user, selectedDistrict, language, t } = useAuth();
+  const { user, selectedDistrict, language, t, tLocation, formatNumber } = useAuth();
 
   // Extract initial district from user profile or fallback
   const initialDistrict = useMemo(() => {
@@ -50,7 +50,9 @@ export const SmartNurseryRecommendationsView = ({
   // Form State
   const [selectedCropCategory, setSelectedCropCategory] = useState('All');
   const [targetCrop, setTargetCrop] = useState('');
-  const [requiredQuantity, setRequiredQuantity] = useState(500);
+  const [requiredQuantity, setRequiredQuantity] = useState('500');
+  const [appliedQuantity, setAppliedQuantity] = useState(500);
+  const [quantityError, setQuantityError] = useState('');
   const [maxBudgetPerPlant, setMaxBudgetPerPlant] = useState(60);
   const [district, setDistrict] = useState(initialDistrict);
   const [soilType, setSoilType] = useState('Black Cotton');
@@ -86,6 +88,21 @@ export const SmartNurseryRecommendationsView = ({
     return Math.round(acres * 400);
   }, [user?.farm_size_acres]);
 
+  const validateQuantity = (rawValue) => {
+    const trimmed = String(rawValue ?? '').trim();
+    if (!trimmed) {
+      return { valid: false, errorKey: 'ff_qtyRequiredError' };
+    }
+    if (!/^\d+$/.test(trimmed)) {
+      return { valid: false, errorKey: 'ff_qtyWholeNumberError' };
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isSafeInteger(parsed) || parsed < 1) {
+      return { valid: false, errorKey: 'ff_qtyWholeNumberError' };
+    }
+    return { valid: true, value: parsed };
+  };
+
   // Initial load
   useEffect(() => {
     executeSearch();
@@ -100,7 +117,14 @@ export const SmartNurseryRecommendationsView = ({
     const activeCategory = overrideParams.selectedCropCategory !== undefined ? overrideParams.selectedCropCategory : selectedCropCategory;
     const activeCropQuery = overrideParams.targetCrop !== undefined ? overrideParams.targetCrop : targetCrop;
     const activeBudget = overrideParams.maxBudgetPerPlant !== undefined ? overrideParams.maxBudgetPerPlant : maxBudgetPerPlant;
-    const activeQuantity = overrideParams.requiredQuantity !== undefined ? overrideParams.requiredQuantity : requiredQuantity;
+    const qtyCheck = overrideParams.requiredQuantity !== undefined
+      ? validateQuantity(overrideParams.requiredQuantity)
+      : validateQuantity(requiredQuantity);
+    const activeQuantity = qtyCheck.valid ? qtyCheck.value : appliedQuantity;
+    if (qtyCheck.valid) {
+      setAppliedQuantity(qtyCheck.value);
+      setQuantityError('');
+    }
     const activeSoil = overrideParams.soilType !== undefined ? overrideParams.soilType : soilType;
 
     try {
@@ -225,28 +249,28 @@ export const SmartNurseryRecommendationsView = ({
         // 1. Variety / Crop Relevance (up to 30 pts)
         if (activeCropQuery.trim()) {
           score += 30;
-          scoreBreakdown.push({ label: 'Specific Crop/Variety Match', pts: '+30' });
+          scoreBreakdown.push({ key: 'ff_scoreCropMatch', pts: '+30' });
         } else {
           score += 20;
-          scoreBreakdown.push({ label: 'Certified Nursery Cultivar', pts: '+20' });
+          scoreBreakdown.push({ key: 'ff_scoreCertifiedCultivar', pts: '+20' });
         }
 
         // 2. District Proximity (up to 25 pts)
         if (isSameDistrict) {
           score += 25;
-          scoreBreakdown.push({ label: `Located in ${activeDistrict}`, pts: '+25' });
+          scoreBreakdown.push({ key: 'ff_scoreLocatedIn', vars: { district: activeDistrict }, isDistrict: true, pts: '+25' });
         } else {
           score += 10;
-          scoreBreakdown.push({ label: `Statewide Supply from ${crop.nursery_district || 'Neighboring District'}`, pts: '+10' });
+          scoreBreakdown.push({ key: 'ff_scoreStatewideSupply', vars: { district: crop.nursery_district || '' }, isDistrict: true, pts: '+10' });
         }
 
         // 3. Stock Fulfillment (up to 20 pts)
         if (isFullStockAvailable) {
           score += 20;
-          scoreBreakdown.push({ label: `Full Order Quantity In Stock (${availableStock})`, pts: '+20' });
+          scoreBreakdown.push({ key: 'ff_scoreFullStock', vars: { count: availableStock }, pts: '+20' });
         } else {
           score += 8;
-          scoreBreakdown.push({ label: `Partial Stock Available (${availableStock} of ${activeQuantity})`, pts: '+8' });
+          scoreBreakdown.push({ key: 'ff_scorePartialStock', vars: { available: availableStock, requested: activeQuantity }, pts: '+8' });
         }
 
         // 4. Budget Advantage (up to 15 pts)
@@ -254,13 +278,13 @@ export const SmartNurseryRecommendationsView = ({
           const savingsRatio = Math.max(0, (Number(activeBudget) - price) / Number(activeBudget));
           const budgetPts = Math.min(15, Math.round(savingsRatio * 15) + 5);
           score += budgetPts;
-          scoreBreakdown.push({ label: `Price Advantage (₹${price} vs ₹${activeBudget})`, pts: `+${budgetPts}` });
+          scoreBreakdown.push({ key: 'ff_scorePriceAdv', vars: { price, budget: activeBudget }, pts: `+${budgetPts}` });
         }
 
         // 5. Soil Compatibility (up to 10 pts)
         if (soilStatus === 'confirmed') {
           score += 10;
-          scoreBreakdown.push({ label: 'Confirmed Soil Fit', pts: '+10' });
+          scoreBreakdown.push({ key: 'ff_scoreConfirmedSoil', pts: '+10' });
         } else if (soilStatus === 'neutral') {
           score += 5;
         }
@@ -300,7 +324,7 @@ export const SmartNurseryRecommendationsView = ({
       setMatchedResults(scoredCandidates);
     } catch (err) {
       console.error('Nursery recommendations search error:', err);
-      setFetchError('Unable to retrieve recommendations from KrushiLink server. Please check connection and retry.');
+      setFetchError('ff_recFetchError');
       setMatchedResults([]);
     } finally {
       setIsSearching(false);
@@ -309,7 +333,13 @@ export const SmartNurseryRecommendationsView = ({
 
   const handleFormSubmit = (e) => {
     e.preventDefault();
-    executeSearch();
+    const check = validateQuantity(requiredQuantity);
+    if (!check.valid) {
+      setQuantityError(check.errorKey);
+      return;
+    }
+    setQuantityError('');
+    executeSearch({ requiredQuantity: check.value });
   };
 
   const toggleCompareCandidate = (candidate) => {
@@ -320,7 +350,7 @@ export const SmartNurseryRecommendationsView = ({
         return prev.filter((c) => (c.crop.crop_id || c.crop.id) !== cid);
       }
       if (prev.length >= 3) {
-        alert('You can compare a maximum of 3 candidates at a time.');
+        alert(t('ff_maxThreeCompareAlert'));
         return prev;
       }
       return [...prev, candidate];
@@ -329,7 +359,8 @@ export const SmartNurseryRecommendationsView = ({
 
   const handleBookCultivar = (candidate) => {
     if (!onSelectProduct) return;
-    const reqQty = Number(requiredQuantity) || 100;
+    const check = validateQuantity(requiredQuantity);
+    const reqQty = check.valid ? check.value : appliedQuantity;
     // Cap initial booking quantity at available stock when inadequate
     const safeQty = candidate.availableStock != null && candidate.availableStock > 0
       ? Math.min(reqQty, candidate.availableStock)
@@ -362,7 +393,7 @@ export const SmartNurseryRecommendationsView = ({
             className="btn btn-secondary btn-sm"
             style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginBottom: '14px' }}
           >
-            <ArrowLeft size={16} /> {t('backToWelcome') || 'Back'}
+            <ArrowLeft size={16} /> {t('backToWelcome')}
           </button>
         )}
 
@@ -371,25 +402,25 @@ export const SmartNurseryRecommendationsView = ({
             <div>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(255,255,255,0.2)', padding: '4px 12px', borderRadius: '14px', fontSize: '11.5px', fontWeight: '800', marginBottom: '10px' }}>
                 <Sparkles size={14} color="#fde047" />
-                <span>{language === 'mr' ? 'प्रमाणित रोपवाटिका अचूक जुळणी' : language === 'hi' ? 'प्रमाणित नर्सरी सटीक मिलान' : 'Verified Plant Nursery Matching'}</span>
+                <span>{t('ff_verifiedNurseryMatchingBadge')}</span>
               </div>
               <h1 style={{ fontSize: 'clamp(22px, 3vw, 30px)', fontWeight: '900', margin: '0 0 6px 0', letterSpacing: '-0.4px' }}>
-                {t('feature4Title') || 'Smart Nursery Recommendations'}
+                {t('feature4Title')}
               </h1>
               <p style={{ fontSize: '14px', color: '#ede9fe', margin: 0, maxWidth: '720px', lineHeight: '1.5' }}>
-                Personalized nursery and sapling matching tailored to your soil, requested quantity, and farm budget. Live stock verification backed by Kisan Escrow protection.
+                {t('ff_smartRecSubtitle')}
               </p>
             </div>
 
             <div style={{ background: 'rgba(0,0,0,0.22)', padding: '12px 18px', borderRadius: '14px', textAlign: 'center', minWidth: '150px' }}>
               <div style={{ fontSize: '11px', fontWeight: '700', color: '#ddd6fe' }}>
-                DATA INTEGRITY
+                {t('ff_dataIntegrityUpper')}
               </div>
               <div style={{ fontSize: '14px', fontWeight: '800', color: '#ffffff', marginTop: '4px' }}>
-                Live Database Inventory
+                {t('ff_liveDbInventory')}
               </div>
               <div style={{ fontSize: '11px', color: '#ede9fe', marginTop: '2px' }}>
-                Zero Invented Stock or Prices
+                {t('ff_zeroInventedStock')}
               </div>
             </div>
           </div>
@@ -405,10 +436,10 @@ export const SmartNurseryRecommendationsView = ({
             </div>
             <div>
               <h4 style={{ fontSize: '15px', fontWeight: '800', color: '#701a75', margin: '0 0 2px 0' }}>
-                Browsing as Guest Farmer / पाहुणे शेतकरी
+                {t('ff_guestFarmerTitle')}
               </h4>
               <p style={{ fontSize: '13px', color: '#86198f', margin: 0 }}>
-                Sign in to prefill your farm acreage, registered crops, and local district automatically.
+                {t('ff_guestFarmerDesc')}
               </p>
             </div>
           </div>
@@ -419,14 +450,14 @@ export const SmartNurseryRecommendationsView = ({
               className="btn btn-primary btn-sm"
               style={{ background: '#7c3aed', borderColor: '#7c3aed', display: 'flex', alignItems: 'center', gap: '6px' }}
             >
-              <LogIn size={14} /> {t('login') || 'Sign In'}
+              <LogIn size={14} /> {t('login')}
             </button>
             <button
               onClick={onTriggerRegister}
               className="btn btn-secondary btn-sm"
               style={{ color: '#7c3aed', borderColor: '#7c3aed' }}
             >
-              {language === 'mr' ? 'नोंदणी करा' : 'Register'}
+              {t('registerBtn')}
             </button>
           </div>
         </div>
@@ -439,24 +470,24 @@ export const SmartNurseryRecommendationsView = ({
             </div>
             <div>
               <div style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a' }}>
-                Farmer: {user.name} • {user.district || 'Maharashtra'}
+                {t('ff_farmerPrefix')} {user.name} • {tLocation(user.district || 'Maharashtra')}
               </div>
               <div style={{ fontSize: '12px', color: '#6d28d9', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 {user.farm_size_acres && (
-                  <span>Land: <strong>{user.farm_size_acres} Acres</strong></span>
+                  <span>{t('ff_landLabel')} <strong>{t('ff_acresCount', { count: user.farm_size_acres })}</strong></span>
                 )}
                 {user.village_taluka && (
-                  <span>• Taluka: <strong>{user.village_taluka}</strong></span>
+                  <span>• {t('ff_talukaPrefix')} <strong>{user.village_taluka}</strong></span>
                 )}
                 {user.phone && (
-                  <span>• Contact: <strong>{user.phone}</strong></span>
+                  <span>• {t('ff_contactPrefix')} <strong>{user.phone}</strong></span>
                 )}
               </div>
             </div>
           </div>
 
           <span className="badge badge-green" style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <ShieldCheck size={12} /> Authenticated Farmer
+            <ShieldCheck size={12} /> {t('ff_authenticatedFarmer')}
           </span>
         </div>
       )}
@@ -466,11 +497,11 @@ export const SmartNurseryRecommendationsView = ({
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '18px', flexWrap: 'wrap', gap: '10px' }}>
           <h3 style={{ fontSize: '17px', fontWeight: '800', color: '#0f172a', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Filter size={18} color="#7c3aed" />
-            <span>{language === 'mr' ? 'पीक आवश्यकता व अंदाजपत्रक प्रविष्ट करा' : 'Enter Crop Requirements & Budget'}</span>
+            <span>{t('ff_enterRequirementsTitle')}</span>
           </h3>
 
           <span style={{ fontSize: '12px', color: '#64748b' }}>
-            All fields remain fully customizable
+            {t('ff_allFieldsCustomizable')}
           </span>
         </div>
 
@@ -478,7 +509,7 @@ export const SmartNurseryRecommendationsView = ({
         {registeredCropsList.length > 0 && (
           <div style={{ marginBottom: '18px', padding: '10px 14px', background: '#faf5ff', borderRadius: '12px', border: '1px solid #f3e8ff' }}>
             <span style={{ fontSize: '12px', fontWeight: '700', color: '#6d28d9', marginRight: '8px' }}>
-              Suggestions from your registered crops / आपली नोंदणीकृत पिके:
+              {t('ff_registeredCropSuggestions')}
             </span>
             <div style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap', marginTop: '4px' }}>
               {registeredCropsList.map((cropName, idx) => (
@@ -511,29 +542,29 @@ export const SmartNurseryRecommendationsView = ({
           {/* Crop Category */}
           <div className="form-group">
             <label className="form-label" style={{ fontWeight: '700', fontSize: '13px' }}>
-              Crop Category (प्रवर्ग):
+              {t('ff_cropCategoryLabel')}
             </label>
             <select
               className="form-control"
               value={selectedCropCategory}
               onChange={(e) => setSelectedCropCategory(e.target.value)}
             >
-              <option value="All">All Categories (सर्व)</option>
-              <option value="Fruit Crop">Commercial Fruit Crops (फळबागा कलमे)</option>
-              <option value="Vegetable">Vegetable Seedlings (भाजीपाला रोपे)</option>
-              <option value="Forestry">Forestry & Timber (सागवान, चंदन)</option>
+              <option value="All">{t('ff_allCategories')}</option>
+              <option value="Fruit Crop">{t('ff_commercialFruitCrops')}</option>
+              <option value="Vegetable">{t('ff_vegetableSeedlings')}</option>
+              <option value="Forestry">{t('ff_forestryTimber')}</option>
             </select>
           </div>
 
           {/* Specific Crop / Variety */}
           <div className="form-group">
             <label className="form-label" style={{ fontWeight: '700', fontSize: '13px' }}>
-              Specific Crop or Variety:
+              {t('ff_specificCropLabel')}
             </label>
             <input
               type="text"
               className="form-control"
-              placeholder="e.g. Pomegranate, Bhagwa, Guava, Mango..."
+              placeholder={t('ff_specificCropPlaceholder')}
               value={targetCrop}
               onChange={(e) => setTargetCrop(e.target.value)}
             />
@@ -543,12 +574,15 @@ export const SmartNurseryRecommendationsView = ({
           <div className="form-group">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <label className="form-label" style={{ fontWeight: '700', fontSize: '13px', margin: 0 }}>
-                Required Sapling Quantity (संख्या):
+                {t('ff_requiredQuantityLabel')}
               </label>
               {suggestedPlantQty && (
                 <button
                   type="button"
-                  onClick={() => setRequiredQuantity(suggestedPlantQty)}
+                  onClick={() => {
+                    setRequiredQuantity(String(suggestedPlantQty));
+                    setQuantityError('');
+                  }}
                   style={{
                     background: 'none',
                     border: 'none',
@@ -559,27 +593,40 @@ export const SmartNurseryRecommendationsView = ({
                     padding: 0,
                     textDecoration: 'underline',
                   }}
-                  title="Suggested estimate for standard 10x10ft orchard spacing"
+                  title={t('ff_useSuggestionTitle')}
                 >
-                  Use suggestion (~{suggestedPlantQty} for {user.farm_size_acres} ac)
+                  {t('ff_useSuggestion', { qty: formatNumber(suggestedPlantQty), acres: user.farm_size_acres })}
                 </button>
               )}
             </div>
             <input
-              type="number"
-              min="10"
-              step="25"
+              type="text"
+              inputMode="numeric"
               className="form-control"
-              style={{ marginTop: '6px' }}
+              placeholder={t('ff_qtyPlaceholder')}
+              style={{ marginTop: '6px', borderColor: quantityError ? '#ef4444' : undefined }}
               value={requiredQuantity}
-              onChange={(e) => setRequiredQuantity(Math.max(1, Number(e.target.value)))}
+              onChange={(e) => {
+                const val = e.target.value;
+                setRequiredQuantity(val);
+                if (quantityError) {
+                  const check = validateQuantity(val);
+                  if (check.valid) setQuantityError('');
+                }
+              }}
+              aria-invalid={Boolean(quantityError)}
             />
+            {quantityError && (
+              <div style={{ color: '#dc2626', fontSize: '12px', fontWeight: '600', marginTop: '5px' }} role="alert">
+                {t(quantityError)}
+              </div>
+            )}
           </div>
 
           {/* Max Budget per Plant */}
           <div className="form-group">
             <label className="form-label" style={{ fontWeight: '700', fontSize: '13px' }}>
-              Max Budget per Plant (₹ प्रति रोप कमाल मर्यादा):
+              {t('ff_maxBudgetLabel')}
             </label>
             <input
               type="number"
@@ -594,19 +641,19 @@ export const SmartNurseryRecommendationsView = ({
           {/* Target District */}
           <div className="form-group">
             <label className="form-label" style={{ fontWeight: '700', fontSize: '13px' }}>
-              Target District (जिल्हा):
+              {t('ff_targetDistrictLabel')}
             </label>
             <select
               className="form-control"
               value={district}
               onChange={(e) => setDistrict(e.target.value)}
             >
-              <option value="All">All Maharashtra Districts (सर्व जिल्हे)</option>
+              <option value="All">{t('ff_allMaharashtraDistricts')}</option>
               {MAHARASHTRA_DISTRICTS.map((d, i) => {
                 const name = d.split('/')[0].trim();
                 return (
                   <option key={i} value={name}>
-                    {d}
+                    {tLocation(name)}
                   </option>
                 );
               })}
@@ -616,7 +663,7 @@ export const SmartNurseryRecommendationsView = ({
           {/* Soil Type */}
           <div className="form-group">
             <label className="form-label" style={{ fontWeight: '700', fontSize: '13px' }}>
-              Farm Soil Type (मातीचा प्रकार):
+              {t('ff_soilTypeLabel')}
             </label>
             <select
               className="form-control"
@@ -625,7 +672,7 @@ export const SmartNurseryRecommendationsView = ({
             >
               {SOIL_TYPES.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.labelEn} ({s.labelMr})
+                  {t(s.labelKey)}
                 </option>
               ))}
             </select>
@@ -634,7 +681,7 @@ export const SmartNurseryRecommendationsView = ({
           {/* Water Source */}
           <div className="form-group">
             <label className="form-label" style={{ fontWeight: '700', fontSize: '13px' }}>
-              Irrigation / Water Availability:
+              {t('ff_waterSourceLabel')}
             </label>
             <select
               className="form-control"
@@ -643,7 +690,7 @@ export const SmartNurseryRecommendationsView = ({
             >
               {WATER_SOURCES.map((w) => (
                 <option key={w.id} value={w.id}>
-                  {w.labelEn} ({w.labelMr})
+                  {t(w.labelKey)}
                 </option>
               ))}
             </select>
@@ -652,7 +699,7 @@ export const SmartNurseryRecommendationsView = ({
 
         <div style={{ marginTop: '20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
           <div style={{ fontSize: '12px', color: '#64748b' }}>
-            Distance calculation: <strong>Unavailable</strong> (Requires GPS route integration)
+            {t('ff_distanceCalcLabel')} <strong>{t('ff_unavailable')}</strong> {t('ff_distanceRequiresGps')}
           </div>
 
           <button
@@ -670,7 +717,7 @@ export const SmartNurseryRecommendationsView = ({
             }}
           >
             {isSearching ? <RefreshCw size={16} className="spin" /> : <Sparkles size={16} />}
-            <span>{isSearching ? 'Evaluating Database Stock...' : 'Find Matching Verified Nurseries'}</span>
+            <span>{isSearching ? t('ff_evaluatingStock') : t('ff_findMatchingNurseries')}</span>
           </button>
         </div>
       </form>
@@ -680,7 +727,7 @@ export const SmartNurseryRecommendationsView = ({
         <div style={{ padding: '14px 18px', background: '#eff6ff', borderRadius: '14px', border: '1px solid #bfdbfe', display: 'flex', alignItems: 'center', gap: '12px' }}>
           <Info size={20} color="#0284c7" style={{ flexShrink: 0 }} />
           <div style={{ fontSize: '13px', color: '#0369a1', lineHeight: '1.4' }}>
-            <strong>Notice:</strong> No registered plant nurseries are located directly inside <strong>{district}</strong> for this filter. Showing verified nurseries located in other Maharashtra districts (Delivery/pickup availability not provided).
+            {t('ff_statewideFallbackNotice', { district: district === 'All' ? t('allDistricts') : tLocation(district) })}
           </div>
         </div>
       )}
@@ -690,10 +737,10 @@ export const SmartNurseryRecommendationsView = ({
         <div className="card" style={{ padding: '24px', textAlign: 'center', borderRadius: '16px', border: '1px solid #fca5a5', background: '#fef2f2' }}>
           <AlertCircle size={36} color="#dc2626" style={{ margin: '0 auto 10px' }} />
           <h4 style={{ fontSize: '16px', fontWeight: '800', color: '#991b1b', margin: '0 0 6px 0' }}>
-            Database Query Error
+            {t('ff_dbQueryError')}
           </h4>
           <p style={{ fontSize: '13px', color: '#b91c1c', margin: '0 0 16px 0' }}>
-            {fetchError}
+            {t(fetchError)}
           </p>
           <button
             type="button"
@@ -701,7 +748,7 @@ export const SmartNurseryRecommendationsView = ({
             className="btn btn-primary btn-sm"
             style={{ background: '#dc2626', borderColor: '#dc2626' }}
           >
-            Retry Query
+            {t('ff_retryQuery')}
           </button>
         </div>
       )}
@@ -712,10 +759,10 @@ export const SmartNurseryRecommendationsView = ({
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
             <div>
               <h3 style={{ fontSize: '18px', fontWeight: '800', color: '#0f172a', margin: 0 }}>
-                Matched Verified Candidates ({matchedResults.length})
+                {t('ff_matchedCandidatesTitle', { count: formatNumber(matchedResults.length) })}
               </h3>
               <p style={{ fontSize: '12px', color: '#64748b', margin: '2px 0 0 0' }}>
-                Ranked by locality match, stock fulfillment, budget fit, soil compatibility, and verified rating
+                {t('ff_matchedCandidatesSubtitle')}
               </p>
             </div>
 
@@ -726,7 +773,7 @@ export const SmartNurseryRecommendationsView = ({
                 style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#7c3aed', borderColor: '#7c3aed', fontWeight: '800' }}
               >
                 <GitCompare size={15} />
-                <span>Compare Selected ({comparedCandidates.length}/3)</span>
+                <span>{t('ff_compareSelected', { count: comparedCandidates.length })}</span>
               </button>
             )}
           </div>
@@ -735,10 +782,10 @@ export const SmartNurseryRecommendationsView = ({
             <div className="card" style={{ padding: '48px 20px', textAlign: 'center', borderRadius: '18px' }}>
               <AlertCircle size={44} color="#94a3b8" style={{ marginBottom: '12px' }} />
               <h4 style={{ fontSize: '17px', fontWeight: '800', color: '#0f172a', margin: '0 0 6px 0' }}>
-                No Nurseries Match These Exact Criteria
+                {t('ff_noMatchingNurseriesTitle')}
               </h4>
               <p style={{ fontSize: '13.5px', color: '#64748b', margin: '0 auto 16px', maxWidth: '540px', lineHeight: '1.5' }}>
-                None of the verified nurseries in the database currently satisfy: Budget ≤ ₹{maxBudgetPerPlant}, Crop &quot;{targetCrop || 'Selected'}&quot;, and positive stock.
+                {t('ff_noMatchingNurseriesDesc', { budget: formatNumber(maxBudgetPerPlant), crop: targetCrop || t('ff_selectedCropFallback') })}
               </p>
               <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
                 <button
@@ -750,7 +797,7 @@ export const SmartNurseryRecommendationsView = ({
                   }}
                   className="btn btn-secondary btn-sm"
                 >
-                  Increase Budget to ₹100
+                  {t('ff_increaseBudget100')}
                 </button>
                 <button
                   type="button"
@@ -761,7 +808,7 @@ export const SmartNurseryRecommendationsView = ({
                   className="btn btn-primary btn-sm"
                   style={{ background: '#7c3aed', borderColor: '#7c3aed' }}
                 >
-                  Search All Maharashtra Districts
+                  {t('ff_searchAllDistricts')}
                 </button>
               </div>
             </div>
@@ -796,11 +843,11 @@ export const SmartNurseryRecommendationsView = ({
                             className={nursery.is_verified ? 'badge badge-green' : 'badge badge-amber'}
                             style={{ fontSize: '10.5px', textTransform: 'none' }}
                           >
-                            <ShieldCheck size={11} /> {nursery.is_verified ? (nursery.audit_badge || 'ICAR Verified') : 'Audited Center'}
+                            <ShieldCheck size={11} /> {nursery.is_verified ? (nursery.audit_badge || t('verifiedBadge')) : t('ff_auditedCenter')}
                           </span>
 
                           <span style={{ fontSize: '11px', fontWeight: '800', background: '#f3e8ff', color: '#6d28d9', padding: '2px 8px', borderRadius: '10px' }}>
-                            {score}% Match
+                            {t('ff_matchScoreBadge', { score })}
                           </span>
                         </div>
 
@@ -811,18 +858,18 @@ export const SmartNurseryRecommendationsView = ({
                             onChange={() => toggleCompareCandidate(candidate)}
                             style={{ cursor: 'pointer', accentColor: '#7c3aed' }}
                           />
-                          <span>Compare</span>
+                          <span>{t('ff_compare')}</span>
                         </label>
                       </div>
 
                       {/* Nursery Identity */}
                       <div style={{ fontSize: '13px', fontWeight: '800', color: '#0f172a', marginBottom: '2px' }}>
-                        {nursery.name_mr ? `${nursery.name_mr} (${nursery.name})` : nursery.name}
+                        {language === 'mr' && nursery.name_mr ? nursery.name_mr : nursery.name}
                       </div>
 
                       <div style={{ fontSize: '11.5px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '12px' }}>
                         <MapPin size={12} color="#059669" />
-                        <span>{nursery.address || `${nursery.district}, Maharashtra`}</span>
+                        <span>{nursery.address || `${tLocation(nursery.district)}, ${tLocation('Maharashtra')}`}</span>
                         <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '2px', color: '#b45309', fontWeight: '700' }}>
                           <Star size={12} fill="#f59e0b" color="#f59e0b" /> {nursery.rating || 4.8}
                         </span>
@@ -838,7 +885,7 @@ export const SmartNurseryRecommendationsView = ({
                           />
                           {!isSameDistrict && (
                             <span style={{ position: 'absolute', top: '8px', left: '8px', background: 'rgba(15, 23, 42, 0.82)', color: '#ffffff', fontSize: '10px', padding: '3px 8px', borderRadius: '6px', fontWeight: '700' }}>
-                              Supply from {crop.nursery_district || nursery.district}
+                              {t('ff_supplyFrom', { district: tLocation(crop.nursery_district || nursery.district) })}
                             </span>
                           )}
                         </div>
@@ -846,10 +893,10 @@ export const SmartNurseryRecommendationsView = ({
 
                       {/* Crop & Variety Title */}
                       <h4 style={{ fontSize: '16.5px', fontWeight: '800', color: '#0f172a', margin: '0 0 2px 0' }}>
-                        {crop.name_mr ? `${crop.name_mr} (${crop.name})` : crop.name}
+                        {language === 'mr' && crop.name_mr ? crop.name_mr : crop.name}
                       </h4>
                       <div style={{ fontSize: '13px', color: '#475569', marginBottom: '8px' }}>
-                        Variety: <strong style={{ color: '#0f172a' }}>{crop.variety}</strong>
+                        {t('ff_varietyLabel')} <strong style={{ color: '#0f172a' }}>{crop.variety}</strong>
                       </div>
 
                       {/* Pricing & Stock Details */}
@@ -857,30 +904,30 @@ export const SmartNurseryRecommendationsView = ({
                         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '6px' }}>
                           <div>
                             <span style={{ fontSize: '20px', fontWeight: '900', color: '#059669' }}>
-                              ₹{price !== null ? price : 'N/A'}
+                              ₹{price !== null ? formatNumber(price) : 'N/A'}
                             </span>
-                            <span style={{ fontSize: '12px', color: '#64748b' }}> / sapling</span>
+                            <span style={{ fontSize: '12px', color: '#64748b' }}> {t('ff_perSapling')}</span>
                           </div>
 
                           <span style={{ fontSize: '11px', color: '#64748b' }}>
-                            Min order: <strong>{minOrder} plants</strong>
+                            {t('ff_minOrderPlants', { count: formatNumber(minOrder) })}
                           </span>
                         </div>
 
                         {/* Estimated Cost Breakdown */}
                         {isFullStockAvailable && estimatedTotalCost !== null ? (
                           <div style={{ fontSize: '12px', color: '#0f172a', borderTop: '1px dashed #cbd5e1', paddingTop: '6px' }}>
-                            Estimated Item Total ({requiredQuantity} plants): <strong style={{ color: '#059669' }}>₹{estimatedTotalCost.toLocaleString('en-IN')}</strong>
-                            <div style={{ fontSize: '10.5px', color: '#64748b' }}>Excl. freight/taxes • Verified at Cart checkout</div>
+                            {t('ff_estItemTotalPlants', { count: formatNumber(appliedQuantity) })} <strong style={{ color: '#059669' }}>₹{formatNumber(estimatedTotalCost)}</strong>
+                            <div style={{ fontSize: '10.5px', color: '#64748b' }}>{t('ff_exclFreightCart')}</div>
                           </div>
                         ) : partialStockCost !== null ? (
                           <div style={{ fontSize: '11.5px', color: '#b45309', borderTop: '1px dashed #fde68a', paddingTop: '6px' }}>
-                            Partial stock item estimate ({availableStock} plants max): <strong>₹{partialStockCost.toLocaleString('en-IN')}</strong>
-                            <div style={{ fontSize: '10.5px', color: '#b45309' }}>Order capped at {availableStock} in-stock units</div>
+                            {t('ff_partialStockEstimate', { count: formatNumber(availableStock) })} <strong>₹{formatNumber(partialStockCost)}</strong>
+                            <div style={{ fontSize: '10.5px', color: '#b45309' }}>{t('ff_orderCappedAt', { count: formatNumber(availableStock) })}</div>
                           </div>
                         ) : (
                           <div style={{ fontSize: '11.5px', color: '#64748b' }}>
-                            Cost calculated upon stock verification
+                            {t('ff_costAfterVerification')}
                           </div>
                         )}
 
@@ -889,8 +936,8 @@ export const SmartNurseryRecommendationsView = ({
                           <Package size={13} />
                           <span>
                             {isFullStockAvailable
-                              ? `Full order available (${availableStock.toLocaleString('en-IN')} in stock)`
-                              : `Partial stock: ${availableStock.toLocaleString('en-IN')} in stock (Req: ${requiredQuantity})`}
+                              ? t('ff_fullOrderAvailable', { count: formatNumber(availableStock) })
+                              : t('ff_partialStockAvailable', { available: formatNumber(availableStock), requested: formatNumber(appliedQuantity) })}
                           </span>
                         </div>
                       </div>
@@ -898,22 +945,22 @@ export const SmartNurseryRecommendationsView = ({
                       {/* Soil & Delivery Attributes */}
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '11.5px', color: '#475569', marginBottom: '14px' }}>
                         <div>
-                          <strong>Soil Fit: </strong>
+                          <strong>{t('soilFit')}: </strong>
                           {soilStatus === 'confirmed' ? (
-                            <span style={{ color: '#059669', fontWeight: '700' }}>✓ Compatible ({crop.soil_compatibility})</span>
+                            <span style={{ color: '#059669', fontWeight: '700' }}>{t('ff_compatible', { soil: crop.soil_compatibility })}</span>
                           ) : soilStatus === 'uncertain' ? (
-                            <span style={{ color: '#b45309' }}>Uncertain ({crop.soil_compatibility})</span>
+                            <span style={{ color: '#b45309' }}>{t('ff_uncertain', { soil: crop.soil_compatibility })}</span>
                           ) : (
-                            <span>{crop.soil_compatibility || 'Not specified'}</span>
+                            <span>{crop.soil_compatibility || t('ff_notSpecified')}</span>
                           )}
                         </div>
                         <div>
-                          <strong>Distance: </strong>
-                          <span style={{ color: '#64748b' }}>GPS road distance unavailable</span>
+                          <strong>{t('ff_distanceLabel')} </strong>
+                          <span style={{ color: '#64748b' }}>{t('ff_gpsRoadUnavailable')}</span>
                         </div>
                         <div>
-                          <strong>Delivery / Pickup: </strong>
-                          <span style={{ color: '#64748b' }}>Delivery/pickup availability not provided</span>
+                          <strong>{t('ff_deliveryPickupLabel')} </strong>
+                          <span style={{ color: '#64748b' }}>{t('ff_deliveryAvailabilityNotProvided')}</span>
                         </div>
                       </div>
 
@@ -921,7 +968,9 @@ export const SmartNurseryRecommendationsView = ({
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginBottom: '14px' }}>
                         {scoreBreakdown.map((sb, idx) => (
                           <span key={idx} style={{ fontSize: '10.5px', background: '#f1f5f9', color: '#334155', padding: '2px 7px', borderRadius: '4px' }}>
-                            {sb.label} ({sb.pts})
+                            {t(sb.key, sb.isDistrict
+                              ? { district: sb.vars?.district ? tLocation(sb.vars.district) : t('ff_neighboringDistrict') }
+                              : sb.vars)} ({sb.pts})
                           </span>
                         ))}
                       </div>
@@ -947,7 +996,7 @@ export const SmartNurseryRecommendationsView = ({
                         }}
                       >
                         <ShoppingBag size={15} />
-                        <span>Book with Escrow / नोंदणी करा</span>
+                        <span>{t('ff_bookWithEscrow')}</span>
                         <ArrowRight size={14} />
                       </button>
 
@@ -959,7 +1008,7 @@ export const SmartNurseryRecommendationsView = ({
                           style={{ fontSize: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
                         >
                           <ExternalLink size={12} />
-                          <span>Nursery Center</span>
+                          <span>{t('ff_nurseryCenter')}</span>
                         </button>
 
                         <a
@@ -968,7 +1017,7 @@ export const SmartNurseryRecommendationsView = ({
                           style={{ fontSize: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
                         >
                           <Phone size={12} color="#059669" />
-                          <span>Call Nursery</span>
+                          <span>{t('ff_callNursery')}</span>
                         </a>
                       </div>
                     </div>
@@ -1003,7 +1052,7 @@ export const SmartNurseryRecommendationsView = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <GitCompare size={18} color="#fde047" />
             <span style={{ fontSize: '13px', fontWeight: '700' }}>
-              {comparedCandidates.length} of 3 Candidates Selected
+              {t('ff_candidatesSelectedBar', { count: comparedCandidates.length })}
             </span>
           </div>
 
@@ -1013,14 +1062,14 @@ export const SmartNurseryRecommendationsView = ({
               className="btn btn-primary btn-sm"
               style={{ background: '#7c3aed', borderColor: '#7c3aed', fontWeight: '800', fontSize: '12.5px' }}
             >
-              Compare Side-by-Side
+              {t('ff_compareSideBySide')}
             </button>
             <button
               onClick={() => setComparedCandidates([])}
               className="btn btn-secondary btn-sm"
               style={{ background: 'transparent', color: '#cbd5e1', border: '1px solid #475569', fontSize: '12px' }}
             >
-              Clear
+              {t('ff_clear')}
             </button>
           </div>
         </div>
@@ -1034,7 +1083,7 @@ export const SmartNurseryRecommendationsView = ({
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <GitCompare size={20} color="#7c3aed" />
                 <h3 style={{ fontSize: '17px', fontWeight: '800', color: '#0f172a', margin: 0 }}>
-                  Compare Selected Candidates / संकरित वाण तुलना ({comparedCandidates.length})
+                  {t('ff_compareCandidatesModalTitle', { count: comparedCandidates.length })}
                 </h3>
               </div>
               <button className="modal-close-btn" onClick={() => setIsCompareModalOpen(false)}>
@@ -1046,11 +1095,11 @@ export const SmartNurseryRecommendationsView = ({
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                 <thead>
                   <tr style={{ borderBottom: '2px solid #e2e8f0' }}>
-                    <th style={{ padding: '12px', textAlign: 'left', width: '220px', color: '#64748b' }}>Attributes</th>
+                    <th style={{ padding: '12px', textAlign: 'left', width: '220px', color: '#64748b' }}>{t('ff_attributes')}</th>
                     {comparedCandidates.map((c, i) => (
                       <th key={i} style={{ padding: '12px', textAlign: 'center', verticalAlign: 'top' }}>
                         <div style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a' }}>
-                          {c.crop.name}
+                          {language === 'mr' && c.crop.name_mr ? c.crop.name_mr : c.crop.name}
                         </div>
                         <div style={{ fontSize: '12px', color: '#6d28d9', fontWeight: '700' }}>
                           {c.crop.variety}
@@ -1061,37 +1110,37 @@ export const SmartNurseryRecommendationsView = ({
                 </thead>
                 <tbody>
                   <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                    <td style={{ padding: '10px 12px', fontWeight: '700', color: '#334155' }}>Nursery Center</td>
+                    <td style={{ padding: '10px 12px', fontWeight: '700', color: '#334155' }}>{t('ff_nurseryCenter')}</td>
                     {comparedCandidates.map((c, i) => (
                       <td key={i} style={{ padding: '10px 12px', textAlign: 'center' }}>
-                        <div style={{ fontWeight: '700', color: '#0f172a' }}>{c.nursery.name}</div>
-                        <div style={{ fontSize: '11px', color: '#64748b' }}>{c.nursery.district}</div>
+                        <div style={{ fontWeight: '700', color: '#0f172a' }}>{language === 'mr' && c.nursery.name_mr ? c.nursery.name_mr : c.nursery.name}</div>
+                        <div style={{ fontSize: '11px', color: '#64748b' }}>{tLocation(c.nursery.district)}</div>
                       </td>
                     ))}
                   </tr>
 
                   <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                    <td style={{ padding: '10px 12px', fontWeight: '700', color: '#334155' }}>Price per Plant</td>
+                    <td style={{ padding: '10px 12px', fontWeight: '700', color: '#334155' }}>{t('pricePerPlant')}</td>
                     {comparedCandidates.map((c, i) => (
                       <td key={i} style={{ padding: '10px 12px', textAlign: 'center', fontWeight: '800', color: '#059669', fontSize: '16px' }}>
-                        ₹{c.price}
+                        ₹{formatNumber(c.price)}
                       </td>
                     ))}
                   </tr>
 
                   <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
                     <td style={{ padding: '10px 12px', fontWeight: '700', color: '#334155' }}>
-                      Estimated Item Total ({requiredQuantity} plants - Excl. freight)
+                      {t('ff_estTotalExclFreight', { count: formatNumber(appliedQuantity) })}
                     </td>
                     {comparedCandidates.map((c, i) => (
                       <td key={i} style={{ padding: '10px 12px', textAlign: 'center' }}>
                         {c.isFullStockAvailable && c.estimatedTotalCost !== null ? (
                           <span style={{ fontWeight: '800', color: '#059669' }}>
-                            ₹{c.estimatedTotalCost.toLocaleString('en-IN')}
+                            ₹{formatNumber(c.estimatedTotalCost)}
                           </span>
                         ) : (
                           <span style={{ fontSize: '11px', color: '#b45309' }}>
-                            Partial stock: ₹{c.partialStockCost?.toLocaleString('en-IN')} ({c.availableStock} max)
+                            {t('ff_partialStockShort', { amount: formatNumber(c.partialStockCost), count: formatNumber(c.availableStock) })}
                           </span>
                         )}
                       </td>
@@ -1099,45 +1148,45 @@ export const SmartNurseryRecommendationsView = ({
                   </tr>
 
                   <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                    <td style={{ padding: '10px 12px', fontWeight: '700', color: '#334155' }}>Stock Availability</td>
+                    <td style={{ padding: '10px 12px', fontWeight: '700', color: '#334155' }}>{t('ff_stockAvailability')}</td>
                     {comparedCandidates.map((c, i) => (
                       <td key={i} style={{ padding: '10px 12px', textAlign: 'center' }}>
                         <span className={c.isFullStockAvailable ? 'badge badge-green' : 'badge badge-amber'}>
-                          {c.isFullStockAvailable ? `Full (${c.availableStock})` : `Partial (${c.availableStock})`}
+                          {c.isFullStockAvailable ? t('ff_fullStockShort', { count: formatNumber(c.availableStock) }) : t('ff_partialStockBadge', { count: formatNumber(c.availableStock) })}
                         </span>
                       </td>
                     ))}
                   </tr>
 
                   <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                    <td style={{ padding: '10px 12px', fontWeight: '700', color: '#334155' }}>Soil Compatibility</td>
+                    <td style={{ padding: '10px 12px', fontWeight: '700', color: '#334155' }}>{t('ff_soilCompatibility')}</td>
                     {comparedCandidates.map((c, i) => (
                       <td key={i} style={{ padding: '10px 12px', textAlign: 'center', fontSize: '12px' }}>
-                        {c.crop.soil_compatibility || 'Not specified'}
+                        {c.crop.soil_compatibility || t('ff_notSpecified')}
                       </td>
                     ))}
                   </tr>
 
                   <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                    <td style={{ padding: '10px 12px', fontWeight: '700', color: '#334155' }}>Root Health Grade</td>
+                    <td style={{ padding: '10px 12px', fontWeight: '700', color: '#334155' }}>{t('rootHealth')}</td>
                     {comparedCandidates.map((c, i) => (
                       <td key={i} style={{ padding: '10px 12px', textAlign: 'center', fontSize: '12px' }}>
-                        {c.crop.root_health_grade || 'Grade A+'}
+                        {c.crop.root_health_grade || t('ff_gradeAPlus')}
                       </td>
                     ))}
                   </tr>
 
                   <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                    <td style={{ padding: '10px 12px', fontWeight: '700', color: '#334155' }}>Match Score</td>
+                    <td style={{ padding: '10px 12px', fontWeight: '700', color: '#334155' }}>{t('ff_matchScore')}</td>
                     {comparedCandidates.map((c, i) => (
                       <td key={i} style={{ padding: '10px 12px', textAlign: 'center', fontWeight: '800', color: '#7c3aed' }}>
-                        {c.score}% Match
+                        {t('ff_matchScoreBadge', { score: c.score })}
                       </td>
                     ))}
                   </tr>
 
                   <tr>
-                    <td style={{ padding: '16px 12px', fontWeight: '700', color: '#334155' }}>Action</td>
+                    <td style={{ padding: '16px 12px', fontWeight: '700', color: '#334155' }}>{t('ff_action')}</td>
                     {comparedCandidates.map((c, i) => (
                       <td key={i} style={{ padding: '16px 12px', textAlign: 'center' }}>
                         <button
@@ -1149,7 +1198,7 @@ export const SmartNurseryRecommendationsView = ({
                           className="btn btn-primary btn-sm"
                           style={{ background: '#059669', borderColor: '#059669', fontWeight: '800', width: '100%' }}
                         >
-                          Book with Escrow
+                          {t('ff_bookWithEscrow')}
                         </button>
                       </td>
                     ))}

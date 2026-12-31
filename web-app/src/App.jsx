@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CartProvider, useCart } from './context/CartContext';
+import { translateText, getAppLanguage } from './services/translator';
 
 // Components
 import { FarmerHomeDashboard } from './components/FarmerHomeDashboard';
@@ -464,7 +465,7 @@ function AppContent() {
           <div className="top-bar">
             <div className="top-bar-left">
               <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#15803d', fontWeight: '700' }}>
-                <ShieldCheck size={16} /> {t('escrowGuarantee')} • ICAR Mother Stock
+                <ShieldCheck size={16} /> {t('escrowGuarantee')} • {t('escrowMotherStockBadge')}
               </span>
             </div>
 
@@ -473,7 +474,23 @@ function AppContent() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Globe size={14} color="#64748b" />
                 <button
+                  onClick={() => setLanguage('en')}
+                  aria-pressed={language === 'en'}
+                  style={{
+                    fontSize: '12px',
+                    fontWeight: language === 'en' ? '800' : '500',
+                    color: language === 'en' ? '#15803d' : '#64748b',
+                    background: language === 'en' ? '#dcfce7' : 'transparent',
+                    padding: '2px 6px',
+                    borderRadius: '4px',
+                  }}
+                >
+                  English
+                </button>
+                <span>•</span>
+                <button
                   onClick={() => setLanguage('mr')}
+                  aria-pressed={language === 'mr'}
                   style={{
                     fontSize: '12px',
                     fontWeight: language === 'mr' ? '800' : '500',
@@ -488,6 +505,7 @@ function AppContent() {
                 <span>•</span>
                 <button
                   onClick={() => setLanguage('hi')}
+                  aria-pressed={language === 'hi'}
                   style={{
                     fontSize: '12px',
                     fontWeight: language === 'hi' ? '800' : '500',
@@ -497,21 +515,7 @@ function AppContent() {
                     borderRadius: '4px',
                   }}
                 >
-                  हिंदी
-                </button>
-                <span>•</span>
-                <button
-                  onClick={() => setLanguage('en')}
-                  style={{
-                    fontSize: '12px',
-                    fontWeight: language === 'en' ? '800' : '500',
-                    color: language === 'en' ? '#15803d' : '#64748b',
-                    background: language === 'en' ? '#dcfce7' : 'transparent',
-                    padding: '2px 6px',
-                    borderRadius: '4px',
-                  }}
-                >
-                  English
+                  हिन्दी
                 </button>
               </div>
             </div>
@@ -545,7 +549,7 @@ function AppContent() {
                     onClick={() => navigateTo('catalog')}
                     className={`nav-item-btn ${currentView === 'catalog' ? 'active' : ''}`}
                   >
-                    <Package size={15} color="#059669" /> {t('marketplace') || 'Marketplace'}
+                    <Package size={15} color="#059669" /> {t('marketplace')}
                   </button>
                   <button
                     onClick={() => navigateTo('nearby_nurseries')}
@@ -577,7 +581,7 @@ function AppContent() {
                     }}
                     className={`nav-item-btn ${currentView === 'seller_dashboard' ? 'active' : ''}`}
                   >
-                    <Store size={15} color="#0284c7" /> My Dashboard
+                    <Store size={15} color="#0284c7" /> {t('myDashboard')}
                   </button>
                   <button
                     onClick={() => {
@@ -586,14 +590,14 @@ function AppContent() {
                     }}
                     className={`nav-item-btn ${currentView === 'profile' ? 'active' : ''}`}
                   >
-                    <User size={15} color="#0284c7" /> Profile
+                    <User size={15} color="#0284c7" /> {t('profile')}
                   </button>
                   <button
                     onClick={handleLogout}
                     className="nav-item-btn"
                     style={{ color: '#dc2626', display: 'flex', alignItems: 'center', gap: '6px' }}
                   >
-                    <LogOut size={15} color="#dc2626" /> Logout
+                    <LogOut size={15} color="#dc2626" /> {t('logout')}
                   </button>
                 </>
               )}
@@ -610,7 +614,7 @@ function AppContent() {
                     onClick={() => navigateTo('home')}
                     className={`nav-item-btn ${currentView === 'home' ? 'active' : ''}`}
                   >
-                    <Sprout size={15} color="#15803d" /> {t('farmerDashboard') || 'Farmer Dashboard'}
+                    <Sprout size={15} color="#15803d" /> {t('farmerDashboard')}
                   </button>
                   <button
                     onClick={() => navigateTo('catalog')}
@@ -692,7 +696,7 @@ function AppContent() {
                   }}
                 >
                   <Sprout size={16} />
-                  <span>My Dashboard</span>
+                  <span>{t('myDashboard')}</span>
                 </button>
               )}
 
@@ -761,7 +765,7 @@ function AppContent() {
                       {user.name ? (String(user.name)).trim()[0]?.toUpperCase() : 'U'}
                     </div>
                     <span style={{ fontSize: '13px', fontWeight: '700' }}>
-                      {user.name ? String(user.name).split(' ')[0] : 'User'}
+                      {user.name ? String(user.name).split(' ')[0] : t('userFallback')}
                     </span>
                     <ChevronDown
                       size={14}
@@ -792,7 +796,7 @@ function AppContent() {
                       {/* User Info Header */}
                       <div style={{ padding: '10px 12px', borderBottom: '1px solid #f1f5f9', marginBottom: '6px' }}>
                         <div style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {user.business_name || user.name || 'User'}
+                          {user.business_name || user.name || t('userFallback')}
                         </div>
                         <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
                           {user.phone || user.email || ''}
@@ -802,20 +806,20 @@ function AppContent() {
                             className={`badge ${getUserRole() === 'nursery_owner' ? 'badge-green' : getUserRole() === 'seller' ? 'badge-blue' : 'badge-green'}`}
                             style={{ fontSize: '10px', textTransform: 'capitalize' }}
                           >
-                            {getUserRole() === 'nursery_owner' ? 'Nursery Owner' : getUserRole() === 'seller' ? 'Agri Retailer' : 'Farmer'}
+                            {t(getUserRole() === 'nursery_owner' ? 'roleNurseryOwner' : getUserRole() === 'seller' ? 'roleSeller' : 'roleFarmer')}
                           </span>
                         </div>
                       </div>
 
-                      {/* Multi-role Workspace Switcher */}
-                      {user.roles && user.roles.length > 0 && (
+                      {/* Multi-role Workspace Switcher - Only shown when user has more than 1 role */}
+                      {user.roles && user.roles.length > 1 && (
                         <div style={{ padding: '6px 12px', borderBottom: '1px solid #f1f5f9', marginBottom: '6px' }}>
                           <div style={{ fontSize: '10.5px', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>
-                            Workspaces / कार्यक्षेत्र
+                            {t('workspaces')}
                           </div>
                           {user.roles.map((r) => {
                             const isActive = getUserRole() === r.role || (user.role === r.role);
-                            const roleTitle = r.role === 'nursery_owner' ? 'Nursery Owner' : r.role === 'seller' ? 'Agri Retailer' : r.role === 'admin' ? 'Admin' : 'Farmer';
+                            const roleTitle = t(r.role === 'nursery_owner' ? 'roleNurseryOwner' : r.role === 'seller' ? 'roleSeller' : r.role === 'admin' ? 'roleAdmin' : 'roleFarmer');
                             return (
                               <button
                                 key={r.role}
@@ -838,7 +842,7 @@ function AppContent() {
                                   {isActive ? '✓ ' : ''}{roleTitle}
                                 </span>
                                 {!r.is_profile_completed ? (
-                                  <span style={{ fontSize: '9.5px', background: '#fef3c7', color: '#b45309', padding: '2px 6px', borderRadius: '4px', fontWeight: '800' }}>नोंदणी करा</span>
+                                  <span style={{ fontSize: '9.5px', background: '#fef3c7', color: '#b45309', padding: '2px 6px', borderRadius: '4px', fontWeight: '800' }}>{t('completeSetup')}</span>
                                 ) : null}
                               </button>
                             );
@@ -858,7 +862,7 @@ function AppContent() {
                             style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 12px', borderRadius: '8px', border: 'none', background: currentView === 'nursery_dashboard' ? '#ecfdf5' : 'transparent', color: '#059669', fontSize: '13px', fontWeight: '700', cursor: 'pointer', textAlign: 'left' }}
                           >
                             <Sprout size={16} color="#059669" />
-                            <span>My Nursery Dashboard</span>
+                            <span>{t('nurseryDashboard')}</span>
                           </button>
                           <button
                             onClick={() => {
@@ -869,7 +873,7 @@ function AppContent() {
                             style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 12px', borderRadius: '8px', border: 'none', background: currentView === 'landing' ? '#f0fdf4' : 'transparent', color: '#334155', fontSize: '13px', fontWeight: '600', cursor: 'pointer', textAlign: 'left' }}
                           >
                             <Store size={16} color="#64748b" />
-                            <span>Public Marketplace</span>
+                            <span>{t('publicMarketplace')}</span>
                           </button>
                         </>
                       )}
@@ -887,7 +891,7 @@ function AppContent() {
                             style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 12px', borderRadius: '8px', border: 'none', background: currentView === 'seller_dashboard' ? '#f0f9ff' : 'transparent', color: '#0284c7', fontSize: '13px', fontWeight: '700', cursor: 'pointer', textAlign: 'left' }}
                           >
                             <Store size={16} color="#0284c7" />
-                            <span>My Dashboard</span>
+                            <span>{t('myDashboard')}</span>
                           </button>
                           <button
                             onClick={() => {
@@ -899,7 +903,7 @@ function AppContent() {
                             style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 12px', borderRadius: '8px', border: 'none', background: currentView === 'profile' ? '#f0f9ff' : 'transparent', color: '#0284c7', fontSize: '13px', fontWeight: '700', cursor: 'pointer', textAlign: 'left' }}
                           >
                             <User size={16} color="#0284c7" />
-                            <span>Profile</span>
+                            <span>{t('profile')}</span>
                           </button>
                         </>
                       )}
@@ -916,7 +920,7 @@ function AppContent() {
                             style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 12px', borderRadius: '8px', border: 'none', background: currentView === 'home' ? '#f0fdf4' : 'transparent', color: '#15803d', fontSize: '13px', fontWeight: '700', cursor: 'pointer', textAlign: 'left' }}
                           >
                             <Sprout size={16} color="#15803d" />
-                            <span>Farmer Dashboard</span>
+                            <span>{t('farmerDashboard')}</span>
                           </button>
                           <button
                             onClick={() => {
@@ -927,7 +931,7 @@ function AppContent() {
                             style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 12px', borderRadius: '8px', border: 'none', background: currentView === 'profile' ? '#f0fdf4' : 'transparent', color: currentView === 'profile' ? '#15803d' : '#334155', fontSize: '13px', fontWeight: '600', cursor: 'pointer', textAlign: 'left' }}
                           >
                             <User size={16} color={currentView === 'profile' ? '#15803d' : '#64748b'} />
-                            <span>{t('profile') || 'My Profile'}</span>
+                            <span>{t('profile')}</span>
                           </button>
                           <button
                             onClick={() => {
@@ -938,7 +942,7 @@ function AppContent() {
                             style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 12px', borderRadius: '8px', border: 'none', background: currentView === 'my_orders' ? '#f0fdf4' : 'transparent', color: currentView === 'my_orders' ? '#15803d' : '#334155', fontSize: '13px', fontWeight: '600', cursor: 'pointer', textAlign: 'left' }}
                           >
                             <Package size={16} color={currentView === 'my_orders' ? '#15803d' : '#64748b'} />
-                            <span>{t('myOrders') || 'My Orders'}</span>
+                            <span>{t('myOrders')}</span>
                           </button>
                           <button
                             onClick={() => {
@@ -949,7 +953,7 @@ function AppContent() {
                             style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 12px', borderRadius: '8px', border: 'none', background: currentView === 'landing' ? '#f0fdf4' : 'transparent', color: '#334155', fontSize: '13px', fontWeight: '600', cursor: 'pointer', textAlign: 'left' }}
                           >
                             <Store size={16} color="#64748b" />
-                            <span>Public Marketplace</span>
+                            <span>{t('publicMarketplace')}</span>
                           </button>
                         </>
                       )}
@@ -977,7 +981,7 @@ function AppContent() {
                         }}
                       >
                         <LogOut size={16} color="#dc2626" />
-                        <span>{t('logout') || 'Logout'}</span>
+                        <span>{t('logout')}</span>
                       </button>
                     </div>
                   )}
@@ -990,14 +994,14 @@ function AppContent() {
                     style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
                   >
                     <User size={15} />
-                    <span>{t('login') || 'Sign In'}</span>
+                    <span>{t('login')}</span>
                   </button>
                   <button
                     onClick={() => navigateTo('role_selection')}
                     className="btn btn-primary btn-sm"
                     style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
                   >
-                    <span>{t('getStarted') || 'Get Started'}</span>
+                    <span>{t('getStarted')}</span>
                     <ArrowRight size={14} />
                   </button>
                 </div>
@@ -1294,7 +1298,7 @@ function AppContent() {
               </h4>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13px', color: '#64748b' }}>
                 <span>{t('kisanHelpline')}</span>
-                <span>Email: <strong>support@krushilink.gov.in</strong></span>
+                <span>{t('emailLabel')}: <strong>support@krushilink.gov.in</strong></span>
                 <span>{t('escrowBankProtected')}</span>
                 <span className="badge badge-green" style={{ width: 'fit-content', marginTop: '6px' }}>
                   {t('icarNscRecognized')}
@@ -1381,10 +1385,10 @@ class ErrorBoundary extends React.Component {
               ⚠️
             </div>
             <h2 style={{ fontSize: '20px', fontWeight: '700', color: '#0f172a', marginBottom: '8px' }}>
-              Application Recovery
+              {translateText('appRecoveryTitle', getAppLanguage())}
             </h2>
             <p style={{ fontSize: '14px', color: '#64748b', lineHeight: '1.5', marginBottom: '16px' }}>
-              We encountered an unexpected interface issue. Click below to safely restore your session and return to KrushiLink Home.
+              {translateText('appRecoveryDesc', getAppLanguage())}
             </p>
             {this.state.error && (
               <div style={{ textAlign: 'left', background: '#fee2e2', color: '#991b1b', padding: '10px 14px', borderRadius: '8px', fontSize: '12px', marginBottom: '16px', overflowX: 'auto', fontFamily: 'monospace' }}>
@@ -1395,7 +1399,7 @@ class ErrorBoundary extends React.Component {
               onClick={this.handleReset}
               style={{ background: '#15803d', color: '#ffffff', border: 'none', borderRadius: '8px', padding: '10px 20px', fontSize: '14px', fontWeight: '600', cursor: 'pointer' }}
             >
-              Restore & Reload Home
+              {translateText('restoreReloadHome', getAppLanguage())}
             </button>
           </div>
         </div>

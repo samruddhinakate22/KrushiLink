@@ -39,7 +39,7 @@ export const NurseryRegistrationView = ({
   isExtension = false,
   existingUser = null,
 }) => {
-  const { register, addRole, verifyOtp, sendOtp, language, setLanguage, t } = useAuth();
+  const { register, addRole, verifyOtp, sendOtp, language, setLanguage, t, tLocation, tError } = useAuth();
 
   // Owner & Account - auto-filled if isExtension
   const [ownerName, setOwnerName] = useState(existingUser?.name || '');
@@ -165,10 +165,10 @@ export const NurseryRegistrationView = ({
     if (/[0-9]/.test(password)) score += 25;
     if (/[!@#$%^&*(),.?":{}|<>]/.test(password)) score += 25;
 
-    if (score <= 25) return { label: 'Weak / कमकुवत', percent: 25, color: '#ef4444' };
-    if (score <= 50) return { label: 'Fair / मध्यम', percent: 50, color: '#f59e0b' };
-    if (score <= 75) return { label: 'Good / चांगले', percent: 75, color: '#3b82f6' };
-    return { label: 'Strong / मजबूत', percent: 100, color: '#10b981' };
+    if (score <= 25) return { label: t('auth_pwWeak'), percent: 25, color: '#ef4444' };
+    if (score <= 50) return { label: t('auth_pwFair'), percent: 50, color: '#f59e0b' };
+    if (score <= 75) return { label: t('auth_pwGood'), percent: 75, color: '#3b82f6' };
+    return { label: t('auth_pwStrong'), percent: 100, color: '#10b981' };
   };
 
   const strength = getPasswordStrength();
@@ -188,15 +188,15 @@ export const NurseryRegistrationView = ({
 
     if (isExtension) {
       if (!nurseryName.trim()) {
-        setErrorMessage('Please enter Nursery Legal Name / रोपवाटिकेचे नाव प्रविष्ट करा.');
+        setErrorMessage(t('auth_errNurseryNameRequired'));
         return;
       }
       if (!licenseNo.trim()) {
-        setErrorMessage('Please enter MahaAgri Nursery License or Horticulture Registration Number.');
+        setErrorMessage(t('auth_errNurseryLicenseRequired'));
         return;
       }
       if (!nurseryAddress.trim()) {
-        setErrorMessage('Please enter Nursery Physical Address / रोपवाटिकेचा पत्ता प्रविष्ट करा.');
+        setErrorMessage(t('auth_errNurseryAddressRequired'));
         return;
       }
       setIsSubmitting(true);
@@ -220,10 +220,10 @@ export const NurseryRegistrationView = ({
         if (res.success || res.user) {
           if (onSuccessRegister) onSuccessRegister('nursery_owner');
         } else {
-          setErrorMessage(res.message || 'Failed to complete nursery setup.');
+          setErrorMessage(res.message ? tError(res.message) : t('auth_errNurserySetupFailed'));
         }
       } catch (err) {
-        setErrorMessage(err.message || 'Failed to complete nursery setup.');
+        setErrorMessage(err?.message ? tError(err) : t('auth_errNurserySetupFailed'));
       } finally {
         setIsSubmitting(false);
       }
@@ -231,97 +231,95 @@ export const NurseryRegistrationView = ({
     }
 
     if (!ownerName.trim()) {
-      setErrorMessage("Please enter Nursery Owner's Full Name / रोपवाटिका मालकाचे नाव प्रविष्ट करा.");
+      setErrorMessage(t('auth_errNurseryOwnerNameRequired'));
       return;
     }
 
     const cleanPhone = phone.replace(/\D/g, '');
     if (cleanPhone.length !== 10 || !/^[6-9]\d{9}$/.test(cleanPhone)) {
-      setErrorMessage('Please enter a strictly 10-digit mobile number starting with 6, 7, 8, or 9.');
+      setErrorMessage(`${t('auth_errMobile10Digits')} ${t('auth_errMobileStartDigit')}`);
       return;
     }
 
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail) {
-      setErrorMessage('Registered Email is required. All verification OTPs are dispatched strictly to email.');
+      setErrorMessage(t('auth_errEmailCompulsory'));
       return;
     }
     const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
     if (!emailRegex.test(cleanEmail)) {
-      setErrorMessage('Please enter a valid email address format.');
+      setErrorMessage(t('auth_errInvalidEmailFormat'));
       return;
     }
     const domain = cleanEmail.split('@')[1];
     if (!ALLOWED_PERSONAL_DOMAINS.includes(domain)) {
-      setErrorMessage(
-        `Work/professional email domain '@${domain}' is not allowed. Please enter your personal email address (@gmail.com, @yahoo.com, etc.).`
-      );
+      setErrorMessage(t('auth_errWorkEmailNotAllowed', { domain }));
       return;
     }
 
     if (password.length < 8) {
-      setErrorMessage('Password must be at least 8 characters long.');
+      setErrorMessage(t('auth_errPwMinLength'));
       return;
     }
     if (!/[A-Z]/.test(password)) {
-      setErrorMessage('Password must contain at least one uppercase letter (A-Z).');
+      setErrorMessage(t('auth_errPwUppercase'));
       return;
     }
     if (!/[a-z]/.test(password)) {
-      setErrorMessage('Password must contain at least one lowercase letter (a-z).');
+      setErrorMessage(t('auth_errPwLowercase'));
       return;
     }
     if (!/[0-9]/.test(password)) {
-      setErrorMessage('Password must contain at least one number (0-9).');
+      setErrorMessage(t('auth_errPwNumber'));
       return;
     }
     if (!/[!@#$%^&*(),.?":{}|<>]/.test(password)) {
-      setErrorMessage('Password must contain at least one special symbol (!@#$%^&*).');
+      setErrorMessage(t('auth_errPwSymbol'));
       return;
     }
 
     if (password !== confirmPassword) {
-      setErrorMessage('Passwords do not match / पासवर्ड जुळत नाहीत.');
+      setErrorMessage(t('auth_errPwMismatch'));
       return;
     }
 
     if (!nurseryName.trim()) {
-      setErrorMessage('Please enter Nursery Legal Name / रोपवाटिकेचे नाव प्रविष्ट करा.');
+      setErrorMessage(t('auth_errNurseryNameRequired'));
       return;
     }
 
     if (!licenseNo.trim()) {
-      setErrorMessage('Please enter MahaAgri Nursery License or Horticulture Registration Number.');
+      setErrorMessage(t('auth_errNurseryLicenseRequired'));
       return;
     }
 
     if (!nurseryAddress.trim()) {
-      setErrorMessage('Please enter Nursery Physical Address / रोपवाटिकेचा पत्ता प्रविष्ट करा.');
+      setErrorMessage(t('auth_errNurseryAddressRequired'));
       return;
     }
 
     if (!stateName.trim()) {
-      setErrorMessage('Please select State / कृपया राज्य निवडा.');
+      setErrorMessage(t('auth_errSelectState'));
       return;
     }
 
     if (!district.trim()) {
-      setErrorMessage('Please select District / कृपया जिल्हा निवडा.');
+      setErrorMessage(t('auth_errSelectDistrict'));
       return;
     }
 
     if (pincode.trim().length !== 6) {
-      setErrorMessage('Please enter a valid 6-digit PIN code / वैध ६-अंकी पिन कोड प्रविष्ट करा.');
+      setErrorMessage(t('auth_errValidPincode'));
       return;
     }
 
     if (!villageTaluka.trim()) {
-      setErrorMessage('Please select or enter Village or Taluka / गाव किंवा तालुका निवडा.');
+      setErrorMessage(t('auth_errSelectVillage'));
       return;
     }
 
     if (!agreedTerms) {
-      setErrorMessage('Please agree to MahaAgri Mother Stock Certification & Escrow Protocol.');
+      setErrorMessage(t('auth_errNurseryTerms'));
       return;
     }
 
@@ -357,10 +355,10 @@ export const NurseryRegistrationView = ({
         setOtpError('');
         setOtpModalVisible(true);
       } else {
-        setErrorMessage(res.message || 'Nursery Registration failed. Please check details.');
+        setErrorMessage(res.message ? tError(res.message) : t('auth_errNurseryRegFailed'));
       }
     } catch (err) {
-      setErrorMessage(err.message || 'Nursery Registration failed. Please check details.');
+      setErrorMessage(err?.message ? tError(err) : t('auth_errNurseryRegFailed'));
     } finally {
       setIsSubmitting(false);
     }
@@ -369,7 +367,7 @@ export const NurseryRegistrationView = ({
   const handleVerifyOtp = async () => {
     const cleaned = enteredOtp.trim();
     if (!/^\d{6}$/.test(cleaned)) {
-      setOtpError('Please enter the complete 6-digit OTP code.');
+      setOtpError(t('auth_errEnter6DigitOtp'));
       return;
     }
     setOtpError('');
@@ -384,10 +382,10 @@ export const NurseryRegistrationView = ({
           onGoToLogin();
         }
       } else {
-        setOtpError(res.message || 'Invalid or expired OTP. Please try again.');
+        setOtpError(res.message ? tError(res.message) : t('auth_errInvalidOtp'));
       }
     } catch (err) {
-      setOtpError(err?.message || 'OTP verification failed.');
+      setOtpError(err?.message ? tError(err) : t('auth_errOtpVerifyFailed'));
     } finally {
       setOtpLoading(false);
     }
@@ -402,7 +400,7 @@ export const NurseryRegistrationView = ({
       setOtpTimer(45);
       setEnteredOtp('');
     } catch (err) {
-      setOtpError(err?.message || 'Failed to resend OTP.');
+      setOtpError(err?.message ? tError(err) : t('auth_errOtpResendFailed'));
     } finally {
       setOtpLoading(false);
     }
@@ -455,7 +453,7 @@ export const NurseryRegistrationView = ({
               cursor: 'pointer',
               color: '#0f172a',
             }}
-            title="Back to Role Selection"
+            title={t('auth_backToRoleSelection')}
           >
             <ArrowLeft size={20} />
           </button>
@@ -480,7 +478,7 @@ export const NurseryRegistrationView = ({
                 KrushiLink
               </div>
               <div style={{ fontSize: '11px', fontWeight: '700', color: '#d97706' }}>
-                प्रमाणित रोपवाटिका नोंदणी / Nursery Owner
+                {t('auth_nurseryRegBadge')}
               </div>
             </div>
           </div>
@@ -508,7 +506,7 @@ export const NurseryRegistrationView = ({
                 color: language === 'en' ? '#ffffff' : '#92400e',
               }}
             >
-              EN
+              English
             </button>
             <button
               onClick={() => setLanguage('mr')}
@@ -538,7 +536,7 @@ export const NurseryRegistrationView = ({
                 color: language === 'hi' ? '#ffffff' : '#92400e',
               }}
             >
-              हिंदी
+              हिन्दी
             </button>
           </div>
         </div>
@@ -593,18 +591,18 @@ export const NurseryRegistrationView = ({
                 borderRadius: '20px',
               }}
             >
-              MahaAgri Grafts • Nursery Owner
+              {t('auth_nurseryModeTag')}
             </span>
           </div>
 
           <h1 style={{ fontSize: '24px', fontWeight: '900', color: '#0f172a', margin: '0 0 6px 0' }}>
-            Register Certified Plant Nursery
+            {t('auth_nurseryRegTitle')}
           </h1>
           <div style={{ fontSize: '15px', fontWeight: '700', color: '#d97706', marginBottom: '6px' }}>
-            प्रमाणित रोपवाटिका मालक नोंदणी
+            {t('auth_nurseryRegAccent')}
           </div>
           <p style={{ fontSize: '13px', color: '#64748b', margin: 0, lineHeight: '1.5' }}>
-            List authenticated saplings, ICAR grafted fruit varieties, and polyhouse seedlings with advance booking and escrow security.
+            {t('auth_nurseryRegDesc')}
           </p>
         </div>
 
@@ -658,13 +656,13 @@ export const NurseryRegistrationView = ({
                 gap: '8px',
               }}
             >
-              <User size={16} /> 1. Nursery Owner Details / मालकाची माहिती
+              <User size={16} /> {t('auth_secNurseryOwnerDetails')}
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
-                  Owner Full Name / रोपवाटिका मालकाचे नाव <span style={{ color: '#dc2626' }}>*</span>
+                  {t('auth_ownerFullName')} <span style={{ color: '#dc2626' }}>*</span>
                 </label>
                 <div style={{ position: 'relative' }}>
                   <User size={17} color="#94a3b8" style={{ position: 'absolute', left: '12px', top: '13px' }} />
@@ -691,7 +689,7 @@ export const NurseryRegistrationView = ({
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
-                    Contact Mobile Number / मोबाईल नंबर <span style={{ color: '#dc2626' }}>*</span>
+                    {t('auth_contactMobile')} <span style={{ color: '#dc2626' }}>*</span>
                   </label>
                   <div style={{ position: 'relative' }}>
                     <Phone size={17} color="#94a3b8" style={{ position: 'absolute', left: '12px', top: '13px' }} />
@@ -717,7 +715,7 @@ export const NurseryRegistrationView = ({
 
                 <div>
                   <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
-                    Registered Email / ई-मेल पत्ता <span style={{ color: '#dc2626' }}>*</span>
+                    {t('auth_registeredEmail')} <span style={{ color: '#dc2626' }}>*</span>
                   </label>
                   <div style={{ position: 'relative' }}>
                     <Mail size={17} color="#94a3b8" style={{ position: 'absolute', left: '12px', top: '13px' }} />
@@ -740,7 +738,7 @@ export const NurseryRegistrationView = ({
                     />
                   </div>
                   <span style={{ fontSize: '11px', color: '#d97706', marginTop: '4px', display: 'block' }}>
-                    Verification OTP will be dispatched to this email address
+                    {t('auth_otpEmailHelper')}
                   </span>
                 </div>
               </div>
@@ -766,13 +764,13 @@ export const NurseryRegistrationView = ({
                     gap: '8px',
                   }}
                 >
-                  <Lock size={16} /> 2. Security & Password / पासवर्ड सुरक्षा
+                  <Lock size={16} /> {t('auth_secSecurityPassword')}
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
-                      Create Password / पासवर्ड तयार करा <span style={{ color: '#dc2626' }}>*</span>
+                      {t('auth_createPassword')} <span style={{ color: '#dc2626' }}>*</span>
                     </label>
                     <div style={{ position: 'relative' }}>
                       <Lock size={17} color="#94a3b8" style={{ position: 'absolute', left: '12px', top: '13px' }} />
@@ -813,7 +811,7 @@ export const NurseryRegistrationView = ({
                     {password && (
                       <div style={{ marginTop: '8px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', marginBottom: '3px' }}>
-                          <span style={{ color: '#64748b' }}>Strength:</span>
+                          <span style={{ color: '#64748b' }}>{t('auth_passwordStrength')}</span>
                           <span style={{ fontWeight: '800', color: strength.color }}>{strength.label}</span>
                         </div>
                         <div style={{ width: '100%', height: '4px', backgroundColor: '#e2e8f0', borderRadius: '4px', overflow: 'hidden' }}>
@@ -832,7 +830,7 @@ export const NurseryRegistrationView = ({
 
                   <div>
                     <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
-                      Confirm Password / पासवर्ड पुष्टी करा <span style={{ color: '#dc2626' }}>*</span>
+                      {t('auth_confirmPassword')} <span style={{ color: '#dc2626' }}>*</span>
                     </label>
                     <div style={{ position: 'relative' }}>
                       <Lock size={17} color="#94a3b8" style={{ position: 'absolute', left: '12px', top: '13px' }} />
@@ -871,7 +869,7 @@ export const NurseryRegistrationView = ({
                     </div>
                     {passwordsMatch && (
                       <span style={{ fontSize: '11px', color: '#10b981', fontWeight: '700', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <Check size={12} /> Passwords match / पासवर्ड जुळले
+                        <Check size={12} /> {t('auth_passwordsMatch')}
                       </span>
                     )}
                   </div>
@@ -896,13 +894,13 @@ export const NurseryRegistrationView = ({
                 gap: '8px',
               }}
             >
-              <Award size={16} /> 3. Nursery Licensing & Specialization / रोपवाटिका तपशील
+              <Award size={16} /> {t('auth_secNurseryDetails')}
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px', marginBottom: '16px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
-                  Nursery Legal Name / रोपवाटिकेचे नाव <span style={{ color: '#dc2626' }}>*</span>
+                  {t('auth_nurseryLegalName')} <span style={{ color: '#dc2626' }}>*</span>
                 </label>
                 <input
                   type="text"
@@ -925,7 +923,7 @@ export const NurseryRegistrationView = ({
 
               <div>
                 <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
-                  MahaAgri / Hort License No. / परवाना क्रमांक <span style={{ color: '#dc2626' }}>*</span>
+                  {t('auth_nurseryLicenseNo')} <span style={{ color: '#dc2626' }}>*</span>
                 </label>
                 <input
                   type="text"
@@ -950,7 +948,7 @@ export const NurseryRegistrationView = ({
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px', marginBottom: '16px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
-                  Propagation Area / क्षेत्र (Polyhouse / Net-shed)
+                  {t('auth_propagationArea')}
                 </label>
                 <input
                   type="text"
@@ -988,13 +986,13 @@ export const NurseryRegistrationView = ({
                 gap: '8px',
               }}
             >
-              <MapPin size={16} /> 4. Nursery Location & Pickup Point / रोपवाटिका पत्ता
+              <MapPin size={16} /> {t('auth_secNurseryLocation')}
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px', marginBottom: '14px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
-                  State / राज्य <span style={{ color: '#dc2626' }}>*</span>
+                  {t('state')} <span style={{ color: '#dc2626' }}>*</span>
                 </label>
                 <select
                   value={stateName}
@@ -1018,7 +1016,7 @@ export const NurseryRegistrationView = ({
                 >
                   {SUPPORTED_STATES.map((s) => (
                     <option key={s} value={s}>
-                      {s}
+                      {tLocation(s)}
                     </option>
                   ))}
                 </select>
@@ -1026,7 +1024,7 @@ export const NurseryRegistrationView = ({
 
               <div>
                 <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
-                  PIN Code / पिन कोड <span style={{ color: '#dc2626' }}>*</span>
+                  {t('pincode')} <span style={{ color: '#dc2626' }}>*</span>
                 </label>
                 <div style={{ position: 'relative' }}>
                   <input
@@ -1057,7 +1055,7 @@ export const NurseryRegistrationView = ({
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px', marginBottom: '14px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
-                  District / जिल्हा <span style={{ color: '#dc2626' }}>*</span>
+                  {t('district')} <span style={{ color: '#dc2626' }}>*</span>
                 </label>
                 <select
                   value={district}
@@ -1075,10 +1073,10 @@ export const NurseryRegistrationView = ({
                     cursor: 'pointer',
                   }}
                 >
-                  <option value="">Select District / जिल्हा निवडा</option>
+                  <option value="">{t('selectDistrict')}</option>
                   {availableDistricts.map((d) => (
                     <option key={d} value={d}>
-                      {d}
+                      {tLocation(d)}
                     </option>
                   ))}
                 </select>
@@ -1086,7 +1084,7 @@ export const NurseryRegistrationView = ({
 
               <div>
                 <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
-                  Village or Taluka / गाव किंवा तालुका <span style={{ color: '#dc2626' }}>*</span>
+                  {t('auth_villageOrTaluka')} <span style={{ color: '#dc2626' }}>*</span>
                 </label>
                 {villageOptions.length > 0 && !isCustomVillage ? (
                   <div style={{ display: 'flex', gap: '8px' }}>
@@ -1105,7 +1103,7 @@ export const NurseryRegistrationView = ({
                         cursor: 'pointer',
                       }}
                     >
-                      <option value="">Select Village/Taluka</option>
+                      <option value="">{t('auth_selectVillageTaluka')}</option>
                       {villageOptions.map((v) => (
                         <option key={v} value={v}>
                           {v}
@@ -1125,7 +1123,7 @@ export const NurseryRegistrationView = ({
                         cursor: 'pointer',
                       }}
                     >
-                      Other
+                      {t('auth_otherBtn')}
                     </button>
                   </div>
                 ) : (
@@ -1160,7 +1158,7 @@ export const NurseryRegistrationView = ({
                           cursor: 'pointer',
                         }}
                       >
-                        List
+                        {t('auth_listBtn')}
                       </button>
                     )}
                   </div>
@@ -1170,7 +1168,7 @@ export const NurseryRegistrationView = ({
 
             <div>
               <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
-                Nursery Farm Full Address / रोपवाटिकेचा संपूर्ण पत्ता (Gat No. / Highway Landmark) <span style={{ color: '#dc2626' }}>*</span>
+                {t('auth_nurseryAddressLabel')} <span style={{ color: '#dc2626' }}>*</span>
               </label>
               <textarea
                 value={nurseryAddress}
@@ -1209,7 +1207,7 @@ export const NurseryRegistrationView = ({
           >
             <ShieldCheck size={18} color="#b45309" style={{ flexShrink: 0, marginTop: '2px' }} />
             <div style={{ fontSize: '12px', color: '#92400e', lineHeight: '1.5' }}>
-              <strong>MahaAgri Mother Stock Protocol:</strong> All nursery plant listings undergo root-health and mother orchard authentication before sapling dispatch escrow payments are released.
+              <strong>{t('auth_nurseryProtocolTitle')}</strong> {t('auth_nurseryProtocolDesc')}
             </div>
           </div>
 
@@ -1233,7 +1231,7 @@ export const NurseryRegistrationView = ({
                 style={{ width: '18px', height: '18px', marginTop: '2px', accentColor: '#d97706' }}
               />
               <span>
-                I certify true mother stock orchard pedigree and agree to the <strong>KrushiLink Nursery Escrow Protocol</strong> and Phytosanitary regulations. / मी मातृवृक्ष व सर्व अटी मान्य करतो.
+                {t('auth_nurseryTermsPrefix')} <strong>{t('auth_nurseryTermsLink')}</strong>{t('auth_nurseryTermsSuffix')}
               </span>
             </label>
           </div>
@@ -1262,16 +1260,16 @@ export const NurseryRegistrationView = ({
             {isSubmitting ? (
               <>
                 <Loader2 size={18} className="animate-spin" />
-                <span>{isExtension ? 'Completing Setup...' : 'Registering Certified Nursery...'}</span>
+                <span>{isExtension ? t('auth_completingSetup') : t('auth_registeringNursery')}</span>
               </>
             ) : (
-              <span>{isExtension ? 'Complete Setup & Open Dashboard / नोंदणी पूर्ण करा व डॅशबोर्ड सुरू करा' : 'Register Certified Nursery / रोपवाटिका नोंदणी करा'}</span>
+              <span>{isExtension ? t('auth_completeSetupOpenDash') : t('auth_registerNurseryBtn')}</span>
             )}
           </button>
 
           {/* Already have account */}
           <div style={{ textAlign: 'center', fontSize: '13px', color: '#64748b' }}>
-            Already have an account?{' '}
+            {t('alreadyHaveAccountQuestion')}{' '}
             <button
               type="button"
               onClick={onGoToLogin}
@@ -1284,7 +1282,7 @@ export const NurseryRegistrationView = ({
                 textDecoration: 'underline',
               }}
             >
-              Sign In to Existing Account / लॉगिन करा
+              {t('auth_signInExisting')}
             </button>
           </div>
         </form>
@@ -1355,10 +1353,10 @@ export const NurseryRegistrationView = ({
             </div>
 
             <h3 style={{ fontSize: '20px', fontWeight: '900', color: '#0f172a', margin: '0 0 6px 0' }}>
-              Verify Nursery Email
+              {t('auth_verifyNurseryEmail')}
             </h3>
             <p style={{ fontSize: '13px', color: '#64748b', margin: '0 0 20px 0', lineHeight: '1.45' }}>
-              We have dispatched a 6-digit verification code to <br />
+              {t('auth_otpDispatchedTo')} <br />
               <strong style={{ color: '#0f172a' }}>{activeIdentifier}</strong>
             </p>
 
@@ -1423,13 +1421,13 @@ export const NurseryRegistrationView = ({
                 marginBottom: '14px',
               }}
             >
-              {otpLoading ? <Loader2 size={18} className="animate-spin" /> : <span>Verify & Continue / पडताळणी करा</span>}
+              {otpLoading ? <Loader2 size={18} className="animate-spin" /> : <span>{t('auth_verifyAndContinue')}</span>}
             </button>
 
             <div style={{ fontSize: '12.5px', color: '#64748b' }}>
-              Didn't receive code?{' '}
+              {t('auth_didntReceiveCode')}{' '}
               {otpTimer > 0 ? (
-                <span style={{ fontWeight: '700', color: '#d97706' }}>Resend in {otpTimer}s</span>
+                <span style={{ fontWeight: '700', color: '#d97706' }}>{t('auth_resendInSec', { seconds: otpTimer })}</span>
               ) : (
                 <button
                   type="button"
@@ -1443,7 +1441,7 @@ export const NurseryRegistrationView = ({
                     textDecoration: 'underline',
                   }}
                 >
-                  Resend OTP / पुन्हा पाठवा
+                  {t('resendCodeBtn')}
                 </button>
               )}
             </div>

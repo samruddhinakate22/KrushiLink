@@ -6,7 +6,7 @@ import { KrushiLinkLogo } from './KrushiLinkLogo';
 import { LoginScreenView } from './LoginScreenView';
 
 export const AuthModals = ({ isOpen, onClose, initialMode = 'login', onSuccess }) => {
-  const { loginPassword, register, t } = useAuth();
+  const { loginPassword, register, t, tError } = useAuth();
   const [mode, setMode] = useState(initialMode); // 'login', 'register'
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -43,7 +43,7 @@ export const AuthModals = ({ isOpen, onClose, initialMode = 'login', onSuccess }
         if (onSuccess) onSuccess(res.user);
       }
     } catch (err) {
-      setError(err.message || 'Registration failed.');
+      setError(tError(err));
     } finally {
       setLoading(false);
     }
@@ -70,7 +70,7 @@ export const AuthModals = ({ isOpen, onClose, initialMode = 'login', onSuccess }
             onBack={onClose}
             onGoToSignUp={() => setMode('register')}
             onGoToForgotPassword={() => {
-              alert('Please contact KrushiLink Kisan Helpline 1800-233-0244 for instantaneous password reset PIN verification.');
+              alert(t('kisanHelpline'));
             }}
             onSuccessLogin={(userRole) => {
               onClose();
@@ -85,10 +85,10 @@ export const AuthModals = ({ isOpen, onClose, initialMode = 'login', onSuccess }
                   <KrushiLinkLogo showSubtitle={false} />
                 </div>
                 <h3 className="modal-title">
-                  Create Account / नवीन नोंदणी
+                  {t('signup')}
                 </h3>
                 <p style={{ fontSize: '12px', color: '#64748b' }}>
-                  KrushiLink Agrarian Registration • Verified & Encrypted
+                  {t('tagline')}
                 </p>
               </div>
               <button className="modal-close-btn" onClick={onClose}>
@@ -115,8 +115,8 @@ export const AuthModals = ({ isOpen, onClose, initialMode = 'login', onSuccess }
                   textAlign: 'center',
                 }}
               >
-                <div style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a' }}>🌾 Farmer / शेतकरी</div>
-                <div style={{ fontSize: '11px', color: '#64748b' }}>Buy saplings & inputs</div>
+                <div style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a' }}>🌾 {t('roleFarmer')}</div>
+                <div style={{ fontSize: '11px', color: '#64748b' }}>{t('fruitSaplings')}</div>
               </button>
 
               <button
@@ -130,18 +130,18 @@ export const AuthModals = ({ isOpen, onClose, initialMode = 'login', onSuccess }
                   textAlign: 'center',
                 }}
               >
-                <div style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a' }}>🏪 Nursery / Vendor</div>
-                <div style={{ fontSize: '11px', color: '#64748b' }}>Sell plants & seeds</div>
+                <div style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a' }}>🏪 {t('roleSellerFull')}</div>
+                <div style={{ fontSize: '11px', color: '#64748b' }}>{t('seeds')}</div>
               </button>
             </div>
 
             <div className="form-group">
-              <label className="form-label">Full Name / पूर्ण नाव:</label>
+              <label className="form-label">{t('fullNameLabel')}:</label>
               <input
                 type="text"
                 required
                 className="form-control"
-                placeholder=""
+                placeholder={t('fullNamePlaceholder')}
                 autoComplete="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -149,12 +149,12 @@ export const AuthModals = ({ isOpen, onClose, initialMode = 'login', onSuccess }
             </div>
 
             <div className="form-group">
-              <label className="form-label">Mobile Number / मोबाईल नंबर:</label>
+              <label className="form-label">{t('mobileNumberLabel')}:</label>
               <input
                 type="text"
                 required
                 className="form-control"
-                placeholder=""
+                placeholder={t('mobileNumberPlaceholder')}
                 autoComplete="tel"
                 value={regPhone}
                 onChange={(e) => setRegPhone(e.target.value)}
@@ -162,12 +162,12 @@ export const AuthModals = ({ isOpen, onClose, initialMode = 'login', onSuccess }
             </div>
 
             <div className="form-group">
-              <label className="form-label">Email Address / ईमेल:</label>
+              <label className="form-label">{t('emailLabel')}:</label>
               <input
                 type="email"
                 required
                 className="form-control"
-                placeholder=""
+                placeholder={t('registeredEmailPlaceholder')}
                 autoComplete="email"
                 value={regEmail}
                 onChange={(e) => setRegEmail(e.target.value)}
@@ -175,7 +175,7 @@ export const AuthModals = ({ isOpen, onClose, initialMode = 'login', onSuccess }
             </div>
 
             <div className="form-group">
-              <label className="form-label">Password / पासवर्ड:</label>
+              <label className="form-label">{t('newPasswordLabel')}:</label>
               <input
                 type="password"
                 required
@@ -190,7 +190,7 @@ export const AuthModals = ({ isOpen, onClose, initialMode = 'login', onSuccess }
             {role === 'seller' && (
               <>
                 <div className="form-group">
-                  <label className="form-label">Business / Shop Name:</label>
+                  <label className="form-label">{t('roleAgriShopTitle')}:</label>
                   <input
                     type="text"
                     required
@@ -203,7 +203,7 @@ export const AuthModals = ({ isOpen, onClose, initialMode = 'login', onSuccess }
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">License Number / परवाना क्र.:</label>
+                  <label className="form-label">{t('licenseNo')}:</label>
                   <input
                     type="text"
                     required
@@ -223,17 +223,17 @@ export const AuthModals = ({ isOpen, onClose, initialMode = 'login', onSuccess }
               className="btn btn-primary"
               style={{ width: '100%', marginTop: '12px' }}
             >
-              {loading ? <Loader2 size={16} className="spin" /> : 'Register & Start'}
+              {loading ? <Loader2 size={16} className="spin" /> : t('registerBtn')}
             </button>
 
             <div style={{ textAlign: 'center', marginTop: '16px', fontSize: '13px', color: '#64748b' }}>
-              Already have an account?{' '}
+              {t('alreadyHaveAccountQuestion')}{' '}
               <button
                 type="button"
                 onClick={() => setMode('login')}
                 style={{ color: '#15803d', fontWeight: '700' }}
               >
-                Sign In
+                {t('login')}
               </button>
             </div>
           </form>

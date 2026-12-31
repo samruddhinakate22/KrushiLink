@@ -9,8 +9,22 @@ import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 
 export const FarmerHomeDashboard = ({ onNavigate, onSelectProduct, onSelectNursery }) => {
-  const { selectedDistrict, t } = useAuth();
+  const { selectedDistrict, language, t, tLocation, formatNumber } = useAuth();
   const { addToCart } = useCart();
+
+  const formatUnit = (unit) => {
+    const raw = String(unit || '').trim().toLowerCase();
+    if (!raw || raw === 'unit') return t('fc_unitDefault');
+    if (raw === 'plant' || raw === 'sapling' || raw === 'seedling') return t('fc_unitPlant');
+    if (raw === 'packet' || raw === 'pack' || raw === 'pkt') return t('fc_unitPacket');
+    if (raw === 'bag') return t('fc_unitBag');
+    if (raw === 'bottle') return t('fc_unitBottle');
+    if (raw === 'tray') return t('fc_unitTray');
+    if (raw === 'kg' || raw === 'kilogram') return t('fc_unitKg');
+    if (raw === 'g' || raw === 'gm' || raw === 'gram') return t('fc_unitGram');
+    if (raw === 'l' || raw === 'liter' || raw === 'litre') return t('fc_unitLiter');
+    return unit;
+  };
 
   const [activeCategory, setActiveCategory] = useState('All');
   const [crops, setCrops] = useState([]);
@@ -38,11 +52,11 @@ export const FarmerHomeDashboard = ({ onNavigate, onSelectProduct, onSelectNurse
   };
 
   const categories = [
-    { key: 'All', labelMr: 'सर्व उत्पादने', labelEn: 'All' },
-    { key: 'Fruit Crop', labelMr: 'फळबागा कलमे', labelEn: 'Fruit Crops' },
-    { key: 'Vegetable', labelMr: 'भाजीपाला रोपे', labelEn: 'Vegetables' },
-    { key: 'Seeds', labelMr: 'प्रमाणित बियाणे', labelEn: 'Seeds' },
-    { key: 'Fertilizer', labelMr: 'खते व सूक्ष्म अन्नद्रव्ये', labelEn: 'Fertilizers' },
+    { key: 'All', label: t('fc_catAllProducts') },
+    { key: 'Fruit Crop', label: t('fruitCrops') },
+    { key: 'Vegetable', label: t('vegetables') },
+    { key: 'Seeds', label: t('seeds') },
+    { key: 'Fertilizer', label: t('fertilizers') },
   ];
 
   return (
@@ -52,19 +66,19 @@ export const FarmerHomeDashboard = ({ onNavigate, onSelectProduct, onSelectNurse
         <div className="hero-content">
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
             <span className="badge badge-green" style={{ background: 'rgba(255,255,255,0.2)', color: '#ffffff', fontSize: '12px' }}>
-              <ShieldCheck size={14} /> ICAR & MahaAgri Certified Agrarian Network
+              <ShieldCheck size={14} /> {t('fc_farmerHeroBadge')}
             </span>
             <span className="badge badge-amber" style={{ fontSize: '11px' }}>
-              १००% एस्क्रो सुरक्षा
+              {t('fc_escrowSecurityBadge')}
             </span>
           </div>
 
           <h1 className="hero-title">
-            शेतकऱ्यांसाठी थेट प्रमाणित रोपवाटिका व एस्क्रो सुरक्षित बाजारपेठ
+            {t('fc_farmerHeroTitle')}
           </h1>
 
           <p className="hero-subtitle">
-            Order virus-free certified saplings, hybrid vegetable seedlings, seeds, and nano fertilizers directly from audited government-certified centers with 100% advance deposit escrow protection.
+            {t('fc_farmerHeroSubtitle')}
           </p>
 
           <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
@@ -73,7 +87,7 @@ export const FarmerHomeDashboard = ({ onNavigate, onSelectProduct, onSelectNurse
               className="btn btn-primary btn-lg"
               style={{ background: 'linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)', color: '#ffffff', border: 'none', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 4px 14px rgba(124, 58, 237, 0.35)' }}
             >
-              <Award size={18} color="#fde047" /> Smart Nursery Match (रोपवाटिका जुळणी)
+              <Award size={18} color="#fde047" /> {t('fc_smartNurseryMatch')}
             </button>
 
             <button
@@ -81,7 +95,7 @@ export const FarmerHomeDashboard = ({ onNavigate, onSelectProduct, onSelectNurse
               className="btn btn-accent btn-lg"
               style={{ fontWeight: '800', display: 'flex', alignItems: 'center', gap: '8px' }}
             >
-              <ShoppingBag size={18} /> Explore Catalog & Saplings
+              <ShoppingBag size={18} /> {t('fc_exploreCatalogSaplings')}
             </button>
 
 
@@ -100,8 +114,8 @@ export const FarmerHomeDashboard = ({ onNavigate, onSelectProduct, onSelectNurse
             <Award size={24} />
           </div>
           <div>
-            <h4 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a' }}>Smart Nursery Match</h4>
-            <p style={{ fontSize: '12px', color: '#64748b' }}>Custom stock & budget matching</p>
+            <h4 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a' }}>{t('fc_smartNurseryMatch')}</h4>
+            <p style={{ fontSize: '12px', color: '#64748b' }}>{t('fc_smartMatchDesc')}</p>
           </div>
         </div>
 
@@ -116,8 +130,8 @@ export const FarmerHomeDashboard = ({ onNavigate, onSelectProduct, onSelectNurse
             <MapPin size={24} />
           </div>
           <div>
-            <h4 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a' }}>Nearby Agro Centers</h4>
-            <p style={{ fontSize: '12px', color: '#64748b' }}>Interactive OpenStreetMap</p>
+            <h4 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a' }}>{t('nearbyNurseries')}</h4>
+            <p style={{ fontSize: '12px', color: '#64748b' }}>{t('fc_interactiveOsmDesc')}</p>
           </div>
         </div>
 
@@ -130,8 +144,8 @@ export const FarmerHomeDashboard = ({ onNavigate, onSelectProduct, onSelectNurse
             <GitCompare size={24} />
           </div>
           <div>
-            <h4 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a' }}>Compare Varieties</h4>
-            <p style={{ fontSize: '12px', color: '#64748b' }}>Yield, price & blight resistance</p>
+            <h4 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a' }}>{t('compareVarieties')}</h4>
+            <p style={{ fontSize: '12px', color: '#64748b' }}>{t('fc_compareVarietiesDesc')}</p>
           </div>
         </div>
 
@@ -144,8 +158,8 @@ export const FarmerHomeDashboard = ({ onNavigate, onSelectProduct, onSelectNurse
             <Truck size={24} />
           </div>
           <div>
-            <h4 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a' }}>My Orders & Tracking</h4>
-            <p style={{ fontSize: '12px', color: '#64748b' }}>Live Cold-Chain GPS Tracking</p>
+            <h4 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a' }}>{t('fc_myOrdersTracking')}</h4>
+            <p style={{ fontSize: '12px', color: '#64748b' }}>{t('fc_liveColdChainGps')}</p>
           </div>
         </div>
       </div>
@@ -170,14 +184,14 @@ export const FarmerHomeDashboard = ({ onNavigate, onSelectProduct, onSelectNurse
                 transition: 'all 0.2s ease',
               }}
             >
-              {cat.labelMr} ({cat.labelEn})
+              {cat.label}
             </button>
           ))}
         </div>
 
         <div style={{ fontSize: '13px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '6px' }}>
           <MapPin size={15} color="#15803d" />
-          District: <strong>{selectedDistrict}</strong>
+          {t('district')}: <strong>{tLocation(selectedDistrict)}</strong>
         </div>
       </div>
 
@@ -186,10 +200,10 @@ export const FarmerHomeDashboard = ({ onNavigate, onSelectProduct, onSelectNurse
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
           <div>
             <h2 style={{ fontSize: '20px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Award size={20} color="#15803d" /> Verified Nurseries & Input Centers in {selectedDistrict}
+              <Award size={20} color="#15803d" /> {t('fc_verifiedNurseriesInDistrict', { district: tLocation(selectedDistrict) })}
             </h2>
             <p style={{ fontSize: '13px', color: '#64748b' }}>
-              Government audited centers with ICAR certified mother trees and official seed license
+              {t('fc_verifiedNurseriesSubtitle')}
             </p>
           </div>
 
@@ -197,7 +211,7 @@ export const FarmerHomeDashboard = ({ onNavigate, onSelectProduct, onSelectNurse
             onClick={() => onNavigate('nearby_nurseries')}
             style={{ fontSize: '13px', fontWeight: '700', color: '#15803d', display: 'flex', alignItems: 'center', gap: '4px' }}
           >
-            View Map & All Centers <ChevronRight size={16} />
+            {t('fc_viewMapAllCenters')} <ChevronRight size={16} />
           </button>
         </div>
 
@@ -232,33 +246,33 @@ export const FarmerHomeDashboard = ({ onNavigate, onSelectProduct, onSelectNurse
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '10px' }}>
                   {(n.is_verified || n.audit_badge) ? (
                     <span className="badge badge-green" style={{ fontSize: '10.5px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <ShieldCheck size={12} /> {n.audit_badge || 'MahaAgri APMC Verified Dealer'}
+                      <ShieldCheck size={12} /> {n.audit_badge || t('fc_apmcVerifiedDealer')}
                     </span>
                   ) : <span />}
 
                   {n.rating ? (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '3px', background: '#fef3c7', padding: '3px 8px', borderRadius: '12px', fontSize: '11.5px', fontWeight: '800', color: '#b45309' }}>
                       <Star size={12} fill="#f59e0b" color="#f59e0b" />
-                      <span>{n.rating}</span>
+                      <span>{formatNumber(n.rating)}</span>
                     </div>
                   ) : null}
                 </div>
 
                 {/* 2. Nursery Name (Prominently in bold) */}
                 <h4 style={{ fontSize: '16px', fontWeight: '900', color: '#0f172a', margin: '4px 0 10px', lineHeight: '1.3' }}>
-                  {n.name_mr ? n.name_mr : n.name}
+                  {language === 'mr' && n.name_mr ? n.name_mr : n.name}
                 </h4>
 
                 {/* 3. Specialization Information Box (Subtle light-gray container) */}
                 <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '8px 12px', fontSize: '12px', color: '#334155', marginBottom: '14px', lineHeight: '1.4' }}>
-                  <strong style={{ color: '#0f172a' }}>Speciality:</strong> {n.speciality || 'Certified Saplings & Inputs'}
+                  <strong style={{ color: '#0f172a' }}>{t('speciality')}:</strong> {n.speciality || t('fc_certifiedSaplingsInputs')}
                 </div>
               </div>
 
               {/* 4. Bottom Action Link */}
               <div style={{ paddingTop: '10px', borderTop: '1px solid #f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
                 <span style={{ fontSize: '12.5px', color: '#15803d', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  View Shop →
+                  {t('fc_viewShopArrow')}
                 </span>
               </div>
             </div>
@@ -271,10 +285,10 @@ export const FarmerHomeDashboard = ({ onNavigate, onSelectProduct, onSelectNurse
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
           <div>
             <h2 style={{ fontSize: '20px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Sprout size={20} color="#15803d" /> Trending Certified Saplings & Agronomic Inputs
+              <Sprout size={20} color="#15803d" /> {t('fc_trendingSaplingsTitle')}
             </h2>
             <p style={{ fontSize: '13px', color: '#64748b' }}>
-              Hardened tap roots, high-germination hybrid seeds & DBT-subsidized fertilizers
+              {t('fc_trendingSaplingsSubtitle')}
             </p>
           </div>
 
@@ -282,7 +296,7 @@ export const FarmerHomeDashboard = ({ onNavigate, onSelectProduct, onSelectNurse
             onClick={() => onNavigate('catalog')}
             style={{ fontSize: '13px', fontWeight: '700', color: '#15803d', display: 'flex', alignItems: 'center', gap: '4px' }}
           >
-            Full Catalog ({crops.length} items) <ChevronRight size={16} />
+            {t('fc_fullCatalogCount', { count: formatNumber(crops.length) })} <ChevronRight size={16} />
           </button>
         </div>
 
@@ -317,51 +331,51 @@ export const FarmerHomeDashboard = ({ onNavigate, onSelectProduct, onSelectNurse
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '10px' }}>
                   {(crop.root_health_grade || crop.is_certified) ? (
                     <span className="badge badge-green" style={{ fontSize: '10.5px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <ShieldCheck size={12} /> {crop.root_health_grade || 'Grade A+ Certified'}
+                      <ShieldCheck size={12} /> {crop.root_health_grade || t('fc_gradeACertified')}
                     </span>
                   ) : <span />}
 
                   {crop.nursery_district && (
                     <span style={{ fontSize: '11px', fontWeight: '700', color: '#475569', background: '#f1f5f9', padding: '2px 8px', borderRadius: '10px', display: 'flex', alignItems: 'center', gap: '3px' }}>
                       <MapPin size={11} color="#15803d" />
-                      {crop.nursery_district}
+                      {tLocation(crop.nursery_district)}
                     </span>
                   )}
                 </div>
 
                 {/* 2. Nursery Name (Green text) */}
                 <div style={{ fontSize: '12px', color: '#15803d', fontWeight: '700', marginBottom: '3px' }}>
-                  {crop.nursery_name || 'Kisan Certified Agro Center'}
+                  {crop.nursery_name || t('fc_kisanCertifiedCenterFallback')}
                 </div>
 
                 {/* 3. Product Title (Prominently in bold) */}
                 <h4 style={{ fontSize: '16px', fontWeight: '800', color: '#0f172a', margin: '0 0 4px', lineHeight: '1.25' }}>
-                  {crop.name_mr ? `${crop.name_mr}` : crop.name}
+                  {language === 'mr' && crop.name_mr ? crop.name_mr : crop.name}
                 </h4>
 
                 {/* 4. Variety (Clear display) */}
                 <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '8px' }}>
-                  Variety: <strong style={{ color: '#334155' }}>{crop.variety || 'Certified Variety'}</strong>
+                  {t('fc_varietyLabel')}: <strong style={{ color: '#334155' }}>{crop.variety || t('fc_certifiedVarietyFallback')}</strong>
                 </div>
 
                 {/* 5. Pricing (Clearly highlighted) */}
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginBottom: '10px' }}>
                   <span style={{ fontSize: '20px', fontWeight: '900', color: '#15803d' }}>
-                    ₹{crop.price_per_plant}
+                    ₹{formatNumber(crop.price_per_plant)}
                   </span>
                   {crop.discount_price && Number(crop.discount_price) > 0 && Number(crop.discount_price) !== Number(crop.price_per_plant) && (
                     <span style={{ fontSize: '12px', textDecoration: 'line-through', color: '#94a3b8' }}>
-                      ₹{crop.discount_price}
+                      ₹{formatNumber(crop.discount_price)}
                     </span>
                   )}
                   <span style={{ fontSize: '11px', color: '#64748b', fontWeight: '600' }}>
-                    / {crop.unit || (crop.category === 'Seeds' ? 'packet' : crop.category === 'Fertilizers' ? 'bag' : 'plant')}
+                    / {formatUnit(crop.unit || (crop.category === 'Seeds' ? 'packet' : crop.category === 'Fertilizers' || crop.category === 'Fertilizer' ? 'bag' : 'plant'))}
                   </span>
                 </div>
 
                 {/* 6. Product Information Box: Stock & Minimum Order Quantity */}
                 <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '8px 12px', fontSize: '11.5px', color: '#475569', marginBottom: '10px' }}>
-                  Available: <strong style={{ color: Number(crop.available_quantity) > 0 ? '#15803d' : '#ef4444' }}>{crop.available_quantity}</strong> • Min Order: <strong>{crop.min_order_qty || 25}</strong>
+                  {t('fc_availableLabel')}: <strong style={{ color: Number(crop.available_quantity) > 0 ? '#15803d' : '#ef4444' }}>{formatNumber(crop.available_quantity)}</strong> • {t('minOrderQty')}: <strong>{formatNumber(crop.min_order_qty || 25)}</strong>
                 </div>
               </div>
 
@@ -379,7 +393,7 @@ export const FarmerHomeDashboard = ({ onNavigate, onSelectProduct, onSelectNurse
                   className="btn btn-primary btn-sm"
                   style={{ width: '100%', fontSize: '12px', fontWeight: '700' }}
                 >
-                  <ShoppingBag size={14} /> Add to Cart
+                  <ShoppingBag size={14} /> {t('addToCart')}
                 </button>
               </div>
             </div>
@@ -395,23 +409,23 @@ export const FarmerHomeDashboard = ({ onNavigate, onSelectProduct, onSelectNurse
           </div>
           <div>
             <h3 style={{ fontSize: '18px', fontWeight: '800', color: '#14532d' }}>
-              १००% शासकीय एस्क्रो हमी (100% Kisan Escrow Deposit Guarantee)
+              {t('fc_escrowGuaranteeTitle')}
             </h3>
             <p style={{ fontSize: '13px', color: '#166534' }}>
-              Pay only 20% advance to lock your batch. Your funds are held securely in bank escrow and only released to the nursery after you inspect root vigor upon physical farm delivery.
+              {t('fc_escrowGuaranteeDesc')}
             </p>
           </div>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', fontSize: '13px', color: '#14532d', borderTop: '1px solid #bbf7d0', paddingTop: '14px' }}>
           <div>
-            <strong>✓ ICAR Mother Stock:</strong> 100% disease-free true-to-type mother plants.
+            <strong>✓ {t('escrowMotherStockBadge')}:</strong> {t('fc_pillarMotherStockDesc')}
           </div>
           <div>
-            <strong>✓ Free Replacement:</strong> 15-day plant mortality replacement guarantee.
+            <strong>✓ {t('fc_pillarReplacementTitle')}</strong> {t('fc_pillarReplacementDesc')}
           </div>
           <div>
-            <strong>✓ Cold-Chain Courier:</strong> Temperature monitored transit to farm.
+            <strong>✓ {t('fc_pillarColdChainTitle')}</strong> {t('fc_pillarColdChainDesc')}
           </div>
         </div>
       </div>

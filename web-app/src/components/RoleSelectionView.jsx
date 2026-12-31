@@ -23,7 +23,7 @@ export const RoleSelectionView = ({
   onProceedWithRoles,
   onGoToLogin,
 }) => {
-  const { language, setLanguage, t } = useAuth();
+  const { language, setLanguage, t, tRole } = useAuth();
   const [selectedRoles, setSelectedRoles] = React.useState([]);
   const [primaryRole, setPrimaryRole] = React.useState(null);
 
@@ -114,7 +114,7 @@ export const RoleSelectionView = ({
               color: '#0f172a',
               transition: 'background 0.2s',
             }}
-            title="Back to Landing Page"
+            title={t('auth_backToLanding')}
           >
             <ArrowLeft size={20} />
           </button>
@@ -140,7 +140,7 @@ export const RoleSelectionView = ({
                 KrushiLink
               </div>
               <div style={{ fontSize: '10.5px', fontWeight: '600', color: '#059669' }}>
-                {language === 'mr' ? 'शेतकरी व कृषी सेवा केंद्र' : language === 'hi' ? 'किसान व कृषि सेवा केंद्र' : 'Farmers & Agri Centers'}
+                {t('auth_brandFarmersCenters')}
               </div>
             </div>
           </div>
@@ -202,7 +202,7 @@ export const RoleSelectionView = ({
                 transition: 'all 0.2s',
               }}
             >
-              हिंदी
+              हिन्दी
             </button>
           </div>
         </div>
@@ -264,9 +264,7 @@ export const RoleSelectionView = ({
             wordBreak: 'break-word',
           }}
         >
-          {language === 'mr'
-            ? 'तुम्ही एकापेक्षा जास्त रोल्स (उदा. रोपवाटिका + कृषी केंद्र) निवडू शकता. पहिल्या रोलची नोंदणी झाल्यावर थेट डॅशबोर्डवरून दुसऱ्या रोलची नोंदणी पूर्ण करता येईल.'
-            : 'You can select multiple roles (e.g. Nursery + Agri Shop). Complete your primary role registration first, then switch & setup remaining roles right from your dashboard.'}
+          {t('auth_roleMultiSelectHint')}
         </p>
 
         {/* Multi-role selection summary if multiple selected */}
@@ -290,10 +288,10 @@ export const RoleSelectionView = ({
           >
             <div>
               <div style={{ fontSize: '14.5px', fontWeight: '800', color: '#6ee7b7' }}>
-                {selectedRoles.length} {language === 'mr' ? 'रोल्स निवडले' : 'Roles Selected'}: {selectedRoles.map((r) => r === 'nursery' ? (language === 'mr' ? 'रोपवाटिका' : 'Nursery Owner') : r === 'seller' ? (language === 'mr' ? 'कृषी केंद्र' : 'Agri Shop') : (language === 'mr' ? 'शेतकरी' : 'Farmer')).join(' + ')}
+                {t('auth_rolesSelectedLabel', { count: selectedRoles.length })}: {selectedRoles.map((r) => tRole(r === 'nursery' ? 'nursery_owner' : r)).join(' + ')}
               </div>
               <div style={{ fontSize: '12px', color: '#a7f3d0', marginTop: '2px' }}>
-                {language === 'mr' ? 'पहिली नोंदणी' : 'Primary Registration'}: <strong>{primaryRole === 'nursery' ? (language === 'mr' ? 'रोपवाटिका' : 'Nursery Owner') : primaryRole === 'seller' ? (language === 'mr' ? 'कृषी केंद्र' : 'Agri Shop') : (language === 'mr' ? 'शेतकरी' : 'Farmer')}</strong>.
+                {t('auth_primaryRegistration')}: <strong>{tRole(primaryRole === 'nursery' ? 'nursery_owner' : (primaryRole || 'farmer'))}</strong>.
               </div>
             </div>
             <button
@@ -313,7 +311,7 @@ export const RoleSelectionView = ({
                 boxShadow: '0 4px 14px rgba(16, 185, 129, 0.4)'
               }}
             >
-              <span>{language === 'mr' ? 'नोंदणी सुरू करा' : 'Proceed to Registration'}</span>
+              <span>{t('auth_proceedToRegistration')}</span>
               <ArrowRight size={16} />
             </button>
           </div>
@@ -383,7 +381,7 @@ export const RoleSelectionView = ({
                     }}
                   >
                     <CheckCircle2 size={12} />
-                    {primaryRole === 'farmer' ? (language === 'mr' ? 'पहिली नोंदणी' : 'Primary') : (language === 'mr' ? 'निवडले' : 'Selected')}
+                    {primaryRole === 'farmer' ? t('auth_primaryBadge') : t('auth_selectedBadge')}
                   </span>
                 ) : (
                   <span
@@ -396,7 +394,7 @@ export const RoleSelectionView = ({
                       borderRadius: '12px',
                     }}
                   >
-                    + {language === 'mr' ? 'निवडा' : 'Select'}
+                    + {t('auth_selectBadge')}
                   </span>
                 )}
               </div>
@@ -492,7 +490,7 @@ export const RoleSelectionView = ({
             >
               <span>
                 {selectedRoles.length > 1
-                  ? (primaryRole === 'farmer' ? (language === 'mr' ? 'शेतकरी नोंदणी करा (पहिली) →' : 'Register First as Farmer →') : (language === 'mr' ? 'शेतकरी प्राथमिक निवडून नोंदणी करा →' : 'Set as Primary & Register →'))
+                  ? (primaryRole === 'farmer' ? t('auth_registerFirstFarmer') : t('auth_setPrimaryFarmer'))
                   : t('roleContinueFarmer')}
               </span>
               <ArrowRight size={18} />
@@ -553,7 +551,7 @@ export const RoleSelectionView = ({
                     }}
                   >
                     <CheckCircle2 size={12} />
-                    {primaryRole === 'seller' ? (language === 'mr' ? 'पहिली नोंदणी' : 'Primary') : (language === 'mr' ? 'निवडले' : 'Selected')}
+                    {primaryRole === 'seller' ? t('auth_primaryBadge') : t('auth_selectedBadge')}
                   </span>
                 ) : (
                   <span
@@ -566,7 +564,7 @@ export const RoleSelectionView = ({
                       borderRadius: '12px',
                     }}
                   >
-                    + {language === 'mr' ? 'निवडा' : 'Select'}
+                    + {t('auth_selectBadge')}
                   </span>
                 )}
               </div>
@@ -681,7 +679,7 @@ export const RoleSelectionView = ({
             >
               <span>
                 {selectedRoles.length > 1
-                  ? (primaryRole === 'seller' ? (language === 'mr' ? 'कृषी केंद्र नोंदणी करा (पहिली) →' : 'Register First as Agri Shop →') : (language === 'mr' ? 'कृषी केंद्र प्राथमिक निवडून नोंदणी करा →' : 'Set as Primary & Register →'))
+                  ? (primaryRole === 'seller' ? t('auth_registerFirstSeller') : t('auth_setPrimarySeller'))
                   : t('roleContinueAgriShop')}
               </span>
               <ArrowRight size={18} />
@@ -742,7 +740,7 @@ export const RoleSelectionView = ({
                     }}
                   >
                     <CheckCircle2 size={12} />
-                    {primaryRole === 'nursery' ? (language === 'mr' ? 'पहिली नोंदणी' : 'Primary') : (language === 'mr' ? 'निवडले' : 'Selected')}
+                    {primaryRole === 'nursery' ? t('auth_primaryBadge') : t('auth_selectedBadge')}
                   </span>
                 ) : (
                   <span
@@ -755,7 +753,7 @@ export const RoleSelectionView = ({
                       borderRadius: '12px',
                     }}
                   >
-                    + {language === 'mr' ? 'निवडा' : 'Select'}
+                    + {t('auth_selectBadge')}
                   </span>
                 )}
               </div>
@@ -870,7 +868,7 @@ export const RoleSelectionView = ({
             >
               <span>
                 {selectedRoles.length > 1
-                  ? (primaryRole === 'nursery' ? (language === 'mr' ? 'रोपवाटिका नोंदणी करा (पहिली) →' : 'Register First as Nursery →') : (language === 'mr' ? 'रोपवाटिका प्राथमिक निवडून नोंदणी करा →' : 'Set as Primary & Register →'))
+                  ? (primaryRole === 'nursery' ? t('auth_registerFirstNursery') : t('auth_setPrimaryNursery'))
                   : t('roleContinueNursery')}
               </span>
               <ArrowRight size={18} />

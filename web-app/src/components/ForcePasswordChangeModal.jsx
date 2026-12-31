@@ -3,7 +3,7 @@ import { Lock, Eye, EyeOff, ShieldCheck, Check, AlertCircle, Loader2 } from 'luc
 import { useAuth } from '../context/AuthContext';
 
 export const ForcePasswordChangeModal = ({ isOpen, onSuccess }) => {
-  const { changePassword } = useAuth();
+  const { changePassword, t, tError } = useAuth();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -42,7 +42,7 @@ export const ForcePasswordChangeModal = ({ isOpen, onSuccess }) => {
       await changePassword(currentPassword, newPassword);
       if (onSuccess) onSuccess();
     } catch (err) {
-      setErrorMessage(err.message || 'Failed to change password. Please check your current password.');
+      setErrorMessage(err?.message ? tError(err) : t('changePasswordFailed'));
     } finally {
       setIsLoading(false);
     }
@@ -92,10 +92,10 @@ export const ForcePasswordChangeModal = ({ isOpen, onSuccess }) => {
             </div>
             <div>
               <h2 style={{ fontSize: '18px', fontWeight: '800', margin: 0 }}>
-                Set Permanent Password
+                {t('setPermanentPassword')}
               </h2>
               <p style={{ fontSize: '12px', color: '#a7f3d0', margin: '2px 0 0 0' }}>
-                नवीन पासवर्ड तयार करणे अनिवार्य आहे
+                {t('setPermanentPasswordSubtitle')}
               </p>
             </div>
           </div>
@@ -104,7 +104,7 @@ export const ForcePasswordChangeModal = ({ isOpen, onSuccess }) => {
         {/* Notice */}
         <div style={{ padding: '16px 20px', backgroundColor: '#fef3c7', borderBottom: '1px solid #fde68a' }}>
           <p style={{ fontSize: '12.5px', color: '#92400e', margin: 0, lineHeight: 1.5 }}>
-            <strong>Security Notice:</strong> Your business account was assigned a temporary password. For security, you must create a new permanent password before accessing your dashboard.
+            {t('forcePasswordInfo')}
           </p>
         </div>
 
@@ -133,14 +133,14 @@ export const ForcePasswordChangeModal = ({ isOpen, onSuccess }) => {
           {/* Current Temporary Password */}
           <div style={{ marginBottom: '14px' }}>
             <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
-              Current / Temporary Password (सध्याचा पासवर्ड) *
+              {t('currentPasswordLabel')} *
             </label>
             <div style={{ position: 'relative' }}>
               <input
                 type={showCurrent ? 'text' : 'password'}
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder="Enter your temporary password"
+                placeholder={t('currentPasswordLabel')}
                 required
                 style={{
                   width: '100%',
@@ -164,14 +164,14 @@ export const ForcePasswordChangeModal = ({ isOpen, onSuccess }) => {
           {/* New Password */}
           <div style={{ marginBottom: '14px' }}>
             <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
-              New Permanent Password (नवीन पासवर्ड) *
+              {t('newPasswordLabel')} *
             </label>
             <div style={{ position: 'relative' }}>
               <input
                 type={showNew ? 'text' : 'password'}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Minimum 8 characters"
+                placeholder={t('reqMinChars')}
                 required
                 style={{
                   width: '100%',
@@ -194,19 +194,19 @@ export const ForcePasswordChangeModal = ({ isOpen, onSuccess }) => {
             {/* Strength badges */}
             <div style={{ marginTop: '8px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: hasMinLength ? '#059669' : '#94a3b8' }}>
-                <Check size={12} color={hasMinLength ? '#059669' : '#cbd5e1'} /> 8+ Characters
+                <Check size={12} color={hasMinLength ? '#059669' : '#cbd5e1'} /> {t('reqMinChars')}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: hasUppercase ? '#059669' : '#94a3b8' }}>
-                <Check size={12} color={hasUppercase ? '#059669' : '#cbd5e1'} /> Uppercase (A-Z)
+                <Check size={12} color={hasUppercase ? '#059669' : '#cbd5e1'} /> {t('reqUppercase')}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: hasLowercase ? '#059669' : '#94a3b8' }}>
-                <Check size={12} color={hasLowercase ? '#059669' : '#cbd5e1'} /> Lowercase (a-z)
+                <Check size={12} color={hasLowercase ? '#059669' : '#cbd5e1'} /> {t('reqLowercase')}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: hasDigit ? '#059669' : '#94a3b8' }}>
-                <Check size={12} color={hasDigit ? '#059669' : '#cbd5e1'} /> Number (0-9)
+                <Check size={12} color={hasDigit ? '#059669' : '#cbd5e1'} /> {t('reqDigit')}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: hasSymbol ? '#059669' : '#94a3b8' }}>
-                <Check size={12} color={hasSymbol ? '#059669' : '#cbd5e1'} /> Symbol (!@#$)
+                <Check size={12} color={hasSymbol ? '#059669' : '#cbd5e1'} /> {t('reqSymbol')}
               </div>
             </div>
           </div>
@@ -214,14 +214,14 @@ export const ForcePasswordChangeModal = ({ isOpen, onSuccess }) => {
           {/* Confirm Password */}
           <div style={{ marginBottom: '20px' }}>
             <label style={{ display: 'block', fontSize: '12.5px', fontWeight: '700', color: '#334155', marginBottom: '6px' }}>
-              Confirm Permanent Password (पासवर्डची पुष्टी करा) *
+              {t('confirmPasswordLabel')} *
             </label>
             <div style={{ position: 'relative' }}>
               <input
                 type={showConfirm ? 'text' : 'password'}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-enter new password"
+                placeholder={t('confirmPasswordLabel')}
                 required
                 style={{
                   width: '100%',
@@ -266,7 +266,7 @@ export const ForcePasswordChangeModal = ({ isOpen, onSuccess }) => {
             }}
           >
             {isLoading ? <Loader2 size={16} className="animate-spin" /> : <Lock size={16} />}
-            <span>Save & Access Dashboard / जतन करा</span>
+            <span>{isLoading ? t('savingPassword') : t('saveContinueDashboard')}</span>
           </button>
         </form>
       </div>

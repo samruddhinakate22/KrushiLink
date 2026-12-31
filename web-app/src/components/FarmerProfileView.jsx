@@ -8,7 +8,7 @@ import { apiService } from '../services/apiService';
 import { OpenStreetMapPickerModal } from './OpenStreetMapPickerModal';
 
 export const FarmerProfileView = ({ onLogout }) => {
-  const { user, savedLocations, refreshLocations, notifications, t, logout, syncUserData } = useAuth();
+  const { user, savedLocations, refreshLocations, notifications, t, tRole, tLocation, tError, formatDate, formatNumber, logout, syncUserData } = useAuth();
 
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isMapPickerOpen, setIsMapPickerOpen] = useState(false);
@@ -22,7 +22,7 @@ export const FarmerProfileView = ({ onLogout }) => {
   const [farmSize, setFarmSize] = useState(user?.farm_size_acres || 4.5);
   const [primaryCrops, setPrimaryCrops] = useState(user?.primary_crops || 'Cotton, Onion, Grapes, Pomegranate');
 
-  const [newLocTitle, setNewLocTitle] = useState('Farm Plot 1 (शेत गट क्र. १४२)');
+  const [newLocTitle, setNewLocTitle] = useState('');
 
   useEffect(() => {
     refreshLocations();
@@ -45,9 +45,9 @@ export const FarmerProfileView = ({ onLogout }) => {
         syncUserData({ ...user, ...updated });
       }
       setIsEditModalOpen(false);
-      alert('Profile updated successfully!');
+      alert(t('fc_profileUpdatedSuccess'));
     } catch (err) {
-      alert('Profile update error: ' + err.message);
+      alert(t('fc_profileUpdateError', { error: tError(err) }));
     } finally {
       setSubmitting(false);
     }
@@ -57,20 +57,20 @@ export const FarmerProfileView = ({ onLogout }) => {
     try {
       await apiService.addSavedLocation({
         user_id: user?.id || 1,
-        title: newLocTitle || 'My Farm Plot',
+        title: newLocTitle || t('fc_myFarmPlot'),
         address: loc.address,
         district: district,
         state: 'Maharashtra',
       });
       await refreshLocations();
-      alert('Farm delivery location saved!');
+      alert(t('fc_locationSavedSuccess'));
     } catch (err) {
-      alert('Failed to save location: ' + err.message);
+      alert(t('fc_locationSaveError', { error: tError(err) }));
     }
   };
 
   const handleDeleteLocation = async (id) => {
-    if (window.confirm('Remove this saved farm location?')) {
+    if (window.confirm(t('fc_confirmRemoveLocation'))) {
       await apiService.deleteSavedLocation(id);
       await refreshLocations();
     }
@@ -88,14 +88,14 @@ export const FarmerProfileView = ({ onLogout }) => {
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <h2 style={{ fontSize: '22px', fontWeight: '800', color: '#0f172a' }}>
-                  {user?.name || 'Rahul Patil (राहुल पाटील)'}
+                  {user?.name || 'Rahul Patil'}
                 </h2>
                 <span className="badge badge-green">
-                  <ShieldCheck size={12} /> Aadhaar & DBT Verified
+                  <ShieldCheck size={12} /> {t('fc_aadhaarDbtVerified')}
                 </span>
               </div>
               <p style={{ fontSize: '13px', color: '#64748b', marginTop: '2px' }}>
-                Role: <strong>{user?.role || 'Farmer (शेतकरी)'}</strong> • District: <strong>{user?.district || 'Nashik'}</strong> • Taluka: <strong>{user?.village_taluka || 'Niphad'}</strong>
+                {t('fc_roleLabel')}: <strong>{tRole(user?.role || 'farmer')}</strong> • {t('district')}: <strong>{tLocation(user?.district || 'Nashik')}</strong> • {t('fc_talukaShort')}: <strong>{tLocation(user?.village_taluka || 'Niphad')}</strong>
               </p>
               <div style={{ fontSize: '12px', color: '#475569', display: 'flex', alignItems: 'center', gap: '14px', marginTop: '6px' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -110,10 +110,10 @@ export const FarmerProfileView = ({ onLogout }) => {
 
           <div style={{ display: 'flex', gap: '10px' }}>
             <button onClick={() => setIsEditModalOpen(true)} className="btn btn-secondary btn-sm">
-              <Edit3 size={15} /> Edit Profile
+              <Edit3 size={15} /> {t('fc_editProfile')}
             </button>
             <button onClick={onLogout || logout} className="btn btn-secondary btn-sm" style={{ color: '#ef4444' }}>
-              Logout
+              {t('logout')}
             </button>
           </div>
         </div>
@@ -122,16 +122,16 @@ export const FarmerProfileView = ({ onLogout }) => {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', marginTop: '20px', paddingTop: '18px', borderTop: '1px solid #f1f5f9' }}>
           <div style={{ background: '#f8fafc', padding: '12px 16px', borderRadius: '8px' }}>
             <div style={{ fontSize: '12px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Mountain size={14} color="#15803d" /> TOTAL LAND HOLDING
+              <Mountain size={14} color="#15803d" /> {t('fc_totalLandHolding')}
             </div>
             <div style={{ fontSize: '18px', fontWeight: '800', color: '#0f172a', marginTop: '2px' }}>
-              {user?.farm_size_acres || 4.5} Acres (एकर)
+              {formatNumber(user?.farm_size_acres || 4.5)} {t('fc_acresUnit')}
             </div>
           </div>
 
           <div style={{ background: '#f8fafc', padding: '12px 16px', borderRadius: '8px' }}>
             <div style={{ fontSize: '12px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Sprout size={14} color="#15803d" /> PRIMARY CROPS CULTIVATED
+              <Sprout size={14} color="#15803d" /> {t('fc_primaryCropsCultivated')}
             </div>
             <div style={{ fontSize: '14px', fontWeight: '700', color: '#0f172a', marginTop: '4px' }}>
               {user?.primary_crops || 'Cotton, Onion, Grapes, Pomegranate'}
@@ -140,10 +140,10 @@ export const FarmerProfileView = ({ onLogout }) => {
 
           <div style={{ background: '#f8fafc', padding: '12px 16px', borderRadius: '8px' }}>
             <div style={{ fontSize: '12px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Award size={14} color="#b45309" /> SUBSIDY ELIGIBILITY
+              <Award size={14} color="#b45309" /> {t('fc_subsidyEligibility')}
             </div>
             <div style={{ fontSize: '16px', fontWeight: '800', color: '#15803d', marginTop: '2px' }}>
-              Active (MahaDBT Linked)
+              {t('fc_activeMahaDbtLinked')}
             </div>
           </div>
         </div>
@@ -154,21 +154,21 @@ export const FarmerProfileView = ({ onLogout }) => {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '18px' }}>
           <div>
             <h3 style={{ fontSize: '18px', fontWeight: '800', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <MapPin size={20} color="#15803d" /> Saved Farm Delivery Locations / जतन केलेले पत्ते
+              <MapPin size={20} color="#15803d" /> {t('fc_savedFarmLocations')}
             </h3>
             <p style={{ fontSize: '13px', color: '#64748b' }}>
-              Add precise farm delivery coordinates on OpenStreetMap so nursery transport can reach directly to your field
+              {t('fc_savedFarmLocationsDesc')}
             </p>
           </div>
 
           <button onClick={() => setIsMapPickerOpen(true)} className="btn btn-primary btn-sm">
-            <Plus size={15} /> Add Farm Location via OSM
+            <Plus size={15} /> {t('fc_addFarmLocationOsm')}
           </button>
         </div>
 
         {savedLocations.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '30px', color: '#64748b' }}>
-            No saved farm locations yet. Click 'Add Farm Location' to pin your farm plot on OpenStreetMap.
+            {t('fc_noSavedLocations')}
           </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
@@ -188,7 +188,7 @@ export const FarmerProfileView = ({ onLogout }) => {
               >
                 <div>
                   <span className="badge badge-green" style={{ fontSize: '10px', marginBottom: '4px' }}>
-                    {loc.is_default ? 'DEFAULT FARM PLOT' : 'FARM PLOT'}
+                    {loc.is_default ? t('fc_defaultFarmPlotBadge') : t('fc_farmPlotBadge')}
                   </span>
                   <h4 style={{ fontSize: '15px', fontWeight: '700', color: '#0f172a' }}>
                     {loc.title}
@@ -213,11 +213,11 @@ export const FarmerProfileView = ({ onLogout }) => {
       {/* Notifications */}
       <div className="card" style={{ padding: '24px' }}>
         <h3 style={{ fontSize: '18px', fontWeight: '800', color: '#0f172a', marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Bell size={20} color="#0284c7" /> Notifications & Alerts ({notifications.length})
+          <Bell size={20} color="#0284c7" /> {t('fc_notificationsAlerts')} ({formatNumber(notifications.length)})
         </h3>
 
         {notifications.length === 0 ? (
-          <p style={{ fontSize: '13px', color: '#64748b' }}>No new notifications.</p>
+          <p style={{ fontSize: '13px', color: '#64748b' }}>{t('fc_noNewNotifications')}</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             {notifications.map((n) => (
@@ -227,7 +227,7 @@ export const FarmerProfileView = ({ onLogout }) => {
                   <p style={{ fontSize: '12px', color: '#475569', marginTop: '2px' }}>{n.message}</p>
                 </div>
                 <span style={{ fontSize: '11px', color: '#94a3b8' }}>
-                  {new Date(n.created_at || Date.now()).toLocaleDateString()}
+                  {formatDate(n.created_at || Date.now())}
                 </span>
               </div>
             ))}
@@ -240,7 +240,7 @@ export const FarmerProfileView = ({ onLogout }) => {
         <div className="modal-overlay">
           <div className="modal-content" style={{ maxWidth: '520px' }}>
             <div className="modal-header">
-              <h3 className="modal-title">Edit Farmer Profile / प्रोफाइल संपादित करा</h3>
+              <h3 className="modal-title">{t('fc_editFarmerProfile')}</h3>
               <button className="modal-close-btn" onClick={() => setIsEditModalOpen(false)}>
                 <X size={20} />
               </button>
@@ -248,7 +248,7 @@ export const FarmerProfileView = ({ onLogout }) => {
 
             <form onSubmit={handleUpdateProfile}>
               <div className="form-group">
-                <label className="form-label">Full Name:</label>
+                <label className="form-label">{t('fullNameLabel')}:</label>
                 <input
                   type="text"
                   required
@@ -259,7 +259,7 @@ export const FarmerProfileView = ({ onLogout }) => {
               </div>
 
               <div className="form-group">
-                <label className="form-label">Mobile Number:</label>
+                <label className="form-label">{t('mobileNumberLabel')}:</label>
                 <input
                   type="text"
                   required
@@ -271,22 +271,22 @@ export const FarmerProfileView = ({ onLogout }) => {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">District (जिल्हा):</label>
+                  <label className="form-label">{t('district')}:</label>
                   <select
                     className="form-control"
                     value={district}
                     onChange={(e) => setDistrict(e.target.value)}
                   >
-                    <option value="Nashik">Nashik (नाशिक)</option>
-                    <option value="Pune">Pune (पुणे)</option>
-                    <option value="Solapur">Solapur (सोलापूर)</option>
-                    <option value="Kolhapur">Kolhapur (कोल्हापूर)</option>
-                    <option value="Ratnagiri">Ratnagiri (रत्नागिरी)</option>
+                    <option value="Nashik">{tLocation('Nashik')}</option>
+                    <option value="Pune">{tLocation('Pune')}</option>
+                    <option value="Solapur">{tLocation('Solapur')}</option>
+                    <option value="Kolhapur">{tLocation('Kolhapur')}</option>
+                    <option value="Ratnagiri">{tLocation('Ratnagiri')}</option>
                   </select>
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Taluka (तालुका):</label>
+                  <label className="form-label">{t('fc_talukaShort')}:</label>
                   <input
                     type="text"
                     className="form-control"
@@ -297,7 +297,7 @@ export const FarmerProfileView = ({ onLogout }) => {
               </div>
 
               <div className="form-group">
-                <label className="form-label">Total Land Holding (Acres / एकर):</label>
+                <label className="form-label">{t('fc_totalLandHoldingInput')}</label>
                 <input
                   type="number"
                   step="0.5"
@@ -308,7 +308,7 @@ export const FarmerProfileView = ({ onLogout }) => {
               </div>
 
               <div className="form-group">
-                <label className="form-label">Primary Crops:</label>
+                <label className="form-label">{t('fc_primaryCropsLabel')}:</label>
                 <input
                   type="text"
                   className="form-control"
@@ -319,10 +319,10 @@ export const FarmerProfileView = ({ onLogout }) => {
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '16px' }}>
                 <button type="button" onClick={() => setIsEditModalOpen(false)} className="btn btn-secondary">
-                  Cancel
+                  {t('cancel')}
                 </button>
                 <button type="submit" disabled={submitting} className="btn btn-primary">
-                  {submitting ? 'Saving...' : 'Save Profile'}
+                  {submitting ? t('saving') : t('fc_saveProfile')}
                 </button>
               </div>
             </form>

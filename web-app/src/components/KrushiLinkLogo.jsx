@@ -1,5 +1,5 @@
-import React from 'react';
-import { translateText, getAppLanguage } from '../services/translator';
+import React, { useState, useEffect } from 'react';
+import { translateText, getAppLanguage, subscribeLanguage } from '../services/translator';
 
 /**
  * Ionicons Leaf filled SVG icon path matching React Native @expo/vector-icons
@@ -78,6 +78,8 @@ export const KrushiLinkLogo = ({
   className = '',
   style = {},
 }) => {
+  const [lang, setLang] = useState(() => getAppLanguage());
+  useEffect(() => subscribeLanguage((next) => setLang(next)), []);
   // 1. Icon-only variant
   if (variant === 'icon-only') {
     return (
@@ -244,7 +246,7 @@ export const KrushiLinkLogo = ({
               letterSpacing: '0.2px',
             }}
           >
-            {subtitleText || 'Connecting Farmers • Empowering Agriculture'}
+            {subtitleText || translateText('brandTagline', lang)}
           </div>
         )}
       </div>
@@ -323,7 +325,7 @@ export const KrushiLinkLogo = ({
                 marginTop: '1px',
               }}
             >
-              {subtitleText || (getAppLanguage() === 'mr' ? 'कृषी लिंक • महाकृषी प्रमाणित' : getAppLanguage() === 'hi' ? 'कृषि लिंक • महाकृषि प्रमाणित' : 'KrushiLink • MahaAgri Verified')}
+              {subtitleText || (lang === 'mr' ? 'कृषी लिंक • महाकृषी प्रमाणित' : lang === 'hi' ? 'कृषि लिंक • महाकृषि प्रमाणित' : 'KrushiLink • MahaAgri Verified')}
             </div>
           )}
         </div>
@@ -412,7 +414,7 @@ export const KrushiLinkLogo = ({
               letterSpacing: '0.1px',
             }}
           >
-            {subtitleText || translateText('brandTagline', getAppLanguage())}
+            {subtitleText || translateText('brandTagline', lang)}
           </span>
         )}
       </div>

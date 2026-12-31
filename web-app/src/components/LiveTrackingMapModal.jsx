@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { MapContainer, TileLayer, Marker, Polyline, Popup } from 'react-leaflet';
 import L from 'leaflet';
 import { Truck, CheckCircle2, Phone, X, Thermometer, ShieldCheck, Clock, Navigation } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 
 const nurseryIcon = new L.Icon({
   iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
@@ -28,6 +29,7 @@ const truckIcon = new L.Icon({
 });
 
 export const LiveTrackingMapModal = ({ isOpen, onClose, order }) => {
+  const { t, tStatus } = useAuth();
   if (!isOpen || !order) return null;
 
   // Mock route from Niphad Nursery to Farmer delivery coordinates
@@ -63,14 +65,14 @@ export const LiveTrackingMapModal = ({ isOpen, onClose, order }) => {
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span className="badge badge-green" style={{ fontSize: '12px' }}>
-                LIVE GPS TRACKING / थेट ट्रॅकिंग
+                {t('ff_liveGpsTracking')}
               </span>
               <span style={{ fontSize: '14px', fontWeight: '700', color: '#0f172a' }}>
-                Order #{order.order_number || 'KL-90214'}
+                {t('ff_orderNumber', { num: order.order_number || 'KL-90214' })}
               </span>
             </div>
             <p style={{ fontSize: '13px', color: '#64748b', marginTop: '4px' }}>
-              Carrier: <strong>KrushiLink Cold-Chain Agri Express</strong> | Sapling Vigor Protected
+              {t('ff_carrierLabel')} <strong>{t('ff_carrierValue')}</strong> | {t('ff_saplingVigorProtected')}
             </p>
           </div>
           <button className="modal-close-btn" onClick={onClose}>
@@ -81,27 +83,27 @@ export const LiveTrackingMapModal = ({ isOpen, onClose, order }) => {
         {/* Live Status Header */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '16px' }}>
           <div style={{ background: '#f0fdf4', padding: '12px', borderRadius: '10px', border: '1px solid #bbf7d0' }}>
-            <div style={{ fontSize: '11px', fontWeight: '700', color: '#15803d' }}>STATUS</div>
+            <div style={{ fontSize: '11px', fontWeight: '700', color: '#15803d' }}>{t('ff_statusUpper')}</div>
             <div style={{ fontSize: '14px', fontWeight: '700', color: '#14532d', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Truck size={16} /> {order.status || 'Dispatched'}
+              <Truck size={16} /> {tStatus(order.status || 'Dispatched')}
             </div>
           </div>
           <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
-            <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b' }}>ESTIMATED ARRIVAL</div>
+            <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b' }}>{t('ff_estimatedArrival')}</div>
             <div style={{ fontSize: '14px', fontWeight: '700', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Clock size={16} color="#0284c7" /> 45 Minutes (आज दुपारी)
+              <Clock size={16} color="#0284c7" /> {t('ff_eta45Min')}
             </div>
           </div>
           <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
-            <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b' }}>CHAMBER TEMP</div>
+            <div style={{ fontSize: '11px', fontWeight: '700', color: '#64748b' }}>{t('ff_chamberTemp')}</div>
             <div style={{ fontSize: '14px', fontWeight: '700', color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Thermometer size={16} color="#16a34a" /> 24.2°C (Optimal)
+              <Thermometer size={16} color="#16a34a" /> {t('ff_tempOptimal')}
             </div>
           </div>
           <div style={{ background: '#fef3c7', padding: '12px', borderRadius: '10px', border: '1px solid #fde68a' }}>
-            <div style={{ fontSize: '11px', fontWeight: '700', color: '#b45309' }}>ESCROW STATUS</div>
+            <div style={{ fontSize: '11px', fontWeight: '700', color: '#b45309' }}>{t('ff_escrowStatusUpper')}</div>
             <div style={{ fontSize: '13px', fontWeight: '700', color: '#92400e', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <ShieldCheck size={16} /> 100% Protected
+              <ShieldCheck size={16} /> {t('ff_protected100')}
             </div>
           </div>
         </div>
@@ -127,27 +129,27 @@ export const LiveTrackingMapModal = ({ isOpen, onClose, order }) => {
             {/* Nursery Hub */}
             <Marker position={nurseryCoords} icon={nurseryIcon}>
               <Popup>
-                <strong>Nursery Dispatch Hub</strong><br />
+                <strong>{t('ff_nurseryDispatchHub')}</strong><br />
                 Patil Krushi Seva Kendra, Niphad<br />
-                Saplings root-hardened & inspected
+                {t('ff_saplingsInspected')}
               </Popup>
             </Marker>
 
             {/* Live Vehicle */}
             <Marker position={currentTruckPos} icon={truckIcon}>
               <Popup>
-                <strong>Vehicle: MH-15-AG-4412</strong><br />
-                Speed: 42 km/h • On Highway<br />
-                Temp: 24.2°C
+                <strong>{t('ff_vehicleLabel')} MH-15-AG-4412</strong><br />
+                {t('ff_speedOnHighway')}<br />
+                {t('ff_tempShort')}
               </Popup>
             </Marker>
 
             {/* Farm Delivery Point */}
             <Marker position={farmCoords} icon={farmIcon}>
               <Popup>
-                <strong>Farmer Delivery Address</strong><br />
+                <strong>{t('ff_farmerDeliveryAddress')}</strong><br />
                 {order.delivery_address || 'Gat No. 142, Kasarwadi, Nashik'}<br />
-                Kisan Escrow Delivery OTP Verified
+                {t('ff_escrowOtpVerified')}
               </Popup>
             </Marker>
           </MapContainer>
@@ -160,13 +162,13 @@ export const LiveTrackingMapModal = ({ isOpen, onClose, order }) => {
               <Navigation size={20} />
             </div>
             <div>
-              <div style={{ fontSize: '14px', fontWeight: '700', color: '#0f172a' }}>Driver: Kailas Bhor</div>
-              <div style={{ fontSize: '12px', color: '#64748b' }}>Direct Farm Courier • Certified Vehicle</div>
+              <div style={{ fontSize: '14px', fontWeight: '700', color: '#0f172a' }}>{t('ff_driverLabel')} Kailas Bhor</div>
+              <div style={{ fontSize: '12px', color: '#64748b' }}>{t('ff_directFarmCourier')}</div>
             </div>
           </div>
 
           <a href="tel:9822012345" className="btn btn-secondary btn-sm" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Phone size={16} color="#15803d" /> Call Driver / चालकाशी संपर्क
+            <Phone size={16} color="#15803d" /> {t('ff_callDriver')}
           </a>
         </div>
       </div>

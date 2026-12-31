@@ -1,17 +1,37 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { apiService, getStoredAccessToken } from '../services/apiService';
-import { setAppLanguage, getAppLanguage, translateText } from '../services/translator';
+import {
+  setAppLanguage,
+  getAppLanguage,
+  translateText,
+  translateStatus,
+  translateRole,
+  translateCategory,
+  translateLocation,
+  translateError,
+  formatLocalizedDate,
+  formatLocalizedNumber,
+  LANGUAGE_STORAGE_KEY,
+} from '../services/translator';
 
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => {
-    const saved = localStorage.getItem('krushilink_user');
-    return saved ? JSON.parse(saved) : null;
+    try {
+      const saved = localStorage.getItem('krushilink_user');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
   });
   const [language, setLanguageState] = useState(() => getAppLanguage());
   const [selectedDistrict, setSelectedDistrict] = useState(() => {
-    return localStorage.getItem('krushilink_district') || 'Nashik';
+    try {
+      return localStorage.getItem('krushilink_district') || 'Nashik';
+    } catch {
+      return 'Nashik';
+    }
   });
   const [isLoading, setIsLoading] = useState(false);
   const [orders, setOrders] = useState([]);
@@ -22,17 +42,32 @@ export const AuthProvider = ({ children }) => {
     setAppLanguage(language);
   }, [language]);
 
-  const changeLanguage = (lang) => {
+  const changeLanguage = useCallback((lang) => {
+    if (lang !== 'en' && lang !== 'mr' && lang !== 'hi') return;
     setLanguageState(lang);
     setAppLanguage(lang);
-    if (user?.id) {
-      apiService.updateProfile(user.id, { language: lang }).catch(() => { });
-    }
-  };
+    setUser((prev) => {
+      if (!prev) return prev;
+      const updated = { ...prev, language: lang };
+      try {
+        localStorage.setItem('krushilink_user', JSON.stringify(updated));
+      } catch {
+        // ignore
+      }
+      if (prev.id) {
+        apiService.updateProfile(prev.id, { language: lang }).catch(() => {});
+      }
+      return updated;
+    });
+  }, []);
 
   const changeDistrict = (dist) => {
     setSelectedDistrict(dist);
-    localStorage.setItem('krushilink_district', dist);
+    try {
+      localStorage.setItem('krushilink_district', dist);
+    } catch {
+      // ignore
+    }
   };
 
   const syncUserData = async (userData, token = null) => {
@@ -42,21 +77,53 @@ export const AuthProvider = ({ children }) => {
         activeToken = await apiService.ensureValidToken();
       } catch { }
     }
-    const updatedUser = { ...userData, ...(activeToken ? { token: activeToken } : {}) };
+    const localSavedLang = (() => {
+      try {
+        return localStorage.getItem(LANGUAGE_STORAGE_KEY);
+      } catch {
+        return null;
+      }
+    })();
+    const effectiveLang =
+      localSavedLang === 'en' || localSavedLang === 'mr' || localSavedLang === 'hi'
+        ? localSavedLang
+        : (userData?.language === 'en' || userData?.language === 'mr' || userData?.language === 'hi'
+            ? userData.language
+            : 'en');
+
+    const updatedUser = {
+      ...userData,
+      language: effectiveLang,
+      ...(activeToken ? { token: activeToken } : {}),
+    };
     setUser(updatedUser);
-    localStorage.setItem('krushilink_user', JSON.stringify(updatedUser));
+    try {
+      localStorage.setItem('krushilink_user', JSON.stringify(updatedUser));
+    } catch {
+      // ignore
+    }
     if (activeToken) {
-      localStorage.setItem('krushilink_token', activeToken);
+      try {
+        localStorage.setItem('krushilink_token', activeToken);
+      } catch {
+        // ignore
+      }
       if (typeof window !== 'undefined') {
         window.__KRUSHILINK_TOKEN__ = activeToken;
       }
     }
-    if (userData.district) {
+    if (userData?.district) {
       setSelectedDistrict(userData.district);
-      localStorage.setItem('krushilink_district', userData.district);
+      try {
+        localStorage.setItem('krushilink_district', userData.district);
+      } catch {
+        // ignore
+      }
     }
-    if (userData.language) {
-      changeLanguage(userData.language);
+    // Only adopt userData.language if no explicit local preference exists yet
+    if (!localSavedLang && (userData?.language === 'en' || userData?.language === 'mr' || userData?.language === 'hi')) {
+      setLanguageState(userData.language);
+      setAppLanguage(userData.language);
     }
     try {
       const [userOrders, userLocs, userNotifs] = await Promise.all([
@@ -103,7 +170,7 @@ export const AuthProvider = ({ children }) => {
   const register = async (formData) => {
     setIsLoading(true);
     try {
-      const res = await apiService.register(formData);
+      const res = await apiService.register({ ...formData, language: formData.language || language });
       if (res.user) {
         await syncUserData(res.user, res.token);
       }
@@ -118,9 +185,9 @@ export const AuthProvider = ({ children }) => {
     if (typeof window !== 'undefined') {
       window.__KRUSHILINK_TOKEN__ = null;
     }
-    localStorage.removeItem('krushilink_user');
-    localStorage.removeItem('krushilink_token');
     try {
+      localStorage.removeItem('krushilink_user');
+      localStorage.removeItem('krushilink_token');
       sessionStorage.removeItem('krushilink_user');
       sessionStorage.removeItem('krushilink_token');
     } catch { }
@@ -231,6 +298,18 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const t = useCallback((key, vars = null, fallback = null) => {
+    return translateText(key, language, vars, fallback);
+  }, [language]);
+
+  const tStatus = useCallback((status) => translateStatus(status, language), [language]);
+  const tRole = useCallback((role) => translateRole(role, language), [language]);
+  const tCategory = useCallback((cat) => translateCategory(cat, language), [language]);
+  const tLocation = useCallback((loc) => translateLocation(loc, language), [language]);
+  const tError = useCallback((err) => translateError(err, language), [language]);
+  const formatDate = useCallback((val, opts) => formatLocalizedDate(val, language, opts), [language]);
+  const formatNumber = useCallback((val) => formatLocalizedNumber(val, language), [language]);
+
   return (
     <AuthContext.Provider
       value={{
@@ -259,7 +338,14 @@ export const AuthProvider = ({ children }) => {
         refreshOrders,
         refreshLocations,
         refreshNotifications,
-        t: (k) => translateText(k, language),
+        t,
+        tStatus,
+        tRole,
+        tCategory,
+        tLocation,
+        tError,
+        formatDate,
+        formatNumber,
       }}
     >
       {children}
